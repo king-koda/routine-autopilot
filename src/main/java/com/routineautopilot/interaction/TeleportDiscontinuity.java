@@ -26,20 +26,21 @@ public class TeleportDiscontinuity
             reset();
             return false;
         }
+        net.runelite.api.WorldView worldView = client.getTopLevelWorldView();
         LocalPoint position = client.getLocalPlayer().getLocalLocation();
-        if (position == null)
+        if (position == null || worldView == null)
         {
             reset();
             return false;
         }
-        boolean isSameScene = previousPosition != null && previousBaseX == client.getBaseX()
-            && previousBaseY == client.getBaseY() && previousPlane == client.getPlane();
+        boolean isSameScene = previousPosition != null && previousBaseX == worldView.getBaseX()
+            && previousBaseY == worldView.getBaseY() && previousPlane == worldView.getPlane();
         boolean hasJumped = isSameScene && Math.max(Math.abs(position.getX() - previousPosition.getX()),
             Math.abs(position.getY() - previousPosition.getY())) > JUMP_THRESHOLD;
         previousPosition = position;
-        previousBaseX = client.getBaseX();
-        previousBaseY = client.getBaseY();
-        previousPlane = client.getPlane();
+        previousBaseX = worldView.getBaseX();
+        previousBaseY = worldView.getBaseY();
+        previousPlane = worldView.getPlane();
         return hasJumped;
     }
 }

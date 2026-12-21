@@ -1,5 +1,6 @@
 package com.routineautopilot.recording;
 
+import com.routineautopilot.interaction.SceneSelection;
 import com.routineautopilot.interaction.DialogueKeyboard;
 import com.routineautopilot.interaction.DialogueOutcomes;
 import com.routineautopilot.interaction.InterfaceClosures;
@@ -22,7 +23,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import net.runelite.api.Client;
-import net.runelite.api.InventoryID;
+import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.Tile;
 import net.runelite.api.widgets.Widget;
@@ -61,8 +62,8 @@ public class RoutineRecorder
         nextSequence = 0;
         recording = new Routine();
         recording.id = UUID.randomUUID().toString();
-        recording.startingInventory = InventorySnapshots.capture(client.getItemContainer(InventoryID.INVENTORY));
-        recording.startingEquipment = InventorySnapshots.capture(client.getItemContainer(InventoryID.EQUIPMENT));
+        recording.startingInventory = InventorySnapshots.capture(client.getItemContainer(InventoryID.INV));
+        recording.startingEquipment = InventorySnapshots.capture(client.getItemContainer(InventoryID.WORN));
     }
 
     public void resolveWalkDestination(Client client)
@@ -87,7 +88,7 @@ public class RoutineRecorder
         }
         if (lastClickedStep != null)
         {
-            lastClickedStep.inventoryAfter = InventorySnapshots.capture(client.getItemContainer(InventoryID.INVENTORY));
+            lastClickedStep.inventoryAfter = InventorySnapshots.capture(client.getItemContainer(InventoryID.INV));
         }
     }
 
@@ -123,7 +124,7 @@ public class RoutineRecorder
         {
             step.actionItemId = InventoryActions.getItemId(event);
         }
-        step.inventory = InventorySnapshots.capture(client.getItemContainer(InventoryID.INVENTORY));
+        step.inventory = InventorySnapshots.capture(client.getItemContainer(InventoryID.INV));
         Widget widget = event.getMenuEntry().getWidget();
         if (widget == null && step.type == StepType.WIDGET && event.getParam1() > 65535)
         {
@@ -145,7 +146,7 @@ public class RoutineRecorder
                 step.dialogueChoice = DialogueOutcomes.clickedChoice(client, event);
             }
         }
-        Tile selectedTile = client.getSelectedSceneTile();
+        Tile selectedTile = SceneSelection.selectedTile(client);
         if (step.type == StepType.OBJECT || step.type == StepType.GROUND_ITEM)
         {
             step.location = SceneTargetMatcher.objectClickLocation(client, event);

@@ -86,7 +86,7 @@ public class RoutineGuideTest
     {
         assertEquals(StepType.NPC, StepClassifier.classify(MenuAction.NPC_FIRST_OPTION));
         assertEquals(StepType.OBJECT, StepClassifier.classify(MenuAction.GAME_OBJECT_FIRST_OPTION));
-        assertEquals(StepType.ITEM, StepClassifier.classify(MenuAction.ITEM_USE));
+        assertEquals(StepType.WIDGET, StepClassifier.classify(MenuAction.WIDGET_FIRST_OPTION));
         assertFalse(StepClassifier.shouldRecord(MenuAction.EXAMINE_NPC));
         assertFalse(StepClassifier.shouldRecord(MenuAction.CANCEL));
     }

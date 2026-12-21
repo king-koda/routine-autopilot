@@ -5,7 +5,7 @@ import com.routineautopilot.model.RoutineCondition;
 
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
-import net.runelite.api.InventoryID;
+import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.NPC;
@@ -96,12 +96,12 @@ public class ConditionEvaluator
         switch (condition.kind)
         {
             case INVENTORY_ITEM:
-                return itemQuantity(client.getItemContainer(InventoryID.INVENTORY), condition.id);
+                return itemQuantity(client.getItemContainer(InventoryID.INV), condition.id);
             case INVENTORY_CLUE_SCROLL:
             case INVENTORY_HERB_SEED:
                 return inventoryGroupQuantity(client, condition.kind);
             case EQUIPMENT_ITEM:
-                return itemQuantity(client.getItemContainer(InventoryID.EQUIPMENT), condition.id);
+                return itemQuantity(client.getItemContainer(InventoryID.WORN), condition.id);
             case BANK_ITEM:
                 return InterfaceClosures.isOpen(client, InterfaceID.BANKMAIN)
                     ? itemQuantity(client.getItemContainer(InventoryID.BANK), condition.id) : null;
@@ -142,7 +142,7 @@ public class ConditionEvaluator
 
     private static Integer inventoryGroupQuantity(Client client, RoutineCondition.Kind kind)
     {
-        ItemContainer inventory = client.getItemContainer(InventoryID.INVENTORY);
+        ItemContainer inventory = client.getItemContainer(InventoryID.INV);
         if (inventory == null)
         {
             return null;
@@ -209,11 +209,12 @@ public class ConditionEvaluator
     private static Integer nearbyObjects(Client client, int objectId, int conditionRadius)
     {
         WorldPoint player = playerLocation(client);
-        if (player == null || client.getScene() == null || objectId < 0)
+        net.runelite.api.WorldView worldView = client.getTopLevelWorldView();
+        if (player == null || worldView == null || worldView.getScene() == null || objectId < 0)
         {
             return null;
         }
-        Tile[][][] tiles = client.getScene().getTiles();
+        Tile[][][] tiles = worldView.getScene().getTiles();
         if (tiles == null || player.getPlane() < 0 || player.getPlane() >= tiles.length)
         {
             return null;

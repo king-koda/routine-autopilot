@@ -11,7 +11,7 @@ import java.util.Set;
 import java.util.HashSet;
 import javax.inject.Inject;
 import net.runelite.api.Client;
-import net.runelite.api.InventoryID;
+import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.client.eventbus.EventBus;
@@ -71,8 +71,8 @@ public class InventorySetupBridge
             return false;
         }
         ticksSinceView = 0;
-        Map<Integer, Integer> currentInventory = quantities(client.getItemContainer(InventoryID.INVENTORY));
-        Map<Integer, Integer> currentEquipment = quantities(client.getItemContainer(InventoryID.EQUIPMENT));
+        Map<Integer, Integer> currentInventory = quantities(client.getItemContainer(InventoryID.INV));
+        Map<Integer, Integer> currentEquipment = quantities(client.getItemContainer(InventoryID.WORN));
         if (currentInventory == null || currentEquipment == null)
         {
             return false;

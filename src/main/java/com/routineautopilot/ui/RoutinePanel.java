@@ -976,6 +976,7 @@ public class RoutinePanel extends PluginPanel
         if (routine.suggestWhen != null || hasStartingCondition || (routine.steps != null && !routine.steps.isEmpty()))
         {
             javax.swing.JCheckBox enabled = new javax.swing.JCheckBox("Suggest this routine automatically");
+            enabled.setHorizontalTextPosition(javax.swing.SwingConstants.LEFT);
             enabled.setOpaque(false);
             enabled.setForeground(TEXT);
             enabled.setSelected(!routine.isSuggestionSilenced

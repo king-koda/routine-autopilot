@@ -1,5 +1,6 @@
 package com.routineautopilot.conditions;
 
+import com.routineautopilot.interaction.SceneSelection;
 import com.routineautopilot.interaction.ActionText;
 import com.routineautopilot.interaction.InventoryActions;
 import com.routineautopilot.interaction.KillTargetMatcher;
@@ -24,8 +25,8 @@ public class RoutineStartActions
         StepType clickedType = StepClassifier.classify(event.getMenuAction());
         if (step.type == StepType.WALK && clickedType == StepType.WALK)
         {
-            return step.location != null && client.getSelectedSceneTile() != null
-                && step.location.matches(client.getSelectedSceneTile().getWorldLocation());
+            return step.location != null && SceneSelection.selectedTile(client) != null
+                && step.location.matches(SceneSelection.selectedTile(client).getWorldLocation());
         }
         if (step.type == StepType.KILL_NPCS && clickedType == StepType.NPC
             && ActionText.matches("Attack", event.getMenuOption()))

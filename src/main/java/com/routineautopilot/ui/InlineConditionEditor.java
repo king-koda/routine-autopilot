@@ -248,6 +248,7 @@ class InlineConditionEditor extends SidebarColumn
         }
         panel.add(heading);
         JCheckBox not = new JCheckBox("Not", isNegated);
+        not.setHorizontalTextPosition(javax.swing.SwingConstants.LEFT);
         not.setOpaque(false);
         not.setForeground(TEXT);
         not.setToolTipText("Match when this condition is false");
@@ -441,6 +442,7 @@ class InlineConditionEditor extends SidebarColumn
             panel.add(new JLabel("Skill"));
             panel.add(skills);
             JCheckBox boosted = new JCheckBox("Use boosted level", current.useBoostedLevel);
+            boosted.setHorizontalTextPosition(javax.swing.SwingConstants.LEFT);
             boosted.setOpaque(false);
             boosted.addActionListener(event -> current.useBoostedLevel = boosted.isSelected());
             panel.add(boosted);

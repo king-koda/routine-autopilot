@@ -7,15 +7,14 @@ import net.runelite.api.Client;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
-import net.runelite.api.widgets.WidgetInfo;
 import net.runelite.client.util.Text;
 
 public class SpellWidgets
 {
-    private static final WidgetInfo[] MAGIC_TABS = {
-        WidgetInfo.FIXED_VIEWPORT_MAGIC_TAB,
-        WidgetInfo.RESIZABLE_VIEWPORT_MAGIC_TAB,
-        WidgetInfo.RESIZABLE_VIEWPORT_BOTTOM_LINE_MAGIC_ICON
+    private static final int[] MAGIC_TABS = {
+        InterfaceID.Toplevel.STONE6,
+        InterfaceID.ToplevelOsrsStretch.STONE6,
+        InterfaceID.ToplevelPreEoc.ICON6
     };
 
     public static int getSpellWidgetId(MenuOptionClicked event)
@@ -63,7 +62,7 @@ public class SpellWidgets
 
     public static Widget findMagicTab(Client client)
     {
-        for (WidgetInfo tab : MAGIC_TABS)
+        for (int tab : MAGIC_TABS)
         {
             Widget widget = client.getWidget(tab);
             if (isVisible(widget))

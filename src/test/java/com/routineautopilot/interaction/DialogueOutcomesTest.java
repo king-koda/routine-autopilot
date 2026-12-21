@@ -3,7 +3,7 @@ package com.routineautopilot.interaction;
 import com.routineautopilot.model.RoutineStep;
 import com.routineautopilot.model.StepType;
 
-import net.runelite.api.widgets.WidgetID;
+import net.runelite.api.gameval.InterfaceID;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -29,7 +29,7 @@ public class DialogueOutcomesTest
     {
         RoutineStep step = new RoutineStep();
         step.type = StepType.WIDGET;
-        step.widgetId = WidgetID.DIALOG_OPTION_GROUP_ID << 16;
+        step.widgetId = InterfaceID.CHATMENU << 16;
         step.dialogueChoice = "Yes, please.";
         assertTrue(DialogueOutcomes.isDialogueChoice(step));
         assertEquals("Choose: Yes, please.", step.describe());

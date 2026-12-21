@@ -8,14 +8,14 @@ import net.runelite.api.MenuAction;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
-import net.runelite.api.widgets.WidgetID;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.WidgetModalMode;
 
 public class InterfaceClosures
 {
     private static final int[] COMMON_GROUPS = {
-        InterfaceID.SHOPMAIN, InterfaceID.BANKMAIN, WidgetID.DIALOG_NPC_GROUP_ID,
-        WidgetID.DIALOG_OPTION_GROUP_ID, WidgetID.DIALOG_PLAYER_GROUP_ID, WidgetID.DIALOG_SPRITE_GROUP_ID
+        InterfaceID.SHOPMAIN, InterfaceID.BANKMAIN, InterfaceID.CHAT_LEFT,
+        InterfaceID.CHATMENU, InterfaceID.CHAT_RIGHT, InterfaceID.OBJECTBOX
     };
 
     public static boolean shouldRecord(int group, int modalMode)
@@ -100,8 +100,8 @@ public class InterfaceClosures
         {
             return "shop";
         }
-        if (group == WidgetID.DIALOG_NPC_GROUP_ID || group == WidgetID.DIALOG_PLAYER_GROUP_ID
-            || group == WidgetID.DIALOG_OPTION_GROUP_ID || group == WidgetID.DIALOG_SPRITE_GROUP_ID)
+        if (group == InterfaceID.CHAT_LEFT || group == InterfaceID.CHAT_RIGHT
+            || group == InterfaceID.CHATMENU || group == InterfaceID.OBJECTBOX)
         {
             return "dialogue";
         }

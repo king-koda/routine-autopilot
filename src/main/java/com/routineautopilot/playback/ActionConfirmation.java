@@ -17,7 +17,7 @@ import com.routineautopilot.model.StepType;
 import java.util.HashMap;
 import java.util.Map;
 import net.runelite.api.Client;
-import net.runelite.api.InventoryID;
+import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.NPC;
 import net.runelite.api.TileObject;
 import net.runelite.api.coords.WorldPoint;
@@ -26,7 +26,7 @@ import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
-import net.runelite.api.widgets.WidgetID;
+import net.runelite.api.gameval.InterfaceID;
 
 public class ActionConfirmation
 {
@@ -72,8 +72,8 @@ public class ActionConfirmation
         {
             teleportMovement.observe(client);
         }
-        startingInventory = inventoryContents(client.getItemContainer(InventoryID.INVENTORY));
-        startingEquipment = inventoryContents(client.getItemContainer(InventoryID.EQUIPMENT));
+        startingInventory = inventoryContents(client.getItemContainer(InventoryID.INV));
+        startingEquipment = inventoryContents(client.getItemContainer(InventoryID.WORN));
         if (ShopWidgets.isQuantitySelection(step))
         {
             startingWidgetState = widgetState(client, step.widgetId);
@@ -170,8 +170,8 @@ public class ActionConfirmation
         }
         if (isNpcAction("Talk-to") || isNpcAction("Talk"))
         {
-            return group == WidgetID.DIALOG_NPC_GROUP_ID || group == WidgetID.DIALOG_OPTION_GROUP_ID
-                || group == WidgetID.DIALOG_PLAYER_GROUP_ID || group == WidgetID.DIALOG_SPRITE_GROUP_ID;
+            return group == InterfaceID.CHAT_LEFT || group == InterfaceID.CHATMENU
+                || group == InterfaceID.CHAT_RIGHT || group == InterfaceID.OBJECTBOX;
         }
         return false;
     }

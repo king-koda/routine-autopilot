@@ -5,7 +5,7 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
-import net.runelite.api.InventoryID;
+import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.Player;
@@ -25,7 +25,7 @@ public class ConditionEvaluatorTest
         Client client = client((proxy, method, arguments) -> {
             if (method.getName().equals("getItemContainer"))
             {
-                return arguments[0] == InventoryID.INVENTORY ? inventory : null;
+                return Integer.valueOf(InventoryID.INV).equals(arguments[0]) ? inventory : null;
             }
             return null;
         });

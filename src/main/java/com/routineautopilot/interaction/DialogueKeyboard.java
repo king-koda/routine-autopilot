@@ -7,8 +7,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.runelite.api.Client;
 import net.runelite.api.widgets.Widget;
-import net.runelite.api.widgets.WidgetID;
-import net.runelite.api.widgets.WidgetInfo;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.input.KeyListener;
 
 public class DialogueKeyboard implements KeyListener
@@ -74,7 +73,7 @@ public class DialogueKeyboard implements KeyListener
 
     static Snapshot capture(Client client)
     {
-        Widget options = client.getWidget(WidgetInfo.DIALOG_OPTION_OPTIONS);
+        Widget options = client.getWidget(InterfaceID.Chatmenu.OPTIONS);
         if (options != null && !options.isHidden())
         {
             List<Widget> widgets = new ArrayList<>();
@@ -101,8 +100,8 @@ public class DialogueKeyboard implements KeyListener
             }
             return null;
         }
-        for (int group : new int[]{WidgetID.DIALOG_NPC_GROUP_ID, WidgetID.DIALOG_PLAYER_GROUP_ID,
-            WidgetID.DIALOG_SPRITE_GROUP_ID})
+        for (int group : new int[]{InterfaceID.CHAT_LEFT, InterfaceID.CHAT_RIGHT,
+            InterfaceID.OBJECTBOX})
         {
             Widget root = client.getWidget(group, 0);
             if (root != null && !root.isHidden())

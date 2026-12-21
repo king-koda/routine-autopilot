@@ -10,13 +10,13 @@ import net.runelite.api.Client;
 import net.runelite.api.MenuAction;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.widgets.Widget;
-import net.runelite.api.widgets.WidgetID;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.util.Text;
 
 public class DialogueOutcomes
 {
-    private static final int[] GROUPS = {WidgetID.DIALOG_NPC_GROUP_ID, WidgetID.DIALOG_PLAYER_GROUP_ID,
-        WidgetID.DIALOG_OPTION_GROUP_ID, WidgetID.DIALOG_SPRITE_GROUP_ID};
+    private static final int[] GROUPS = {InterfaceID.CHAT_LEFT, InterfaceID.CHAT_RIGHT,
+        InterfaceID.CHATMENU, InterfaceID.OBJECTBOX};
 
     public static boolean isDialogueGroup(int group)
     {
@@ -44,7 +44,7 @@ public class DialogueOutcomes
     public static String clickedChoice(Client client, MenuOptionClicked event)
     {
         int widgetId = event.getParam1();
-        if (widgetId >>> 16 != WidgetID.DIALOG_OPTION_GROUP_ID)
+        if (widgetId >>> 16 != InterfaceID.CHATMENU)
         {
             return null;
         }
@@ -113,7 +113,7 @@ public class DialogueOutcomes
             return null;
         }
         List<Widget> matches = new ArrayList<>();
-        int group = hasChoice ? WidgetID.DIALOG_OPTION_GROUP_ID : step.widgetId >>> 16;
+        int group = hasChoice ? InterfaceID.CHATMENU : step.widgetId >>> 16;
         for (int child = 0; child < 100; child++)
         {
             collectMatches(client.getWidget(group, child), step, matches);

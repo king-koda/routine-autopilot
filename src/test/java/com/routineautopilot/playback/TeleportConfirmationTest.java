@@ -25,7 +25,7 @@ public class TeleportConfirmationTest
     public void shortTeleportRequiresAClientJumpAndTheRecordedLanding()
     {
         AtomicReference<WorldPoint> worldPosition = new AtomicReference<>(new WorldPoint(3200, 3200, 0));
-        AtomicReference<LocalPoint> localPosition = new AtomicReference<>(new LocalPoint(1000, 1000));
+        AtomicReference<LocalPoint> localPosition = new AtomicReference<>(new LocalPoint(1000, 1000, net.runelite.api.WorldView.TOPLEVEL));
         Player player = (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[]{Player.class},
             (proxy, method, arguments) ->
             {
@@ -33,6 +33,9 @@ public class TeleportConfirmationTest
                 if (method.getName().equals("getLocalLocation")) return localPosition.get();
                 return null;
             });
+        net.runelite.api.WorldView worldView = (net.runelite.api.WorldView) Proxy.newProxyInstance(
+            net.runelite.api.WorldView.class.getClassLoader(), new Class<?>[]{net.runelite.api.WorldView.class},
+            (proxy, method, arguments) -> 0);
         Client client = (Client) Proxy.newProxyInstance(Client.class.getClassLoader(), new Class<?>[]{Client.class},
             (proxy, method, arguments) ->
             {
@@ -40,7 +43,7 @@ public class TeleportConfirmationTest
                 {
                     case "getLocalPlayer": return player;
                     case "getGameState": return GameState.LOGGED_IN;
-                    case "getBaseX": case "getBaseY": case "getPlane": return 0;
+                    case "getTopLevelWorldView": return worldView;
                     default: return null;
                 }
             });
@@ -52,12 +55,12 @@ public class TeleportConfirmationTest
         ActionConfirmation confirmation = new ActionConfirmation();
         confirmation.start(teleport, client, null);
         worldPosition.set(new WorldPoint(3201, 3200, 0));
-        localPosition.set(new LocalPoint(1008, 1000));
+        localPosition.set(new LocalPoint(1008, 1000, net.runelite.api.WorldView.TOPLEVEL));
         confirmation.observeClientTeleportMovement();
         assertFalse(confirmation.confirmsMovement(worldPosition.get()));
 
         worldPosition.set(new WorldPoint(3202, 3200, 0));
-        localPosition.set(new LocalPoint(1264, 1000));
+        localPosition.set(new LocalPoint(1264, 1000, net.runelite.api.WorldView.TOPLEVEL));
         confirmation.observeClientTeleportMovement();
         assertTrue(confirmation.confirmsMovement(worldPosition.get()));
     }

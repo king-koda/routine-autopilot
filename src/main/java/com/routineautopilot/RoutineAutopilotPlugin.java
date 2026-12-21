@@ -1,5 +1,6 @@
 package com.routineautopilot;
 
+import com.routineautopilot.interaction.SceneSelection;
 import com.routineautopilot.integration.InventorySetupBridge;
 import com.routineautopilot.integration.InventorySetupSections;
 import com.routineautopilot.ui.InventorySetupPicker;
@@ -50,7 +51,7 @@ import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
-import net.runelite.api.InventoryID;
+import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
@@ -236,11 +237,11 @@ public class RoutineAutopilotPlugin extends Plugin
             return false;
         }
         event.consume();
-        if (event.getMenuAction() != net.runelite.api.MenuAction.WALK || client.getSelectedSceneTile() == null)
+        if (event.getMenuAction() != net.runelite.api.MenuAction.WALK || SceneSelection.selectedTile(client) == null)
         {
             return true;
         }
-        net.runelite.api.coords.WorldPoint location = client.getSelectedSceneTile().getWorldLocation();
+        net.runelite.api.coords.WorldPoint location = SceneSelection.selectedTile(client).getWorldLocation();
         tileSelection = null;
         refreshPanel();
         SwingUtilities.invokeLater(() -> selection.accept(location));
@@ -1617,13 +1618,13 @@ public class RoutineAutopilotPlugin extends Plugin
     @Subscribe
     public void onItemContainerChanged(ItemContainerChanged event)
     {
-        if (event.getContainerId() == InventoryID.EQUIPMENT.getId())
+        if (event.getContainerId() == InventoryID.WORN)
         {
             boolean wasWaiting = guide.isWaitingForAction();
             guide.onEquipmentChanged(event.getItemContainer());
             refreshAfterConfirmation(wasWaiting);
         }
-        if (event.getContainerId() == InventoryID.INVENTORY.getId())
+        if (event.getContainerId() == InventoryID.INV)
         {
             recorder.onInventoryChanged(client, event.getItemContainer());
             boolean wasWaiting = guide.isWaitingForAction();

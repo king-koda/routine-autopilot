@@ -1,5 +1,6 @@
 package com.routineautopilot.playback;
 
+import com.routineautopilot.interaction.SceneSelection;
 import com.routineautopilot.conditions.ConditionEvaluator;
 import com.routineautopilot.conditions.ConditionEvents;
 import com.routineautopilot.interaction.ActionText;
@@ -967,7 +968,7 @@ public class RoutineGuide
         {
             return;
         }
-        net.runelite.api.Tile tile = client.getSelectedSceneTile();
+        net.runelite.api.Tile tile = SceneSelection.selectedTile(client);
         net.runelite.api.Point mouse = client.getMouseCanvasPosition();
         boolean isOverScene = mouse != null && mouse.getX() >= client.getViewportXOffset()
             && mouse.getX() < client.getViewportXOffset() + client.getViewportWidth()

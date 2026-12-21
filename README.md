@@ -131,7 +131,7 @@ Use `./gradlew run` or `./gradlew runClient` to launch the development client. A
 Launching again replaces the previous development client from the same checkout. Other RuneLite installations are left alone.
 
 Run `./gradlew test` to execute the tests. The project targets Java 11 and uses RuneLite 1.13.10.
-GitHub Actions runs `./gradlew build` on pushes and pull requests using Java 11.
+GitHub Actions runs `./gradlew build` on pushes and pull requests using Java 21 for Gradle and Java 11 for the project toolchain.
 
 Run `./gradlew jacocoTestReport` to generate the test coverage report. Open
 `build/reports/jacoco/test/html/index.html` to inspect missed lines and branches.
@@ -143,13 +143,15 @@ Install the recommended Java and Gradle extensions, then open **Run and Debug** 
 
 ### macOS and Java
 
-Gradle 8.10.2 in this project does not support running on Java 25. On macOS, select an installed Java 11 JDK before launching if your default Java is newer.
+Use Java 21 to run Gradle and install Java 11 for the project toolchain and RuneLite client. Gradle 8.10.2 does not support running on Java 25.
 
 ```bash
-export JAVA_HOME=$(/usr/libexec/java_home -v 11)
+export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 ./gradlew test
 ./gradlew run
 ```
+
+If Java 21 is unavailable, Java 11 still works with a Gradle deprecation warning.
 
 
 ### Community repository setup

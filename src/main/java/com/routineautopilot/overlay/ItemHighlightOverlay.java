@@ -18,7 +18,7 @@ import java.awt.FontMetrics;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.widgets.Widget;
-import net.runelite.api.widgets.WidgetInfo;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
@@ -62,7 +62,7 @@ public class ItemHighlightOverlay extends Overlay
         {
             for (int itemId : plugin.getInventorySetupBridge().getMissingItemIds())
             {
-                highlightActionItem(graphics, WidgetInfo.BANK_ITEM_CONTAINER, itemId, "Withdraw");
+                highlightActionItem(graphics, InterfaceID.Bankmain.ITEMS, itemId, "Withdraw");
             }
             return null;
         }
@@ -95,20 +95,20 @@ public class ItemHighlightOverlay extends Overlay
         }
         if (InventoryActions.isBankAction(step))
         {
-            WidgetInfo container = step.widgetId >>> 16 == net.runelite.api.gameval.InterfaceID.BANKMAIN
-                ? WidgetInfo.BANK_ITEM_CONTAINER : WidgetInfo.BANK_INVENTORY_ITEMS_CONTAINER;
+            int container = step.widgetId >>> 16 == net.runelite.api.gameval.InterfaceID.BANKMAIN
+                ? InterfaceID.Bankmain.ITEMS : InterfaceID.Bankside.ITEMS;
             highlightActionItem(graphics, container, step.widgetItemId, step.option);
             return null;
         }
         int actionItemId = InventoryActions.getItemId(step);
         if (actionItemId > 0)
         {
-            highlightActionItem(graphics, WidgetInfo.INVENTORY, actionItemId, step.option);
+            highlightActionItem(graphics, InterfaceID.Inventory.ITEMS, actionItemId, step.option);
         }
         return null;
     }
 
-    private void highlightActionItem(Graphics2D graphics, WidgetInfo container, int itemId, String action)
+    private void highlightActionItem(Graphics2D graphics, int container, int itemId, String action)
     {
         Widget inventory = client.getWidget(container);
         if (inventory == null || inventory.isHidden() || inventory.getChildren() == null)

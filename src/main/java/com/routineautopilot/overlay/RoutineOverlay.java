@@ -219,7 +219,7 @@ public class RoutineOverlay extends Overlay
         for (int index = route.destinations.size() - 1; index >= 0; index--)
         {
             WorldPoint destination = route.destinations.get(index).toWorldPoint();
-            if (destination.getPlane() == client.getPlane() && LocalPoint.fromWorld(client, destination) != null)
+            if (destination.getPlane() == client.getTopLevelWorldView().getPlane() && LocalPoint.fromWorld(client, destination) != null)
             {
                 return destination;
             }
@@ -279,8 +279,8 @@ public class RoutineOverlay extends Overlay
         }
         drawLine(graphics, Perspective.localToMinimap(client, startLocal),
             Perspective.localToMinimap(client, endLocal));
-        drawLine(graphics, Perspective.localToCanvas(client, startLocal, client.getPlane()),
-            Perspective.localToCanvas(client, endLocal, client.getPlane()));
+        drawLine(graphics, Perspective.localToCanvas(client, startLocal, client.getTopLevelWorldView().getPlane()),
+            Perspective.localToCanvas(client, endLocal, client.getTopLevelWorldView().getPlane()));
     }
 
     private void drawLine(Graphics2D graphics, Point start, Point end)
@@ -331,7 +331,7 @@ public class RoutineOverlay extends Overlay
                 bounds.y - graphics.getFontMetrics().getHeight() - 4);
             return;
         }
-        if (step.location == null || step.location.plane != client.getPlane())
+        if (step.location == null || step.location.plane != client.getTopLevelWorldView().getPlane())
         {
             return;
         }
@@ -420,7 +420,7 @@ public class RoutineOverlay extends Overlay
         if (condition.kind == RoutineCondition.Kind.LOCATION)
         {
             Color color = CONDITION_COLORS[locationIndex % CONDITION_COLORS.length];
-            if (condition.plane == client.getPlane())
+            if (condition.plane == client.getTopLevelWorldView().getPlane())
             {
                 drawLocationRadius(graphics, condition, color, locationIndex + 1);
             }
