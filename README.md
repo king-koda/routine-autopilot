@@ -77,7 +77,7 @@ Use the loop icon on a saved routine or during playback to repeat the entire rou
 
 To repeat part of a routine, use **Loop step range** in the playback toolbar. Drag or Shift-click to select a contiguous range and set the total number of passes. Zero repeats indefinitely. The loop entry is inserted after the selected range. Review the loop range after moving or deleting steps because it refers to the preceding steps by count.
 
-Use **Load inventory setup** to search setups by name or filter by their Inventory Setups section. Setups without a section appear as uncategorised. If section data is unavailable, all setups remain searchable.
+Use **Load inventory setup** to choose a setup directly in the step list. Search by name or filter by Inventory Setups section, then select **Use setup** or press Enter. You can also edit an existing setup step in place. Setups without a section appear as uncategorised. If section data is unavailable, all setups remain searchable.
 
 ### Activity suggestions
 

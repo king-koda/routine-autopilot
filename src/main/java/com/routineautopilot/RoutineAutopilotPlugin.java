@@ -3,7 +3,6 @@ package com.routineautopilot;
 import com.routineautopilot.interaction.SceneSelection;
 import com.routineautopilot.integration.InventorySetupBridge;
 import com.routineautopilot.integration.InventorySetupSections;
-import com.routineautopilot.ui.InventorySetupPicker;
 import com.routineautopilot.activities.ActivityAssignments;
 import com.routineautopilot.activities.ActivityRoutinePrompt;
 import com.routineautopilot.activities.ActivityType;
@@ -188,17 +187,16 @@ public class RoutineAutopilotPlugin extends Plugin
         return inventorySetupBridge;
     }
 
-    public String chooseInventorySetup()
+    public List<String> getInventorySetupNames()
     {
-        List<String> names = inventorySetupBridge.getSetupNames();
-        if (names.isEmpty())
-        {
-            JOptionPane.showMessageDialog(panel, "No setups found. Enable Inventory Setups and create a setup first.");
-            return null;
-        }
+        return inventorySetupBridge.getSetupNames();
+    }
+
+    public java.util.Map<String, String> getInventorySetupCategories()
+    {
         // Inventory Setups' message API supplies names only. Its saved sections are read when available.
         String sections = configManager.getConfiguration("inventorysetups", "sections");
-        return InventorySetupPicker.choose(panel, names, InventorySetupSections.categoriesBySetup(sections, gson));
+        return InventorySetupSections.categoriesBySetup(sections, gson);
     }
 
     public boolean isSelectingTile()

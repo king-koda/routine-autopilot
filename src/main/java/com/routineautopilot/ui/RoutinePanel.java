@@ -84,6 +84,9 @@ public class RoutinePanel extends PluginPanel
     private Routine pickerRoutine;
     private RoutineStep pickerAnchor;
     private SubroutinePicker subroutinePicker;
+    private Routine setupPickerRoutine;
+    private RoutineStep setupPickerAnchor;
+    private InventorySetupPicker inventorySetupPicker;
     private boolean isExtractingSubroutine;
     private Routine extractionSource;
     private Routine extractionReturnRoutine;
@@ -1269,7 +1272,8 @@ public class RoutinePanel extends PluginPanel
                 row.add(createManualStepControls(routine, index, isSelected), BorderLayout.SOUTH);
             }
             else if ((isSelected || conditionEditingStep == step || (waitEditorRoutine == routine && waitEditorAnchor == step)
-                || (pickerRoutine == routine && pickerAnchor == step)) && !isExtractingSubroutine)
+                || (pickerRoutine == routine && pickerAnchor == step)
+                || (setupPickerRoutine == routine && setupPickerAnchor == step)) && !isExtractingSubroutine)
             {
                 row.add(createStepActions(routine, index, isPlayback, isCurrent), BorderLayout.SOUTH);
             }
@@ -1375,6 +1379,10 @@ public class RoutinePanel extends PluginPanel
             {
                 closeWaitEditor();
             }
+            if (setupPickerRoutine == routine && setupPickerAnchor == previousStep)
+            {
+                closeInventorySetupPicker();
+            }
             if (lastGuide.getCurrentStep() == previousStep && previousStep.requiresManualResolution)
             {
                 java.awt.Component controls = ((BorderLayout) previous.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
@@ -1435,6 +1443,11 @@ public class RoutinePanel extends PluginPanel
         String editTooltip = isConditionStep ? "Edit condition" : "Edit step";
         addIconButton(actions, SidebarIcon.Symbol.EDIT, editTooltip, TEXT, () ->
         {
+            if (selectedStep.type == StepType.LOAD_SETUP)
+            {
+                openInventorySetupPicker(routine, selectedStep, true);
+                return;
+            }
             if (selectedStep.type == StepType.WAIT_SECONDS || selectedStep.type == StepType.WAIT_CONDITION)
             {
                 openWaitEditor(routine, selectedStep);
@@ -1524,14 +1537,7 @@ public class RoutinePanel extends PluginPanel
                 new SidebarIcon(SidebarIcon.Symbol.INVENTORY, GOLD));
             setup.addActionListener(action ->
             {
-                String name = plugin.chooseInventorySetup();
-                if (name != null)
-                {
-                    RoutineStep step = new RoutineStep();
-                    step.type = StepType.LOAD_SETUP;
-                    step.inventorySetupName = name;
-                    plugin.insertStepAfter(routine, index, step);
-                }
+                openInventorySetupPicker(routine, selectedStep, false);
             });
             menu.add(setup);
             javax.swing.JMenuItem wait = new javax.swing.JMenuItem("Wait for", new SidebarIcon(SidebarIcon.Symbol.CLOCK, GOLD));
@@ -1547,6 +1553,14 @@ public class RoutinePanel extends PluginPanel
             menu.show(add, 0, add.getHeight());
         });
         actions.add(add);
+        if (setupPickerRoutine == routine && setupPickerAnchor == selectedStep && inventorySetupPicker != null)
+        {
+            JPanel details = createVerticalPanel();
+            details.setOpaque(false);
+            details.add(actions);
+            details.add(inventorySetupPicker);
+            return details;
+        }
         if (pickerRoutine == routine && pickerAnchor == selectedStep && subroutinePicker != null)
         {
             JPanel details = createVerticalPanel();
@@ -1585,6 +1599,47 @@ public class RoutinePanel extends PluginPanel
         return step.type == StepType.IF_CONDITION && step.condition != null && step.condition.isValid(0)
             && conditionEditingStep != step && index + 1 < routine.steps.size()
             && routine.steps.get(index + 1).type == StepType.END_IF;
+    }
+
+    private void openInventorySetupPicker(Routine routine, RoutineStep anchor, boolean isEditing)
+    {
+        setupPickerRoutine = routine;
+        setupPickerAnchor = anchor;
+        selectedPlaybackIndex = routine.steps.indexOf(anchor);
+        inventorySetupPicker = new InventorySetupPicker(plugin.getInventorySetupNames(),
+            plugin.getInventorySetupCategories(), isEditing ? anchor.inventorySetupName : null, name ->
+        {
+            closeInventorySetupPicker();
+            if (isEditing)
+            {
+                anchor.inventorySetupName = name;
+                plugin.saveEditedRoutine(routine);
+                return;
+            }
+            int index = routine.steps.indexOf(anchor);
+            if (index < 0)
+            {
+                refresh(false, lastGuide, lastRoutines);
+                return;
+            }
+            RoutineStep step = new RoutineStep();
+            step.type = StepType.LOAD_SETUP;
+            step.inventorySetupName = name;
+            plugin.insertStepAfter(routine, index, step);
+        }, () ->
+        {
+            closeInventorySetupPicker();
+            refresh(false, lastGuide, lastRoutines);
+        });
+        shouldPreserveScrollOnJump = true;
+        refresh(false, lastGuide, lastRoutines);
+    }
+
+    private void closeInventorySetupPicker()
+    {
+        setupPickerRoutine = null;
+        setupPickerAnchor = null;
+        inventorySetupPicker = null;
     }
 
     private void openSubroutinePicker(Routine routine, RoutineStep anchor)

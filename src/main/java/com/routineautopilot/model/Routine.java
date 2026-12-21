@@ -16,7 +16,7 @@ public class Routine
 
     public enum SuggestionTrigger
     {
-        NEVER("Never auto suggest"),
+        NEVER("Never"),
         FIRST_ACTION("On first recorded action"),
         CONDITION("On condition");
 
