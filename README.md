@@ -41,7 +41,7 @@ For dialogue, click a response or use its number key. Space can continue support
 
 Click play on a routine card to follow and edit it in the same view. Select a step to reveal its actions. You can rename it, change its confirmation settings, delete it or add new steps after it. Walking steps can optionally require an exact tile click.
 
-After recording an **Attack** NPC step, select it and click the sword icon for **Convert attack to kill step**. Choose the kill count or use the remaining Slayer task count. The target and any step condition are retained. Edit a kill step with the pencil icon.
+After recording an **Attack** NPC step, select it and click the sword icon for **Convert attack to kill step**. Choose the kill count or use the remaining Slayer task count. The target and any step condition are retained. Edit a kill step with the pencil icon, or use **Select NPC** to choose its target in the game.
 
 Use the star to favourite routines. The landing page also groups recent and frequently used routines. Under **Saved Routines** or **Saved Subroutines**, you can create categories, choose icons and drag entries to organise them. New categories belong to the section where you create them. Existing categories remain available in both sections. Category names are optional.
 

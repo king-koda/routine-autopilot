@@ -7,9 +7,11 @@ import com.routineautopilot.model.StepType;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Color;
 import java.awt.GridLayout;
 import java.util.function.Consumer;
 import javax.swing.JCheckBox;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -48,8 +50,11 @@ class KillStepEditor
         JPanel fields = new JPanel(new GridLayout(0, 2, 5, 5));
         fields.add(new JLabel("Step name (optional)"));
         fields.add(name);
+        SidebarButton selectNpc = new SidebarButton("Select NPC", SidebarIcon.Symbol.NPC,
+            new Color(38, 66, 49), new Color(145, 218, 159));
+        selectNpc.setToolTipText(draft.targetId > 0 ? "Selected: " + draft.target : "Select the NPC in the game");
         fields.add(new JLabel("NPC"));
-        fields.add(new JLabel(draft.targetId > 0 ? draft.target : "None selected"));
+        fields.add(selectNpc);
         fields.add(new JLabel("NPC ID"));
         fields.add(new JLabel(draft.targetId > 0 ? String.valueOf(draft.targetId) : "—"));
         fields.add(new JLabel("Kill count"));
@@ -61,14 +66,19 @@ class KillStepEditor
         JPanel panel = new JPanel(new BorderLayout(0, 6));
         panel.add(fields, BorderLayout.CENTER);
 
-        String[] options = {"Select NPC", "Save", "Cancel"};
-        int result = JOptionPane.showOptionDialog(parent, panel, "Kill NPC step",
-            JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[1]);
+        String selectNpcAction = "Select NPC";
+        JOptionPane options = new JOptionPane(panel, JOptionPane.PLAIN_MESSAGE, JOptionPane.DEFAULT_OPTION,
+            null, new Object[]{"Save", "Cancel"}, "Save");
+        JDialog dialog = options.createDialog(parent, "Kill NPC step");
+        selectNpc.addActionListener(event -> options.setValue(selectNpcAction));
+        dialog.setVisible(true);
+        dialog.dispose();
+        Object result = options.getValue();
         draft.customName = name.getText().trim();
         draft.requiresManualResolution = manualResolution.isSelected();
         draft.requiredKills = (Integer) count.getValue();
         draft.useSlayerRemaining = useSlayerRemaining.isSelected();
-        if (result == 0)
+        if (selectNpcAction.equals(result))
         {
             plugin.beginNpcSelection(selected ->
             {
@@ -80,7 +90,7 @@ class KillStepEditor
                 showEditor(parent, plugin, draft, onSave);
             });
         }
-        else if (result == 1)
+        else if ("Save".equals(result))
         {
             if (draft.targetId <= 0)
             {
