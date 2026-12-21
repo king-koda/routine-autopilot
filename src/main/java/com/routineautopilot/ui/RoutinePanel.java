@@ -1600,16 +1600,13 @@ public class RoutinePanel extends PluginPanel
         {
             JPanel passes = new JPanel(new BorderLayout(5, 0));
             passes.setOpaque(false);
-            JLabel label = new JLabel("Times to run");
+            JLabel label = new JLabel("Loop times (0 = infinite)");
             label.setForeground(TEXT);
             passes.add(label, BorderLayout.CENTER);
             loopRangePasses.setPreferredSize(new Dimension(65, loopRangePasses.getPreferredSize().height));
             loopRangePasses.setToolTipText("Total times to run the selected steps. Zero repeats forever.");
             passes.add(loopRangePasses, BorderLayout.EAST);
             controls.add(passes);
-            JLabel countHelp = new JLabel("0 = repeat forever");
-            countHelp.setForeground(MUTED);
-            controls.add(countHelp);
             if (!isBalanced)
             {
                 controls.add(suggestionHelp("Include both IF and End IF in the range."));
