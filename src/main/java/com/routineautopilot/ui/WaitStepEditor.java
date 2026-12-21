@@ -21,16 +21,24 @@ class WaitStepEditor extends SidebarColumn
     private final RoutineStep existing;
     private final Consumer<RoutineStep> onChange;
     private final Runnable onClose;
+    private final Runnable onModeChanged;
     private final JSpinner seconds;
     private InlineConditionEditor conditionEditor;
     private boolean isWaitingForCondition;
 
     WaitStepEditor(RoutineAutopilotPlugin plugin, RoutineStep existing, Consumer<RoutineStep> onChange, Runnable onClose)
     {
+        this(plugin, existing, onChange, onClose, () -> {});
+    }
+
+    WaitStepEditor(RoutineAutopilotPlugin plugin, RoutineStep existing, Consumer<RoutineStep> onChange,
+        Runnable onClose, Runnable onModeChanged)
+    {
         this.plugin = plugin;
         this.existing = existing;
         this.onChange = onChange;
         this.onClose = onClose;
+        this.onModeChanged = onModeChanged;
         isWaitingForCondition = existing.type == StepType.WAIT_CONDITION;
         int duration = Math.max(1, Math.min(3600, existing.waitSeconds));
         seconds = new JSpinner(new SpinnerNumberModel(duration, 1, 3600, 1));
@@ -44,6 +52,11 @@ class WaitStepEditor extends SidebarColumn
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(6, 0, 6, 0));
         render();
+    }
+
+    boolean isWaitingForCondition()
+    {
+        return isWaitingForCondition;
     }
 
     private void render()
@@ -110,6 +123,7 @@ class WaitStepEditor extends SidebarColumn
                 saveDuration();
             }
             render();
+            onModeChanged.run();
         });
         modes.add(button);
     }

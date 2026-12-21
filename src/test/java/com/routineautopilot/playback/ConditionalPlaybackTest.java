@@ -15,6 +15,36 @@ import static org.junit.Assert.*;
 public class ConditionalPlaybackTest
 {
     @Test
+    public void incompleteGroupsCannotMatchEvenWhenOneChildMatches()
+    {
+        RoutineCondition group = new RoutineCondition();
+        group.kind = RoutineCondition.Kind.ANY;
+        group.children.add(variableCondition(3));
+        group.children.add(new RoutineCondition());
+
+        assertEquals(ConditionEvaluator.Result.UNKNOWN, ConditionEvaluator.evaluate(group, clientWithVariable(3)));
+    }
+
+    @Test
+    public void editingAConditionPausesPlaybackAndNavigation()
+    {
+        RoutineStep first = action();
+        RoutineStep second = action();
+        RoutineGuide guide = new RoutineGuide();
+        guide.start(routine(first, second));
+        guide.setConditionEditorOpen(true);
+
+        assertFalse(guide.prepareCurrentStep(clientWithVariable(3)));
+        guide.skipCurrent();
+        guide.navigateToStep(1);
+        assertSame(first, guide.getCurrentStep());
+
+        guide.setConditionEditorOpen(false);
+        guide.skipCurrent();
+        assertSame(second, guide.getCurrentStep());
+    }
+
+    @Test
     public void navigatingBackToAnIfKeepsItSelectedUntilContinued()
     {
         RoutineStep condition = action();

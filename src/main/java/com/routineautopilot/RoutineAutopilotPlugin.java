@@ -639,6 +639,10 @@ public class RoutineAutopilotPlugin extends Plugin
             }
             int firstIndex = pairedIndex < 0 ? index : Math.min(index, pairedIndex);
             int lastIndex = pairedIndex < 0 ? index : Math.max(index, pairedIndex);
+            boolean isRemovingSuggestionCondition = firstIndex == 0 && pairedIndex >= 0
+                && routine.steps.get(0).type == StepType.IF_CONDITION
+                && RoutineSuggestionMatches.suggestionTrigger(routine) == Routine.SuggestionTrigger.CONDITION
+                && routine.suggestWhen == null;
             routine.steps.remove(lastIndex);
             if (guide.getRoutine() == routine)
             {
@@ -651,6 +655,10 @@ public class RoutineAutopilotPlugin extends Plugin
                 {
                     guide.onStepRemoved(firstIndex);
                 }
+            }
+            if (isRemovingSuggestionCondition)
+            {
+                routine.suggestionTrigger = Routine.SuggestionTrigger.FIRST_ACTION;
             }
             replaceSavedRoutine(routine);
             refreshPanel();
@@ -827,6 +835,38 @@ public class RoutineAutopilotPlugin extends Plugin
         });
     }
 
+    public void stageLeadingSuggestionCondition(Routine routine, Runnable onStaged)
+    {
+        clientThread.invokeLater(() ->
+        {
+            boolean wasInserted = ConditionalBlocks.setLeadingCondition(routine.steps, routine.suggestWhen);
+            if (wasInserted && guide.getRoutine() == routine && guide.getCurrentStep() != null)
+            {
+                guide.jumpToStep(guide.getStepIndex() + 1);
+            }
+            SwingUtilities.invokeLater(onStaged);
+        });
+    }
+
+    public void discardLeadingSuggestionBlock(Routine routine)
+    {
+        clientThread.invokeLater(() ->
+        {
+            int endIndex = ConditionalBlocks.matchingEnd(routine.steps, 0);
+            if (endIndex < 0)
+            {
+                return;
+            }
+            routine.steps.remove(endIndex);
+            routine.steps.remove(0);
+            if (guide.getRoutine() == routine && guide.getCurrentStep() != null)
+            {
+                guide.jumpToStep(Math.max(0, guide.getStepIndex() - 1));
+            }
+            refreshPanel();
+        });
+    }
+
     public void saveLeadingSuggestionCondition(Routine routine, com.routineautopilot.model.RoutineCondition condition)
     {
         clientThread.invokeLater(() ->
@@ -835,10 +875,10 @@ public class RoutineAutopilotPlugin extends Plugin
             {
                 return;
             }
-            boolean wasInserted = ConditionalBlocks.setLeadingCondition(routine.steps, condition);
-            if (wasInserted && guide.getRoutine() == routine && guide.getCurrentStep() != null)
+            ConditionalBlocks.setLeadingCondition(routine.steps, condition);
+            if (guide.getRoutine() == routine && guide.getCurrentStep() != null)
             {
-                guide.jumpToStep(guide.getStepIndex() + 1);
+                guide.jumpToStep(0);
             }
             routine.suggestWhen = null;
             routine.isSuggestionConditionSetupPending = false;
@@ -1084,6 +1124,11 @@ public class RoutineAutopilotPlugin extends Plugin
             guide.confirmAction();
             refreshPanel();
         });
+    }
+
+    public void setConditionEditorOpen(boolean isOpen)
+    {
+        guide.setConditionEditorOpen(isOpen);
     }
 
     public void changeStep(boolean isForward)
@@ -1533,10 +1578,8 @@ public class RoutineAutopilotPlugin extends Plugin
         if (client.getLocalPlayer() != null)
         {
             RoutineStep previousPreparedStep = guide.getCurrentStep();
-            String previousConditionStatus = guide.getConditionStatus();
             boolean isReady = guide.prepareCurrentStep(client);
-            if (previousPreparedStep != guide.getCurrentStep()
-                || !java.util.Objects.equals(previousConditionStatus, guide.getConditionStatus()))
+            if (previousPreparedStep != guide.getCurrentStep())
             {
                 refreshPanel();
             }

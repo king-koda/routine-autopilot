@@ -32,6 +32,8 @@ import net.runelite.client.ui.PluginPanel;
 public class RoutinePanel extends PluginPanel
 {
     private static final Color GOLD = new Color(240, 190, 80);
+    private static final Color CURRENT_BACKGROUND = new Color(38, 66, 49);
+    private static final Color CURRENT_ACCENT = new Color(145, 218, 159);
     private static final Color CARD_BACKGROUND = new Color(49, 47, 43);
     private static final Color CARD_BORDER = new Color(79, 70, 53);
     private static final Color BUTTON_BACKGROUND = new Color(66, 61, 51);
@@ -72,7 +74,7 @@ public class RoutinePanel extends PluginPanel
     private String tagEditorRoutineId;
     private String tagDraft = "";
     private String suggestionEditorRoutineId;
-    private InlineConditionEditor suggestionEditor;
+    private boolean isStagedSuggestionBlock;
     private RoutineStep conditionEditingStep;
     private InlineConditionEditor conditionEditor;
     private boolean isNewConditionStep;
@@ -94,6 +96,7 @@ public class RoutinePanel extends PluginPanel
     private javax.swing.JComboBox<RoutineCategory> extractionCategory;
     private SidebarButton extractionSaveButton;
     private int selectedPlaybackIndex = -1;
+    private final java.util.Map<Integer, SidebarCard> visibleStepCards = new java.util.HashMap<>();
     private RoutineGuide lastGuide;
     private List<Routine> lastRoutines;
 
@@ -754,7 +757,13 @@ public class RoutinePanel extends PluginPanel
     private void showPlaybackPage(RoutineGuide guide)
     {
         Routine routine = guide.getRoutine();
-        int currentIndex = guide.getStepIndex();
+        int currentIndex = isEditingLeadingSuggestion(routine) ? 0 : guide.getStepIndex();
+        if (!Objects.equals(routine.id, displayedRoutineId) || selectedPlaybackIndex == displayedStepIndex
+            || selectedPlaybackIndex < 0)
+        {
+            selectedPlaybackIndex = currentIndex;
+        }
+        visibleStepCards.clear();
         JPanel header = createVerticalPanel();
         JPanel titleRow = new JPanel(new BorderLayout(5, 0));
         titleRow.setOpaque(false);
@@ -773,7 +782,14 @@ public class RoutinePanel extends PluginPanel
         addIconButton(controls, SidebarIcon.Symbol.NEXT, guide.isManualStep() ? "Resolve step manually" : "Next step", TEXT, () -> plugin.changeStep(true));
         addIconButton(controls, SidebarIcon.Symbol.LOOP, routine.isLooping ? "Turn routine loop off" : "Turn routine loop on",
             routine.isLooping ? GOLD : MUTED, () -> plugin.toggleRoutineLoop(routine));
-        addIconButton(controls, SidebarIcon.Symbol.STOP, "Stop routine", DANGER, plugin::stopGuide);
+        addIconButton(controls, SidebarIcon.Symbol.STOP, "Stop routine", DANGER, () ->
+        {
+            if (conditionEditingStep != null)
+            {
+                cancelConditionEditor(routine);
+            }
+            plugin.stopGuide();
+        });
         header.add(controls);
         header.add(Box.createVerticalStrut(2));
         JPanel routineOptions = new JPanel(new GridLayout(1, 4, 2, 0));
@@ -816,13 +832,6 @@ public class RoutinePanel extends PluginPanel
         header.add(Box.createVerticalStrut(8));
         header.add(createSuggestionRuleControls(routine));
         header.add(Box.createVerticalStrut(8));
-        if (guide.getLastBranchDecision() != null)
-        {
-            JLabel decision = subheading("<html><div style='width:190px'>"
-                + escape(guide.getLastBranchDecision()) + "</div></html>");
-            decision.setToolTipText(guide.getLastBranchDecision());
-            header.add(decision);
-        }
         if (routine.steps.isEmpty())
         {
             addButton(header, "Record first step", () -> plugin.recordInsertedStepsInPlayback(routine, 0));
@@ -844,11 +853,6 @@ public class RoutinePanel extends PluginPanel
         {
             header.add(subroutinePicker);
         }
-        if (!guide.isManualStep() && guide.getConditionStatus() != null)
-        {
-            header.add(subheading("<html><div style='width:190px'>"
-                + escape(guide.getConditionStatus()) + "</div></html>"));
-        }
         if (guide.getCurrentStep() != null && guide.getCurrentStep().type == StepType.LOAD_SETUP)
         {
             JLabel status = subheading("Match inventory and equipment");
@@ -859,10 +863,6 @@ public class RoutinePanel extends PluginPanel
         {
             header.add(subheading(guide.getSlayerRemaining() > 0
                 ? "Slayer task: " + guide.getSlayerRemaining() + " left" : "Waiting for task completion"));
-        }
-        else if (guide.getCurrentStep() != null && guide.getCurrentStep().type == StepType.KILL_NPCS)
-        {
-            header.add(subheading("Kills: " + guide.getKillCount() + "/" + guide.getCurrentStep().requiredKills));
         }
         add(header, BorderLayout.NORTH);
         addStepList(routine, currentIndex, true);
@@ -956,29 +956,33 @@ public class RoutinePanel extends PluginPanel
 
         Routine.SuggestionTrigger trigger = RoutineSuggestionMatches.suggestionTrigger(routine);
         boolean isEditingCondition = Objects.equals(suggestionEditorRoutineId, routine.id)
-            && suggestionEditor != null;
+            && conditionEditingStep != null;
         if (routine.isSuggestionConditionSetupPending && !isEditingCondition)
         {
             SwingUtilities.invokeLater(() ->
             {
-                if (routine.isSuggestionConditionSetupPending && suggestionEditor == null)
+                if (routine.isSuggestionConditionSetupPending && suggestionEditorRoutineId == null)
                 {
                     openSuggestionConditionEditor(routine);
                 }
             });
         }
-        JLabel label = new JLabel("Suggest based on");
-        label.setForeground(TEXT);
-        section.add(label);
         javax.swing.JComboBox<Routine.SuggestionTrigger> triggerChoice =
             new javax.swing.JComboBox<>(Routine.SuggestionTrigger.values());
         triggerChoice.setSelectedItem(isEditingCondition ? Routine.SuggestionTrigger.CONDITION : trigger);
         triggerChoice.addActionListener(event ->
         {
             Routine.SuggestionTrigger selectedTrigger = (Routine.SuggestionTrigger) triggerChoice.getSelectedItem();
+            if (isEditingCondition)
+            {
+                cancelConditionEditor(routine);
+            }
             if (selectedTrigger == null || selectedTrigger == trigger)
             {
-                cancelSuggestionConditionEditor(routine);
+                if (!isEditingCondition)
+                {
+                    cancelSuggestionConditionEditor(routine);
+                }
                 return;
             }
             if (selectedTrigger == Routine.SuggestionTrigger.CONDITION)
@@ -992,83 +996,139 @@ public class RoutinePanel extends PluginPanel
             routine.isSuggestionSilenced = selectedTrigger == Routine.SuggestionTrigger.NEVER;
             plugin.saveRoutineMetadata(routine);
         });
-        section.add(Box.createVerticalStrut(3));
         section.add(triggerChoice);
         section.add(Box.createVerticalStrut(8));
 
-        if (isEditingCondition)
+        if (isEditingCondition && conditionEditingStep != null && routine.steps.get(0) == conditionEditingStep)
         {
-            section.add(triggerPreview("IF", SidebarIcon.Symbol.BRANCH, null));
-            section.add(Box.createVerticalStrut(6));
-            section.add(suggestionEditor);
+            section.add(createInteractiveStepCard(routine, 0));
             return card;
         }
-        if (trigger == Routine.SuggestionTrigger.FIRST_ACTION)
+
+        int triggerIndex = displayedTriggerIndex(routine);
+        if (triggerIndex >= 0)
         {
-            RoutineStep action = RoutineSuggestionMatches.firstRecordedAction(routine);
-            if (action != null)
-            {
-                section.add(triggerPreview(action.describe(), null, action));
-            }
-            else
-            {
-                section.add(suggestionHelp("No recorded action available yet."));
-            }
+            section.add(createInteractiveStepCard(routine, triggerIndex));
         }
         else if (trigger == Routine.SuggestionTrigger.CONDITION)
         {
-            RoutineCondition condition = routine.suggestWhen;
-            if (condition == null && routine.steps.get(0).type == StepType.IF_CONDITION)
-            {
-                condition = routine.steps.get(0).condition;
-            }
-            section.add(triggerPreview("IF", SidebarIcon.Symbol.BRANCH, null));
-            if (condition != null)
-            {
-                section.add(Box.createVerticalStrut(4));
-                section.add(suggestionHelp(describeConditionTree(condition, 0)));
-            }
-            section.add(Box.createVerticalStrut(6));
-            SidebarButton edit = styledButton("Edit starting IF", SidebarIcon.Symbol.BRANCH,
-                BUTTON_BACKGROUND, TEXT, () -> openSuggestionConditionEditor(routine));
-            section.add(edit);
+            RoutineStep draft = new RoutineStep();
+            draft.type = StepType.IF_CONDITION;
+            draft.condition = routine.suggestWhen;
+            JPanel row = createStepCard(draft, 0, false);
+            JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+            actions.setOpaque(false);
+            addIconButton(actions, SidebarIcon.Symbol.EDIT, "Edit condition", TEXT,
+                () -> openSuggestionConditionEditor(routine));
+            row.add(actions, BorderLayout.SOUTH);
+            section.add(row);
         }
         return card;
     }
 
-    private JPanel triggerPreview(String text, SidebarIcon.Symbol symbol, RoutineStep step)
+    private int displayedTriggerIndex(Routine routine)
     {
-        JPanel preview = new JPanel(new BorderLayout(6, 0));
-        preview.setOpaque(false);
-        preview.setBorder(BorderFactory.createEmptyBorder(3, 2, 3, 2));
-        if (step != null)
+        if (Objects.equals(suggestionEditorRoutineId, routine.id) && conditionEditingStep != null
+            && routine.steps != null && !routine.steps.isEmpty() && routine.steps.get(0) == conditionEditingStep)
         {
-            preview.add(plugin.getStepIcons().createLabel(step, GOLD), BorderLayout.WEST);
+            return 0;
         }
-        else
+        if (Objects.equals(suggestionEditorRoutineId, routine.id) || routine.isSubroutine
+            || routine.steps == null || routine.steps.isEmpty())
         {
-            preview.add(new JLabel(new SidebarIcon(symbol, GOLD)), BorderLayout.WEST);
+            return -1;
         }
-        JLabel name = new JLabel("<html><div style='width:145px'>" + escape(text) + "</div></html>");
-        name.setForeground(TEXT);
-        name.setFont(name.getFont().deriveFont(16f));
-        preview.add(name, BorderLayout.CENTER);
-        return preview;
+        Routine.SuggestionTrigger trigger = RoutineSuggestionMatches.suggestionTrigger(routine);
+        RoutineStep first = routine.steps.get(0);
+        if (first == null)
+        {
+            return -1;
+        }
+        if (trigger == Routine.SuggestionTrigger.FIRST_ACTION
+            && first == RoutineSuggestionMatches.firstRecordedAction(routine))
+        {
+            return 0;
+        }
+        if (trigger == Routine.SuggestionTrigger.CONDITION && routine.suggestWhen == null
+            && first.type == StepType.IF_CONDITION)
+        {
+            return 0;
+        }
+        return -1;
+    }
+
+    private SidebarCard createInteractiveStepCard(Routine routine, int index)
+    {
+        RoutineStep step = routine.steps.get(index);
+        boolean isCurrent = isEditingLeadingSuggestion(routine) ? index == 0
+            : lastGuide != null && lastGuide.getCurrentStep() == step;
+        SidebarCard row = (SidebarCard) createStepCard(step, index, isCurrent);
+        row.setSelected(selectedPlaybackIndex == index, isCurrent ? CURRENT_ACCENT : GOLD);
+        visibleStepCards.put(index, row);
+        if (isCurrent && step.requiresManualResolution)
+        {
+            row.add(createManualStepControls(routine, index, selectedPlaybackIndex == index), BorderLayout.SOUTH);
+        }
+        else if (selectedPlaybackIndex == index || conditionEditingStep == step)
+        {
+            row.add(createStepActions(routine, index, true, isCurrent), BorderLayout.SOUTH);
+        }
+        java.awt.event.MouseAdapter selection = new java.awt.event.MouseAdapter()
+        {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent event)
+            {
+                selectPlaybackCard(routine, index);
+            }
+        };
+        row.addMouseListener(selection);
+        StepDragHandler drag = new StepDragHandler(plugin, routine, index, row,
+            destination -> selectedPlaybackIndex = destination);
+        drag.attach(row);
+        for (java.awt.Component child : row.getComponents())
+        {
+            if (!(child instanceof java.awt.Container) || child instanceof JLabel)
+            {
+                child.addMouseListener(selection);
+            }
+            if (child instanceof javax.swing.JComponent)
+            {
+                drag.attach((javax.swing.JComponent) child);
+            }
+        }
+        row.setToolTipText("Drag to reorder step");
+        return row;
+    }
+
+    private boolean isEditingLeadingSuggestion(Routine routine)
+    {
+        return Objects.equals(suggestionEditorRoutineId, routine.id) && conditionEditingStep != null
+            && routine.steps != null && !routine.steps.isEmpty() && routine.steps.get(0) == conditionEditingStep;
     }
 
     private void openSuggestionConditionEditor(Routine routine)
     {
-        RoutineCondition existing = routine.suggestWhen;
-        if (existing == null && routine.steps.get(0).type == StepType.IF_CONDITION)
+        if (routine.steps == null || routine.steps.isEmpty() || suggestionEditorRoutineId != null)
         {
-            existing = routine.steps.get(0).condition;
+            return;
         }
         suggestionEditorRoutineId = routine.id;
-        suggestionEditor = new InlineConditionEditor(plugin, existing, condition ->
+        plugin.setConditionEditorOpen(true);
+        if (routine.steps.get(0).type == StepType.IF_CONDITION)
         {
-            closeSuggestionEditor();
-            plugin.saveLeadingSuggestionCondition(routine, condition);
-        }, () -> cancelSuggestionConditionEditor(routine), null);
+            showLeadingConditionEditor(routine);
+            return;
+        }
+        plugin.stageLeadingSuggestionCondition(routine, () ->
+        {
+            isStagedSuggestionBlock = true;
+            showLeadingConditionEditor(routine);
+        });
+    }
+
+    private void showLeadingConditionEditor(Routine routine)
+    {
+        openConditionEditor(routine, routine.steps.get(0), false);
         refresh(false, lastGuide, lastRoutines);
     }
 
@@ -1094,7 +1154,7 @@ public class RoutinePanel extends PluginPanel
     private void closeSuggestionEditor()
     {
         suggestionEditorRoutineId = null;
-        suggestionEditor = null;
+        isStagedSuggestionBlock = false;
     }
 
     private void editActivities(Routine routine)
@@ -1131,6 +1191,14 @@ public class RoutinePanel extends PluginPanel
         for (int index = 0; index < routine.steps.size(); index++)
         {
             RoutineStep step = routine.steps.get(index);
+            if (!isExtractingSubroutine && index == displayedTriggerIndex(routine))
+            {
+                if (step.type == StepType.IF_CONDITION)
+                {
+                    blockDepth++;
+                }
+                continue;
+            }
             if (step.type == StepType.END_IF)
             {
                 blockDepth = Math.max(0, blockDepth - 1);
@@ -1138,9 +1206,10 @@ public class RoutinePanel extends PluginPanel
             boolean isCurrent = isPlayback && index == currentIndex;
             boolean isSelected = isPlayback && index == selectedPlaybackIndex;
             SidebarCard row = (SidebarCard) createStepCard(routine.steps.get(index), index, isCurrent);
+            visibleStepCards.put(index, row);
             boolean isInExtractionRange = isExtractingSubroutine
                 && extractionStartIndex >= 0 && index >= extractionStartIndex && index <= extractionEndIndex;
-            row.setSelected(isExtractingSubroutine ? isInExtractionRange : isSelected, isCurrent ? Color.BLACK : GOLD);
+            row.setSelected(isExtractingSubroutine ? isInExtractionRange : isSelected, isCurrent ? CURRENT_ACCENT : GOLD);
             if (isExtractingSubroutine && isInExtractionRange)
             {
                 JPanel boundaries = new JPanel(new java.awt.GridLayout(0, 1, 0, 2));
@@ -1172,14 +1241,8 @@ public class RoutinePanel extends PluginPanel
                     }
                     if (isPlayback)
                     {
-                        if (waitEditorRoutine == routine && waitEditorAnchor != routine.steps.get(stepIndex))
-                        {
-                            closeWaitEditor();
-                        }
-                        selectedPlaybackIndex = stepIndex;
+                        selectPlaybackCard(routine, stepIndex);
                     }
-                    shouldPreserveScrollOnJump = true;
-                    refresh(false, lastGuide, lastRoutines);
                 }
             };
             row.addMouseListener(selection);
@@ -1203,19 +1266,7 @@ public class RoutinePanel extends PluginPanel
             }
             if (isPlayback && isCurrent && step.requiresManualResolution)
             {
-                JPanel controls = createVerticalPanel();
-                controls.setOpaque(false);
-                controls.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
-                SidebarButton confirm = styledButton("Confirm manually", SidebarIcon.Symbol.CHECK,
-                    BUTTON_BACKGROUND, GOLD, () -> plugin.changeStep(true));
-                confirm.setFont(confirm.getFont().deriveFont(java.awt.Font.BOLD, 15f));
-                confirm.setToolTipText("Confirm this step and continue");
-                addSectionButton(controls, confirm);
-                if (isSelected)
-                {
-                    controls.add(createStepActions(routine, index, true, true));
-                }
-                row.add(controls, BorderLayout.SOUTH);
+                row.add(createManualStepControls(routine, index, isSelected), BorderLayout.SOUTH);
             }
             else if ((isSelected || conditionEditingStep == step || (waitEditorRoutine == routine && waitEditorAnchor == step)
                 || (pickerRoutine == routine && pickerAnchor == step)) && !isExtractingSubroutine)
@@ -1281,6 +1332,85 @@ public class RoutinePanel extends PluginPanel
         displayedStepIndex = currentIndex;
     }
 
+    private JPanel createManualStepControls(Routine routine, int index, boolean isSelected)
+    {
+        JPanel controls = createVerticalPanel();
+        controls.setOpaque(false);
+        controls.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+        SidebarButton confirm = styledButton("Confirm manually", SidebarIcon.Symbol.CHECK,
+            BUTTON_BACKGROUND, GOLD, () -> plugin.changeStep(true));
+        confirm.setFont(confirm.getFont().deriveFont(java.awt.Font.BOLD, 15f));
+        confirm.setToolTipText("Confirm this step and continue");
+        addSectionButton(controls, confirm);
+        if (isSelected)
+        {
+            controls.add(createStepActions(routine, index, true, true));
+        }
+        return controls;
+    }
+
+    private void selectPlaybackCard(Routine routine, int index)
+    {
+        if (conditionEditingStep != null)
+        {
+            return;
+        }
+        if (selectedPlaybackIndex == index)
+        {
+            return;
+        }
+        SidebarCard next = visibleStepCards.get(index);
+        if (next == null)
+        {
+            return;
+        }
+        int previousIndex = selectedPlaybackIndex;
+        selectedPlaybackIndex = index;
+        SidebarCard previous = visibleStepCards.get(previousIndex);
+        if (previous != null && previousIndex >= 0 && previousIndex < routine.steps.size())
+        {
+            RoutineStep previousStep = routine.steps.get(previousIndex);
+            previous.setSelected(false, GOLD);
+            if (waitEditorRoutine == routine && waitEditorAnchor == previousStep)
+            {
+                closeWaitEditor();
+            }
+            if (lastGuide.getCurrentStep() == previousStep && previousStep.requiresManualResolution)
+            {
+                java.awt.Component controls = ((BorderLayout) previous.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+                if (controls != null)
+                {
+                    previous.remove(controls);
+                }
+                previous.add(createManualStepControls(routine, previousIndex, false), BorderLayout.SOUTH);
+            }
+            else if (conditionEditingStep != previousStep && pickerAnchor != previousStep)
+            {
+                BorderLayout layout = (BorderLayout) previous.getLayout();
+                java.awt.Component actions = layout.getLayoutComponent(BorderLayout.SOUTH);
+                if (actions != null)
+                {
+                    previous.remove(actions);
+                }
+            }
+            previous.revalidate();
+            previous.repaint();
+        }
+        RoutineStep step = routine.steps.get(index);
+        boolean isCurrent = lastGuide.getCurrentStep() == step;
+        next.setSelected(true, isCurrent ? CURRENT_ACCENT : GOLD);
+        java.awt.Component oldActions = ((BorderLayout) next.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+        if (oldActions != null)
+        {
+            next.remove(oldActions);
+        }
+        next.add(isCurrent && step.requiresManualResolution
+            ? createManualStepControls(routine, index, true)
+            : createStepActions(routine, index, true, isCurrent), BorderLayout.SOUTH);
+        next.revalidate();
+        next.repaint();
+    }
+
     private JPanel createVerticalPanel()
     {
         return new SidebarColumn();
@@ -1333,6 +1463,15 @@ public class RoutinePanel extends PluginPanel
         }
         addIconButton(actions, SidebarIcon.Symbol.DELETE, isConditionStep ? "Delete condition" : "Delete step", DANGER, () ->
         {
+            if (Objects.equals(suggestionEditorRoutineId, routine.id) && conditionEditingStep == selectedStep)
+            {
+                cancelConditionEditor(routine);
+                return;
+            }
+            if (conditionEditingStep == selectedStep)
+            {
+                closeConditionEditor();
+            }
             selectedPlaybackIndex = Math.max(0, index - 1);
             plugin.deleteRoutineStep(routine, index);
         });
@@ -1509,6 +1648,10 @@ public class RoutinePanel extends PluginPanel
         {
             closeWaitEditor();
             refresh(false, lastGuide, lastRoutines);
+        }, () ->
+        {
+            shouldPreserveScrollOnJump = true;
+            refresh(false, lastGuide, lastRoutines);
         });
         shouldPreserveScrollOnJump = true;
         refresh(false, lastGuide, lastRoutines);
@@ -1523,12 +1666,20 @@ public class RoutinePanel extends PluginPanel
 
     private void openConditionEditor(Routine routine, RoutineStep step, boolean isNew)
     {
+        plugin.setConditionEditorOpen(true);
         conditionEditingStep = step;
         isNewConditionStep = isNew;
         boolean canClear = step.type != StepType.IF_CONDITION && step.type != StepType.BRANCH_CONDITION
             && step.type != StepType.WAIT_CONDITION;
         conditionEditor = new InlineConditionEditor(plugin, step.condition, condition ->
         {
+            if (Objects.equals(suggestionEditorRoutineId, routine.id) && routine.steps.get(0) == step)
+            {
+                closeConditionEditor();
+                closeSuggestionEditor();
+                plugin.saveLeadingSuggestionCondition(routine, condition);
+                return;
+            }
             step.condition = condition;
             closeConditionEditor();
             plugin.saveEditedRoutine(routine);
@@ -1542,6 +1693,18 @@ public class RoutinePanel extends PluginPanel
 
     private void cancelConditionEditor(Routine routine)
     {
+        if (Objects.equals(suggestionEditorRoutineId, routine.id))
+        {
+            closeConditionEditor();
+            boolean shouldDiscardBlock = isStagedSuggestionBlock;
+            closeSuggestionEditor();
+            if (shouldDiscardBlock)
+            {
+                plugin.discardLeadingSuggestionBlock(routine);
+            }
+            cancelSuggestionConditionEditor(routine);
+            return;
+        }
         RoutineStep step = conditionEditingStep;
         boolean shouldRemoveStep = isNewConditionStep;
         closeConditionEditor();
@@ -1560,6 +1723,7 @@ public class RoutinePanel extends PluginPanel
 
     private void closeConditionEditor()
     {
+        plugin.setConditionEditorOpen(false);
         conditionEditingStep = null;
         conditionEditor = null;
         isNewConditionStep = false;
@@ -1567,8 +1731,8 @@ public class RoutinePanel extends PluginPanel
 
     private JPanel createStepCard(RoutineStep step, int index, boolean isSelected)
     {
-        JPanel row = new SidebarCard(new BorderLayout(4, 0), isSelected ? GOLD : CARD_BACKGROUND,
-            isSelected ? GOLD : CARD_BORDER)
+        JPanel row = new SidebarCard(new BorderLayout(4, 0), isSelected ? CURRENT_BACKGROUND : CARD_BACKGROUND,
+            isSelected ? CURRENT_ACCENT : CARD_BORDER)
         {
             @Override
             public Dimension getMaximumSize()
@@ -1577,14 +1741,25 @@ public class RoutinePanel extends PluginPanel
             }
         };
         String description = step.type == StepType.IF_CONDITION ? "IF" : step.describe();
+        if (waitEditorAnchor == step && waitEditor != null && waitEditor.isWaitingForCondition())
+        {
+            description = "Wait for condition";
+        }
         String conditionText = step.type == StepType.IF_CONDITION && step.condition != null
             ? "<br>" + escape(step.condition.toString()) : "";
         JLabel label = new JLabel("<html><div style='width:140px'>" + (index + 1) + ". "
             + escape(description) + conditionText + "</div></html>");
         label.setFont(label.getFont().deriveFont(16f));
-        label.setForeground(isSelected ? Color.BLACK : TEXT);
-        row.add(plugin.getStepIcons().createLabel(step, isSelected ? Color.BLACK : GOLD), BorderLayout.WEST);
+        label.setForeground(TEXT);
+        row.add(plugin.getStepIcons().createLabel(step, isSelected ? CURRENT_ACCENT : GOLD), BorderLayout.WEST);
         row.add(label, BorderLayout.CENTER);
+        if (isSelected)
+        {
+            JLabel current = new JLabel("Current");
+            current.setForeground(CURRENT_ACCENT);
+            current.setFont(current.getFont().deriveFont(java.awt.Font.BOLD, 12f));
+            row.add(current, BorderLayout.EAST);
+        }
         if (step.type == StepType.IF_CONDITION)
         {
             String tooltip = step.condition == null ? "Add a condition to this IF block"

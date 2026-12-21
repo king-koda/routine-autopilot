@@ -27,7 +27,7 @@ public class ConditionEvaluator
 
     public static Result evaluate(RoutineCondition condition, Client client, ConditionEvents events)
     {
-        if (condition == null || condition.kind == null || client == null
+        if (condition == null || !condition.isValid(0) || client == null
             || client.getGameState() != GameState.LOGGED_IN)
         {
             return Result.UNKNOWN;

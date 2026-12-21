@@ -5,6 +5,7 @@ import com.routineautopilot.model.StepType;
 import java.awt.Component;
 import java.awt.Container;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.AbstractButton;
 import javax.swing.JSpinner;
 import javax.swing.SwingUtilities;
@@ -12,6 +13,8 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 public class WaitStepEditorTest
 {
@@ -45,6 +48,26 @@ public class WaitStepEditorTest
             assertNotNull(findSpinner(editor));
             findButton(editor, "Condition").doClick();
             assertNotNull(findButton(editor, "Save"));
+        });
+    }
+
+    @Test
+    public void notifiesTheParentWhenTheWaitModeChanges()
+    {
+        runOnEventThread(() ->
+        {
+            RoutineStep existing = new RoutineStep();
+            existing.type = StepType.WAIT_SECONDS;
+            AtomicInteger modeChanges = new AtomicInteger();
+            WaitStepEditor editor = new WaitStepEditor(null, existing, step -> {}, () -> {}, modeChanges::incrementAndGet);
+
+            assertFalse(editor.isWaitingForCondition());
+            findButton(editor, "Condition").doClick();
+            assertTrue(editor.isWaitingForCondition());
+            assertEquals(1, modeChanges.get());
+            findButton(editor, "Duration").doClick();
+            assertFalse(editor.isWaitingForCondition());
+            assertEquals(2, modeChanges.get());
         });
     }
 

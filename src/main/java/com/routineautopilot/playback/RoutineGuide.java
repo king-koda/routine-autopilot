@@ -67,6 +67,7 @@ public class RoutineGuide
     private WorldPoint lastLocation;
     private boolean shouldCheckNearbyRoute;
     private boolean isHoldingNavigatedControlStep;
+    private volatile boolean isConditionEditorOpen;
     private boolean strictWalkClicked;
     private boolean pendingStrictWalkClick;
     private WorldPoint previousWalkDestination;
@@ -98,6 +99,7 @@ public class RoutineGuide
 
     public void stop()
     {
+        isConditionEditorOpen = false;
         isHoldingNavigatedControlStep = false;
         lastBranchDecision = null;
         completedLoopPasses.clear();
@@ -139,6 +141,10 @@ public class RoutineGuide
 
     public boolean prepareCurrentStep(Client client)
     {
+        if (isConditionEditorOpen)
+        {
+            return false;
+        }
         if (isHoldingNavigatedControlStep)
         {
             RoutineStep selected = getCurrentStep();
@@ -310,7 +316,7 @@ public class RoutineGuide
     private boolean canObserveCurrentStep()
     {
         RoutineStep step = getCurrentStep();
-        return !isHoldingNavigatedControlStep && step != null && step.type != StepType.WAIT_CONDITION && step.type != StepType.WAIT_SECONDS
+        return !isConditionEditorOpen && !isHoldingNavigatedControlStep && step != null && step.type != StepType.WAIT_CONDITION && step.type != StepType.WAIT_SECONDS
             && step.type != StepType.BRANCH_CONDITION && step.type != StepType.LOOP
             && step.type != StepType.IF_CONDITION && step.type != StepType.END_IF
             && (step.condition == null || preparedStepIndex == stepIndex);
@@ -347,6 +353,11 @@ public class RoutineGuide
         return conditionStatus;
     }
 
+    public void setConditionEditorOpen(boolean isOpen)
+    {
+        isConditionEditorOpen = isOpen;
+    }
+
     public String getLastBranchDecision()
     {
         return lastBranchDecision;
@@ -354,6 +365,10 @@ public class RoutineGuide
 
     public void confirmAction()
     {
+        if (isConditionEditorOpen)
+        {
+            return;
+        }
         if (isManualStep())
         {
             clearConfirmation();
@@ -576,6 +591,10 @@ public class RoutineGuide
 
     public void skipCurrent()
     {
+        if (isConditionEditorOpen)
+        {
+            return;
+        }
         if (isHoldingNavigatedControlStep)
         {
             isHoldingNavigatedControlStep = false;
@@ -611,6 +630,10 @@ public class RoutineGuide
 
     public void previous()
     {
+        if (isConditionEditorOpen)
+        {
+            return;
+        }
         lastBranchDecision = null;
         completedLoopPasses.clear();
         clearConfirmation();
@@ -625,6 +648,10 @@ public class RoutineGuide
 
     public void navigateToStep(int index)
     {
+        if (isConditionEditorOpen)
+        {
+            return;
+        }
         if (routine == null || index < 0 || index >= routine.steps.size())
         {
             return;
