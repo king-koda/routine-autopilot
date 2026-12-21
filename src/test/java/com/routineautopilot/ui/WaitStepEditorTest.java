@@ -1,6 +1,7 @@
 package com.routineautopilot.ui;
 
 import com.routineautopilot.model.RoutineStep;
+import com.routineautopilot.model.RoutineCondition;
 import com.routineautopilot.model.StepType;
 import java.awt.Component;
 import java.awt.Container;
@@ -13,6 +14,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -68,6 +70,40 @@ public class WaitStepEditorTest
             findButton(editor, "Duration").doClick();
             assertFalse(editor.isWaitingForCondition());
             assertEquals(2, modeChanges.get());
+        });
+    }
+
+    @Test
+    public void requiresAConditionBeforeLeavingConditionMode()
+    {
+        runOnEventThread(() ->
+        {
+            RoutineStep existing = new RoutineStep();
+            existing.type = StepType.WAIT_SECONDS;
+            WaitStepEditor editor = new WaitStepEditor(null, existing, step -> {}, () -> {});
+
+            assertNull(findButton(editor, "Close settings"));
+            findButton(editor, "Condition").doClick();
+            assertFalse(editor.finishConditionIfValid());
+            findButton(editor, "Duration").doClick();
+            assertTrue(editor.finishConditionIfValid());
+        });
+    }
+
+    @Test
+    public void allowsLeavingAnExistingValidWaitCondition()
+    {
+        runOnEventThread(() ->
+        {
+            RoutineStep existing = new RoutineStep();
+            existing.type = StepType.WAIT_CONDITION;
+            existing.condition = new RoutineCondition();
+            existing.condition.kind = RoutineCondition.Kind.LOCATION;
+            existing.condition.x = 3200;
+            existing.condition.y = 3200;
+            WaitStepEditor editor = new WaitStepEditor(null, existing, step -> {}, () -> {});
+
+            assertTrue(editor.finishConditionIfValid());
         });
     }
 

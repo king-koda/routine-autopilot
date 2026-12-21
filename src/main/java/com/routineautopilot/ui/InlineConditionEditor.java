@@ -67,15 +67,7 @@ class InlineConditionEditor extends SidebarColumn
         JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 2));
         actions.setOpaque(false);
         JButton save = button("Save", true);
-        save.addActionListener(event ->
-        {
-            if (!condition.isValid(0))
-            {
-                status.setText("Complete all conditions first.");
-                return;
-            }
-            onSave.accept(condition.copy());
-        });
+        save.addActionListener(event -> saveIfValid());
         JButton cancel = button("Cancel", false);
         cancel.addActionListener(event -> onCancel.run());
         actions.add(save);
@@ -95,6 +87,17 @@ class InlineConditionEditor extends SidebarColumn
         {
             parent.revalidate();
         }
+    }
+
+    boolean saveIfValid()
+    {
+        if (!condition.isValid(0))
+        {
+            status.setText("Complete all conditions first.");
+            return false;
+        }
+        onSave.accept(condition.copy());
+        return true;
     }
 
     private JPanel createConditionPanel(RoutineCondition current, RoutineCondition parent, int depth)

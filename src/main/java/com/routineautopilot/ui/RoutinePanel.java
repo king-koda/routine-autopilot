@@ -781,12 +781,16 @@ public class RoutinePanel extends PluginPanel
         header.add(Box.createVerticalStrut(6));
         JPanel controls = new JPanel(new GridLayout(1, 4, 2, 0));
         controls.setOpaque(false);
-        addIconButton(controls, SidebarIcon.Symbol.PREVIOUS, "Previous step", TEXT, () -> plugin.changeStep(false));
-        addIconButton(controls, SidebarIcon.Symbol.NEXT, guide.isManualStep() ? "Resolve step manually" : "Next step", TEXT, () -> plugin.changeStep(true));
+        addIconButton(controls, SidebarIcon.Symbol.PREVIOUS, "Previous step", TEXT, () -> changePlaybackStep(false));
+        addIconButton(controls, SidebarIcon.Symbol.NEXT, guide.isManualStep() ? "Resolve step manually" : "Next step", TEXT, () -> changePlaybackStep(true));
         addIconButton(controls, SidebarIcon.Symbol.LOOP, routine.isLooping ? "Turn routine loop off" : "Turn routine loop on",
             routine.isLooping ? GOLD : MUTED, () -> plugin.toggleRoutineLoop(routine));
         addIconButton(controls, SidebarIcon.Symbol.STOP, "Stop routine", DANGER, () ->
         {
+            if (waitEditor != null)
+            {
+                closeWaitEditor();
+            }
             if (conditionEditingStep != null)
             {
                 cancelConditionEditor(routine);
@@ -1363,6 +1367,10 @@ public class RoutinePanel extends PluginPanel
         {
             return;
         }
+        if (waitEditor != null && !waitEditor.finishConditionIfValid())
+        {
+            return;
+        }
         SidebarCard next = visibleStepCards.get(index);
         if (next == null)
         {
@@ -1419,6 +1427,22 @@ public class RoutinePanel extends PluginPanel
         next.repaint();
     }
 
+    private void changePlaybackStep(boolean isForward)
+    {
+        if (waitEditor != null)
+        {
+            if (!waitEditor.finishConditionIfValid())
+            {
+                return;
+            }
+            if (waitEditor != null)
+            {
+                closeWaitEditor();
+            }
+        }
+        plugin.changeStep(isForward);
+    }
+
     private JPanel createVerticalPanel()
     {
         return new SidebarColumn();
@@ -1426,6 +1450,11 @@ public class RoutinePanel extends PluginPanel
 
     private JPanel createStepActions(Routine routine, int index, boolean isPlayback, boolean isCurrent)
     {
+        if (waitEditorRoutine == routine && waitEditorAnchor == routine.steps.get(index)
+            && waitEditor != null && waitEditor.isWaitingForCondition())
+        {
+            return waitEditor;
+        }
         JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
         actions.setOpaque(false);
         actions.setBorder(BorderFactory.createEmptyBorder(5, 0, 0, 0));
@@ -1698,6 +1727,10 @@ public class RoutinePanel extends PluginPanel
             step.type = updated.type;
             step.waitSeconds = updated.waitSeconds;
             step.condition = updated.condition;
+            if (updated.type == StepType.WAIT_CONDITION)
+            {
+                closeWaitEditor();
+            }
             plugin.saveEditedRoutine(routine);
         }, () ->
         {
@@ -1705,15 +1738,18 @@ public class RoutinePanel extends PluginPanel
             refresh(false, lastGuide, lastRoutines);
         }, () ->
         {
+            plugin.setConditionEditorOpen(waitEditor != null && waitEditor.isWaitingForCondition());
             shouldPreserveScrollOnJump = true;
             refresh(false, lastGuide, lastRoutines);
         });
+        plugin.setConditionEditorOpen(waitEditor.isWaitingForCondition());
         shouldPreserveScrollOnJump = true;
         refresh(false, lastGuide, lastRoutines);
     }
 
     private void closeWaitEditor()
     {
+        plugin.setConditionEditorOpen(false);
         waitEditor = null;
         waitEditorRoutine = null;
         waitEditorAnchor = null;

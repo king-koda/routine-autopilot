@@ -59,6 +59,11 @@ class WaitStepEditor extends SidebarColumn
         return isWaitingForCondition;
     }
 
+    boolean finishConditionIfValid()
+    {
+        return !isWaitingForCondition || (conditionEditor != null && conditionEditor.saveIfValid());
+    }
+
     private void render()
     {
         removeAll();
@@ -92,9 +97,6 @@ class WaitStepEditor extends SidebarColumn
             add(duration);
             add(seconds);
         }
-        SidebarButton close = new SidebarButton("Close settings", null, BUTTON, TEXT);
-        close.addActionListener(event -> onClose.run());
-        add(close);
         revalidate();
         repaint();
     }
