@@ -33,9 +33,22 @@ public class RoutineSuggestionMatches
         return hasNewMatch ? matches : new ArrayList<>();
     }
 
+    public static Routine.SuggestionTrigger suggestionTrigger(Routine routine)
+    {
+        if (routine.suggestionTrigger != null)
+        {
+            return routine.suggestionTrigger;
+        }
+        boolean hasLeadingIf = routine.steps != null && !routine.steps.isEmpty()
+            && routine.steps.get(0) != null && routine.steps.get(0).type == StepType.IF_CONDITION;
+        return routine.suggestWhen != null || hasLeadingIf
+            ? Routine.SuggestionTrigger.CONDITION : Routine.SuggestionTrigger.FIRST_ACTION;
+    }
+
     public static RoutineCondition suggestionCondition(Routine routine)
     {
-        if (routine == null || routine.isSubroutine || routine.isSuggestionSilenced)
+        if (routine == null || routine.isSubroutine || routine.isSuggestionSilenced
+            || suggestionTrigger(routine) != Routine.SuggestionTrigger.CONDITION)
         {
             return null;
         }
@@ -43,7 +56,8 @@ public class RoutineSuggestionMatches
         {
             return routine.isSuggestionEnabled ? routine.suggestWhen : null;
         }
-        if (routine.steps != null && !routine.steps.isEmpty() && routine.steps.get(0).type == StepType.IF_CONDITION)
+        if (routine.steps != null && !routine.steps.isEmpty() && routine.steps.get(0) != null
+            && routine.steps.get(0).type == StepType.IF_CONDITION)
         {
             return routine.steps.get(0).condition;
         }
@@ -52,12 +66,12 @@ public class RoutineSuggestionMatches
 
     public static boolean usesFirstAction(Routine routine)
     {
-        if (routine == null || routine.isSubroutine || routine.isSuggestionSilenced || routine.suggestWhen != null
+        if (routine == null || routine.isSubroutine || routine.isSuggestionSilenced
+            || suggestionTrigger(routine) != Routine.SuggestionTrigger.FIRST_ACTION
             || routine.steps == null || routine.steps.isEmpty())
         {
             return false;
         }
-        // An IF remains authoritative even if its condition is incomplete.
         return routine.steps.get(0) != null && routine.steps.get(0).type != StepType.IF_CONDITION;
     }
 

@@ -1,6 +1,7 @@
 package com.routineautopilot.ui;
 
 import com.routineautopilot.RoutineAutopilotPlugin;
+import com.routineautopilot.conditions.RoutineSuggestionMatches;
 import com.routineautopilot.interaction.KillTargetMatcher;
 import com.routineautopilot.model.ConditionalBlocks;
 import com.routineautopilot.model.Routine;
@@ -934,12 +935,81 @@ public class RoutinePanel extends PluginPanel
         JPanel section = createVerticalPanel();
         section.setOpaque(false);
         section.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
+        if (routine.steps == null || routine.steps.isEmpty())
+        {
+            return section;
+        }
+
+        Routine.SuggestionTrigger trigger = RoutineSuggestionMatches.suggestionTrigger(routine);
+        javax.swing.JCheckBox enabled = new javax.swing.JCheckBox("Suggest this routine");
+        enabled.setHorizontalTextPosition(javax.swing.SwingConstants.LEFT);
+        enabled.setOpaque(false);
+        enabled.setForeground(TEXT);
+        enabled.setSelected(!routine.isSuggestionSilenced
+            && (trigger != Routine.SuggestionTrigger.CONDITION || routine.suggestWhen == null
+                || routine.isSuggestionEnabled));
+        enabled.setToolTipText("Offer this routine for you to start when the selected trigger matches.");
+        enabled.addActionListener(event ->
+        {
+            routine.isSuggestionSilenced = !enabled.isSelected();
+            if (routine.suggestWhen != null && trigger == Routine.SuggestionTrigger.CONDITION)
+            {
+                routine.isSuggestionEnabled = enabled.isSelected();
+            }
+            closeSuggestionEditor();
+            plugin.saveRoutineMetadata(routine);
+        });
+        section.add(enabled);
+        if (!enabled.isSelected())
+        {
+            return section;
+        }
+
+        JPanel triggerSelector = new JPanel(new BorderLayout(4, 0));
+        triggerSelector.setOpaque(false);
+        JLabel triggerLabel = new JLabel("Based on");
+        triggerLabel.setForeground(TEXT);
+        javax.swing.JComboBox<Routine.SuggestionTrigger> triggerChoice =
+            new javax.swing.JComboBox<>(Routine.SuggestionTrigger.values());
+        triggerChoice.setSelectedItem(trigger);
+        triggerChoice.addActionListener(event ->
+        {
+            Routine.SuggestionTrigger selectedTrigger = (Routine.SuggestionTrigger) triggerChoice.getSelectedItem();
+            if (selectedTrigger == null || selectedTrigger == trigger)
+            {
+                return;
+            }
+            routine.suggestionTrigger = selectedTrigger;
+            routine.isSuggestionSilenced = false;
+            if (selectedTrigger == Routine.SuggestionTrigger.CONDITION && routine.suggestWhen != null)
+            {
+                routine.isSuggestionEnabled = true;
+            }
+            closeSuggestionEditor();
+            plugin.saveRoutineMetadata(routine);
+        });
+        triggerSelector.add(triggerLabel, BorderLayout.WEST);
+        triggerSelector.add(triggerChoice, BorderLayout.CENTER);
+        section.add(triggerSelector);
+
+        if (trigger == Routine.SuggestionTrigger.FIRST_ACTION)
+        {
+            String help = routine.steps.get(0).type == StepType.IF_CONDITION
+                ? "This routine starts with an IF. Choose Game condition to use it for suggestions."
+                : "Offer a prompt when you perform the first recorded action.";
+            section.add(suggestionHelp(help + " You choose whether to start."));
+            return section;
+        }
+
+        boolean hasStartingCondition = routine.steps.get(0).type == StepType.IF_CONDITION;
+        String conditionHelp = routine.suggestWhen == null && hasStartingCondition
+            ? "Uses the first IF in this routine. Add custom checks to override it."
+            : "Choose game checks that should offer this routine.";
+        section.add(suggestionHelp(conditionHelp + " You choose whether to start."));
+
         boolean isOpen = Objects.equals(suggestionEditorRoutineId, routine.id);
-        JPanel controls = new JPanel(new BorderLayout(4, 0));
-        controls.setOpaque(false);
-        SidebarButton edit = styledButton(routine.suggestWhen == null ? "Add suggestion condition" : "Edit suggestion condition",
-            SidebarIcon.Symbol.BRANCH,
-            BUTTON_BACKGROUND, TEXT, () ->
+        SidebarButton edit = styledButton(routine.suggestWhen == null ? "Add conditions" : "Edit conditions",
+            SidebarIcon.Symbol.BRANCH, BUTTON_BACKGROUND, TEXT, () ->
         {
             if (isOpen)
             {
@@ -951,6 +1021,7 @@ public class RoutinePanel extends PluginPanel
             suggestionEditor = new InlineConditionEditor(plugin, routine.suggestWhen, condition ->
             {
                 routine.suggestWhen = condition;
+                routine.suggestionTrigger = Routine.SuggestionTrigger.CONDITION;
                 routine.isSuggestionEnabled = true;
                 routine.isSuggestionSilenced = false;
                 closeSuggestionEditor();
@@ -968,39 +1039,19 @@ public class RoutinePanel extends PluginPanel
             });
             refresh(false, lastGuide, lastRoutines);
         });
-        edit.setToolTipText("Set conditions for offering this routine while you are idle");
-        controls.add(edit, BorderLayout.CENTER);
-        boolean hasStartingCondition = routine.steps != null && !routine.steps.isEmpty()
-            && routine.steps.get(0).type == StepType.IF_CONDITION;
-        section.add(controls);
-        if (routine.suggestWhen != null || hasStartingCondition || (routine.steps != null && !routine.steps.isEmpty()))
-        {
-            javax.swing.JCheckBox enabled = new javax.swing.JCheckBox("Suggest this routine automatically");
-            enabled.setHorizontalTextPosition(javax.swing.SwingConstants.LEFT);
-            enabled.setOpaque(false);
-            enabled.setForeground(TEXT);
-            enabled.setSelected(!routine.isSuggestionSilenced
-                && (routine.suggestWhen == null || routine.isSuggestionEnabled));
-            String trigger = routine.suggestWhen != null ? "its suggestion condition matches"
-                : hasStartingCondition ? "its first IF condition matches" : "you click its first recorded action";
-            enabled.setToolTipText("<html>Offer this routine while you are idle when " + trigger
-                + ".<br>You choose whether to start it.</html>");
-            enabled.addActionListener(event ->
-            {
-                routine.isSuggestionSilenced = !enabled.isSelected();
-                if (routine.suggestWhen != null)
-                {
-                    routine.isSuggestionEnabled = enabled.isSelected();
-                }
-                plugin.saveRoutineMetadata(routine);
-            });
-            section.add(enabled);
-        }
+        section.add(edit);
         if (isOpen && suggestionEditor != null)
         {
             section.add(suggestionEditor);
         }
         return section;
+    }
+
+    private JLabel suggestionHelp(String text)
+    {
+        JLabel label = new JLabel("<html><div style='width:180px'>" + text + "</div></html>");
+        label.setForeground(TEXT);
+        return label;
     }
 
     private void closeSuggestionEditor()

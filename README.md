@@ -81,16 +81,20 @@ Use **Load inventory setup** to search setups by name or filter by their Invento
 
 ### Activity suggestions
 
-Each routine can have an **Add suggestion condition** control above its steps.
-Open it in playback, add conditions and save. Use **Inventory item** and search for an item.
-Inventory, equipped and bank item checks use a scrollable item list. Type to filter it, use the arrow keys to move the highlight, and press Enter to select the highlighted item. You can also click an item.
-Group conditions with **All** or **Any**, and use **Not** on an individual condition.
-For example, a herb run can require a particular seed, a herb sack and secateurs.
-Use an **Any** group for alternative items.
-When you are idle, matching routines appear together in a selectable suggestion window.
-If a routine starts with an IF condition, that condition also suggests the routine when it becomes true. Choose **Never suggest** to silence the selected routine. Re-enable suggestions using the checkbox above its steps. Jumping to an IF shows its conditions beneath your character, including location coordinates and radius. Visible location tiles are outlined in the scene.
-Routines without a suggestion condition or leading IF can also be offered when you click their first recorded action. An explicit suggestion condition takes priority, followed by a leading IF. A first-action match never overrides either one. Repeated action prompts for the same routine are paused for 30 seconds.
-Dismiss it or start a selected routine. A rule can be disabled with its checkbox.
+In playback, enable **Suggest this routine** to offer a routine during play.
+Under **Based on**, choose **First recorded action** to prompt when you perform that action,
+or **Game condition** to use a leading IF or add your own checks. Choose **Add conditions**
+to build custom checks. These take priority over the leading IF.
+Suggestions offer a choice to start or dismiss the routine. They pause during recording and playback.
+Repeated first-action prompts for the same routine are paused for 30 seconds.
+
+For example, a herb run can check for seeds, a herb sack and secateurs.
+Use **All** or **Any** to group checks and **Not** to negate an individual check.
+Inventory, equipped and bank item checks support searchable item lists.
+Choose **Never suggest** to silence a routine and re-enable it with **Suggest this routine**.
+Jumping to an IF shows its conditions beneath your character, including location coordinates and radius.
+Visible location tiles are outlined in the scene.
+
 Shared routines retain their conditions with suggestions disabled on import, so you can review
 and enable them yourself. The **Suggest matching routines** setting controls these prompts globally.
 

@@ -35,6 +35,40 @@ public class RoutineSuggestionMatchesTest
     }
 
     @Test
+    public void explicitTriggerSelectsOneSuggestionSourceWithoutDiscardingConditions()
+    {
+        Routine routine = routine("configured");
+        RoutineStep first = new RoutineStep();
+        first.type = StepType.WIDGET;
+        routine.steps.add(first);
+        RoutineCondition savedCondition = routine.suggestWhen;
+
+        routine.suggestionTrigger = Routine.SuggestionTrigger.FIRST_ACTION;
+        assertTrue(RoutineSuggestionMatches.usesFirstAction(routine));
+        assertNull(RoutineSuggestionMatches.suggestionCondition(routine));
+        assertSame(savedCondition, routine.suggestWhen);
+
+        routine.suggestionTrigger = Routine.SuggestionTrigger.CONDITION;
+        assertFalse(RoutineSuggestionMatches.usesFirstAction(routine));
+        assertSame(savedCondition, RoutineSuggestionMatches.suggestionCondition(routine));
+
+        routine.isSuggestionSilenced = true;
+        assertFalse(RoutineSuggestionMatches.usesFirstAction(routine));
+        assertNull(RoutineSuggestionMatches.suggestionCondition(routine));
+    }
+
+    @Test
+    public void explicitConditionWithoutAConditionDoesNotFallBackToAction()
+    {
+        Routine routine = new Routine();
+        routine.steps.add(new RoutineStep());
+        routine.suggestionTrigger = Routine.SuggestionTrigger.CONDITION;
+
+        assertFalse(RoutineSuggestionMatches.usesFirstAction(routine));
+        assertNull(RoutineSuggestionMatches.suggestionCondition(routine));
+    }
+
+    @Test
     public void silencedAndReusableRoutinesNeverUseFirstActionSuggestions()
     {
         Routine routine = new Routine();

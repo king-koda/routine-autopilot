@@ -10,7 +10,27 @@ public class Routine
     public boolean isFavourite;
     public boolean isSubroutine;
     public boolean isLooping;
+    public SuggestionTrigger suggestionTrigger;
     public RoutineCondition suggestWhen;
+
+    public enum SuggestionTrigger
+    {
+        FIRST_ACTION("First recorded action"),
+        CONDITION("Game condition");
+
+        private final String label;
+
+        SuggestionTrigger(String label)
+        {
+            this.label = label;
+        }
+
+        @Override
+        public String toString()
+        {
+            return label;
+        }
+    }
     public boolean isSuggestionEnabled;
     public boolean isSuggestionSilenced;
     public int usageCount;

@@ -16,7 +16,7 @@ public interface RoutineAutopilotConfig extends Config
     }
 
     @ConfigItem(keyName = "suggestMatchingRoutines", name = "Suggest matching routines",
-        description = "Offer routines whose enabled suggestion conditions match")
+        description = "Show optional prompts when a routine's conditions or starting action match")
     default boolean suggestMatchingRoutines()
     {
         return true;
