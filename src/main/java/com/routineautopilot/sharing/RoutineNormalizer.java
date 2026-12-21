@@ -46,7 +46,6 @@ class RoutineNormalizer
             steps.add(step);
         }
         routine.steps = steps;
-        RoutineTags.initialise(routine);
     }
 
     private static boolean isPairedInterface(int first, int second)

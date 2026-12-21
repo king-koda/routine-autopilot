@@ -38,10 +38,6 @@ public class Routine
     public int usageCount;
     public long lastUsedAt;
     public String categoryId;
-    public List<String> tags;
-    public List<String> slayerTasks;
-    public List<String> hunterRumours;
-    public List<String> bountyTasks;
     public int position;
     public List<RecordedItem> startingInventory = new ArrayList<>();
     public List<RecordedItem> startingEquipment = new ArrayList<>();

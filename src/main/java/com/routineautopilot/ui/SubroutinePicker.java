@@ -83,7 +83,7 @@ class SubroutinePicker extends SidebarColumn
         categoryLabel.setForeground(TEXT);
         add(categoryLabel);
         add(categories);
-        JLabel searchLabel = new JLabel("Search Name or Tag");
+        JLabel searchLabel = new JLabel("Search Name");
         searchLabel.setForeground(TEXT);
         add(searchLabel);
         add(search);
@@ -134,9 +134,7 @@ class SubroutinePicker extends SidebarColumn
                 boolean matchesCategory = category == null || "*".equals(category.id)
                     || Objects.equals(category.id, routine.categoryId);
                 boolean matchesName = routine.name.toLowerCase(Locale.ROOT).contains(query);
-                boolean matchesTag = routine.tags != null && routine.tags.stream()
-                    .anyMatch(tag -> tag.toLowerCase(Locale.ROOT).contains(query));
-                if (matchesCategory && (matchesName || matchesTag))
+                if (matchesCategory && matchesName)
                 {
                     model.addElement(routine);
                 }

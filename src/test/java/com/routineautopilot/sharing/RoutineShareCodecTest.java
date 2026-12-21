@@ -45,8 +45,6 @@ public class RoutineShareCodecTest
         original.categoryId = "daily";
         original.isFavourite = true;
         original.usageCount = 4;
-        original.tags = java.util.Arrays.asList("slayer", "combat");
-        original.slayerTasks = java.util.Collections.singletonList("hellhounds");
         RoutineStep walk = new RoutineStep();
         walk.type = StepType.WALK;
         walk.location = new RoutePoint(new WorldPoint(3200, 3200, 0));
@@ -60,8 +58,6 @@ public class RoutineShareCodecTest
         assertNull(imported.categoryId);
         assertFalse(imported.isFavourite);
         assertEquals(0, imported.usageCount);
-        assertEquals(original.tags, imported.tags);
-        assertEquals(original.slayerTasks, imported.slayerTasks);
     }
 
     @Test

@@ -71,8 +71,6 @@ public class RoutinePanel extends PluginPanel
     private int displayedStepIndex = -1;
     private boolean shouldPreserveScrollOnJump;
     private int refreshVersion;
-    private String tagEditorRoutineId;
-    private String tagDraft = "";
     private String suggestionEditorRoutineId;
     private boolean isStagedSuggestionBlock;
     private RoutineStep conditionEditingStep;
@@ -773,22 +771,10 @@ public class RoutinePanel extends PluginPanel
             title.add(heading(routine.name));
         }
         title.add(subheading(routine.steps.size() + (routine.steps.size() == 1 ? " step" : " steps")));
-        if (routine.tags != null && !routine.tags.isEmpty())
-        {
-            JLabel tags = subheading(String.join(" · ", routine.tags));
-            tags.setToolTipText("Routine tags");
-            title.add(tags);
-        }
         row.add(title, BorderLayout.CENTER);
         JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
         actions.setOpaque(false);
         addIconButton(actions, SidebarIcon.Symbol.PLAY, "Play routine", GOLD, () -> plugin.startGuide(routine));
-        addIconButton(actions, SidebarIcon.Symbol.TAG, "Edit tags", TEXT, () ->
-        {
-            tagEditorRoutineId = routine.id;
-            tagDraft = "";
-            plugin.startGuideFrom(routine, 0);
-        });
         addIconButton(actions, SidebarIcon.Symbol.LOOP, routine.isLooping ? "Turn routine loop off" : "Turn routine loop on",
             routine.isLooping ? GOLD : MUTED, () -> plugin.toggleRoutineLoop(routine));
         addIconButton(actions, routine.isFavourite ? SidebarIcon.Symbol.STAR_FILLED : SidebarIcon.Symbol.STAR,
@@ -875,16 +861,8 @@ public class RoutinePanel extends PluginPanel
         });
         header.add(controls);
         header.add(Box.createVerticalStrut(2));
-        JPanel routineOptions = new JPanel(new GridLayout(1, 3, 2, 0));
+        JPanel routineOptions = new JPanel(new GridLayout(1, 2, 2, 0));
         routineOptions.setOpaque(false);
-        boolean isTagEditorOpen = Objects.equals(tagEditorRoutineId, routine.id);
-        addIconButton(routineOptions, SidebarIcon.Symbol.TAG, isTagEditorOpen ? "Close tag editor" : "Edit tags",
-            isTagEditorOpen ? GOLD : TEXT, () ->
-        {
-            tagEditorRoutineId = isTagEditorOpen ? null : routine.id;
-            tagDraft = "";
-            refresh(false, lastGuide, lastRoutines);
-        });
         if (!routine.isSubroutine)
         {
             addIconButton(routineOptions, SidebarIcon.Symbol.SUBROUTINE, "Copy to subroutines", TEXT,
@@ -896,10 +874,6 @@ public class RoutinePanel extends PluginPanel
         if (loopRangeRoutine == routine)
         {
             header.add(createLoopRangeControls(routine));
-        }
-        if (isTagEditorOpen)
-        {
-            header.add(createInlineTagEditor(routine));
         }
         header.add(Box.createVerticalStrut(8));
         header.add(createSuggestionRuleControls(routine));
@@ -939,65 +913,6 @@ public class RoutinePanel extends PluginPanel
         add(header, BorderLayout.NORTH);
         addStepList(routine, currentIndex, true);
         add(stepScroll, BorderLayout.CENTER);
-    }
-
-    private JPanel createInlineTagEditor(Routine routine)
-    {
-        JPanel editor = createVerticalPanel();
-        editor.setBorder(BorderFactory.createEmptyBorder(5, 0, 5, 0));
-        editor.add(subheading("Tags"));
-
-        JPanel badgeRow = null;
-        int badgeRowWidth = 0;
-        int availableWidth = getWidth() > 0 ? getWidth() - 16 : 220;
-        if (routine.tags != null)
-        {
-            for (String tag : routine.tags)
-            {
-                SidebarButton badge = styledButton(tag + "  ×", null, BUTTON_BACKGROUND, GOLD, () ->
-                {
-                    routine.tags = new java.util.ArrayList<>(routine.tags);
-                    routine.tags.remove(tag);
-                    plugin.saveRoutineMetadata(routine);
-                });
-                badge.setToolTipText("Remove tag " + tag);
-                badge.getAccessibleContext().setAccessibleName("Remove tag " + tag);
-                int badgeWidth = badge.getPreferredSize().width + 4;
-                if (badgeRow == null || badgeRowWidth + badgeWidth > availableWidth)
-                {
-                    badgeRow = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 2));
-                    badgeRow.setOpaque(false);
-                    editor.add(badgeRow);
-                    badgeRowWidth = 4;
-                }
-                badgeRow.add(badge);
-                badgeRowWidth += badgeWidth;
-            }
-        }
-
-        JPanel input = new JPanel(new BorderLayout(4, 0));
-        input.setOpaque(false);
-        javax.swing.JTextField field = new javax.swing.JTextField(tagDraft);
-        field.setToolTipText("Enter a tag, or separate multiple tags with commas");
-        field.getDocument().addDocumentListener(new javax.swing.event.DocumentListener()
-        {
-            public void insertUpdate(javax.swing.event.DocumentEvent event) { tagDraft = field.getText(); }
-            public void removeUpdate(javax.swing.event.DocumentEvent event) { tagDraft = field.getText(); }
-            public void changedUpdate(javax.swing.event.DocumentEvent event) { tagDraft = field.getText(); }
-        });
-        Runnable addTag = () ->
-        {
-            String existingTags = routine.tags == null ? "" : String.join(",", routine.tags);
-            routine.tags = com.routineautopilot.sharing.RoutineTags.parse(existingTags + "," + field.getText());
-            tagDraft = "";
-            plugin.saveRoutineMetadata(routine);
-        };
-        field.addActionListener(event -> addTag.run());
-        input.add(field, BorderLayout.CENTER);
-        input.add(styledButton("Add tag", null, BUTTON_BACKGROUND, GOLD, addTag), BorderLayout.EAST);
-        editor.add(input);
-        addButton(editor, "Linked activities", () -> editActivities(routine));
-        return editor;
     }
 
     private JPanel createSuggestionRuleControls(Routine routine)
@@ -1244,14 +1159,6 @@ public class RoutinePanel extends PluginPanel
     {
         suggestionEditorRoutineId = null;
         isStagedSuggestionBlock = false;
-    }
-
-    private void editActivities(Routine routine)
-    {
-        if (RoutineActivityEditor.edit(this, plugin, routine))
-        {
-            plugin.saveRoutineMetadata(routine);
-        }
     }
 
     private void addStepList(Routine routine, int currentIndex, boolean isPlayback)

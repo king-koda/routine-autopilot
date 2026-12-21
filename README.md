@@ -45,7 +45,6 @@ After recording an **Attack** NPC step, select it and click the sword icon for *
 
 Use the star to favourite routines. The landing page also groups recent and frequently used routines. Under **Saved Routines** or **Saved Subroutines**, you can create categories, choose icons and drag entries to organise them. New categories belong to the section where you create them. Existing categories remain available in both sections. Category names are optional.
 
-Select the tag icon to open **Tags** in playback. Type a tag and press Enter or **Add tag**. Select a badge's × to remove it. Use **Linked activities** to associate a routine with Slayer tasks, Hunter rumours or Sailing bounties. Detected targets can be added from that editor. Tags and linked activities are included when you share a routine.
 
 ### Conditions, waits and reusable subroutines
 
@@ -69,7 +68,7 @@ Teleport confirmation accepts a detected landing within 20 tiles of the recorded
 Selecting or editing a step leaves playback on its current step. Use **Jump to step** to move playback there deliberately.
 If teleport playback gets stuck, enable **Teleport diagnostics** in the plugin settings and check the RuneLite log for the teleport click and landing checks. Disable it after troubleshooting.
 
-Drag steps in the playback view to reorder them. Browse favourite, recent, most used and saved subroutines under **Reusable Subroutines**. Use **Copy to subroutines** in playback to create a reusable copy of the entire routine. The original remains in Saved Routines and can be edited independently. To copy only part of any routine or subroutine, open it in playback and select the **Extract steps as a subroutine** scissors button. You can also choose **Extract subroutine** from the landing page and select a source. Click the first and last steps to copy and review the **START** and **END** badges and highlighted range. Click again to begin a new selection, or save after selecting one step. Enter a name and optionally choose a category before selecting **Save copy**. The original stays unchanged. Choose **Add Step(s) After → Insert Subroutine** to open the inline picker. Search names and tags or filter by category, select a subroutine, and choose **Insert**. Insertion copies the current steps into the destination, so later edits to the original do not change existing copies.
+Drag steps in the playback view to reorder them. Browse favourite, recent, most used and saved subroutines under **Reusable Subroutines**. Use **Copy to subroutines** in playback to create a reusable copy of the entire routine. The original remains in Saved Routines and can be edited independently. To copy only part of any routine or subroutine, open it in playback and select the **Extract steps as a subroutine** scissors button. You can also choose **Extract subroutine** from the landing page and select a source. Click the first and last steps to copy and review the **START** and **END** badges and highlighted range. Click again to begin a new selection, or save after selecting one step. Enter a name and optionally choose a category before selecting **Save copy**. The original stays unchanged. Choose **Add Step(s) After → Insert Subroutine** to open the inline picker. Search names or filter by category, select a subroutine, and choose **Insert**. Insertion copies the current steps into the destination, so later edits to the original do not change existing copies.
 
 ### Looping
 
@@ -102,9 +101,7 @@ Visible location tiles are outlined in the scene.
 Shared routines retain their conditions with suggestions disabled on import, so you can review
 and enable them yourself. The **Suggest matching routines** setting controls these prompts globally.
 
-When a Slayer assignment changes, Routine Autopilot can offer matching saved routines once you are free to start one. Hunter suggestions use the current rumour reported by the quetzal whistle. Sailing suggestions use changes to accepted port-task slots. Accept a bounty at a notice board to trigger a match. Hunter requires checking the quetzal whistle to identify the active rumour. Choose a routine or dismiss the prompt. Link assignment names under **Linked activities** if a routine's steps do not identify them automatically.
 
-Turn off the corresponding Slayer, Hunter or bounty suggestion setting to disable each type of prompt.
 
 ### Import and share
 
@@ -173,3 +170,7 @@ is:issue label:routine-share sort:reactions-+1-desc
 ```
 
 See [GitHub's sorting documentation](https://docs.github.com/en/search-github/getting-started-with-searching-on-github/sorting-search-results) for details. The browser caches results for five minutes and is subject to [GitHub's API rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api).
+
+### Routine suggestions
+
+Set **Auto-trigger** to **On first recorded action** to offer matching routines when you perform their starting action. Multiple matching routines appear in the picker. Choose **On condition** to use a game-state condition instead, or **Never** to disable suggestions for that routine. Suggestions require the matching routines setting to be enabled.

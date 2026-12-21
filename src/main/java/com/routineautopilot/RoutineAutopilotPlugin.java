@@ -3,10 +3,6 @@ package com.routineautopilot;
 import com.routineautopilot.interaction.SceneSelection;
 import com.routineautopilot.integration.InventorySetupBridge;
 import com.routineautopilot.integration.InventorySetupSections;
-import com.routineautopilot.activities.ActivityAssignments;
-import com.routineautopilot.activities.ActivityRoutinePrompt;
-import com.routineautopilot.activities.ActivityType;
-import com.routineautopilot.activities.SailingBountyAssignments;
 import com.routineautopilot.conditions.ConditionEvaluator;
 import com.routineautopilot.conditions.ConditionEvents;
 import com.routineautopilot.conditions.RoutineSuggestionMatches;
@@ -31,9 +27,6 @@ import com.routineautopilot.sharing.GitHubRoutineCatalog;
 import com.routineautopilot.sharing.RoutineMarketplaceBrowser;
 import com.routineautopilot.sharing.RoutineShareCodec;
 import com.routineautopilot.sharing.RoutineStore;
-import com.routineautopilot.sharing.RoutineTags;
-import com.routineautopilot.slayer.SlayerAssignments;
-import com.routineautopilot.slayer.SlayerRoutinePrompt;
 import com.routineautopilot.ui.RoutineCollections;
 import com.routineautopilot.ui.RoutinePanel;
 import com.routineautopilot.ui.RoutineStepIcons;
@@ -80,21 +73,11 @@ public class RoutineAutopilotPlugin extends Plugin
     @Inject private net.runelite.client.game.ItemManager itemManager;
 
     private final RoutineRecorder recorder = new RoutineRecorder();
-    private final SlayerAssignments slayerAssignments = new SlayerAssignments();
-    private boolean shouldResolveSlayerSuggestion;
-    private SlayerAssignments.Assignment pendingSlayerSuggestion;
-    private javax.swing.JDialog slayerPrompt;
-    private javax.swing.JDialog activityPrompt;
     private volatile javax.swing.JDialog routineSuggestionPrompt;
     private volatile List<Routine> suggestionRoutines = java.util.Collections.emptyList();
     private final RoutineSuggestionMatches suggestionMatches = new RoutineSuggestionMatches();
     private final java.util.Map<String, Long> lastActionSuggestions = new java.util.HashMap<>();
     private static final long ACTION_SUGGESTION_COOLDOWN_MS = 30_000;
-    private final java.util.Map<ActivityType, java.util.Set<String>> observedActivities =
-        new java.util.EnumMap<>(ActivityType.class);
-    private final java.util.Map<ActivityType, java.util.Set<String>> pendingActivities =
-        new java.util.EnumMap<>(ActivityType.class);
-    private final SailingBountyAssignments sailingBountyAssignments = new SailingBountyAssignments();
     private final DialogueKeyboard dialogueKeyboard = new DialogueKeyboard(
         selection -> clientThread.invokeLater(() -> handleDialogueKey(selection)));
     private final ConditionEvents conditionEvents = new ConditionEvents();
@@ -148,11 +131,6 @@ public class RoutineAutopilotPlugin extends Plugin
         overlayManager.remove(itemOverlay);
         recorder.stop();
         guide.stop();
-        slayerAssignments.reset();
-        pendingSlayerSuggestion = null;
-        shouldResolveSlayerSuggestion = false;
-        closeSlayerPrompt();
-        clearActivitySuggestions();
         closeRoutineSuggestionPrompt();
         suggestionMatches.reset();
         lastActionSuggestions.clear();
@@ -715,7 +693,6 @@ public class RoutineAutopilotPlugin extends Plugin
             List<RoutineStep> selectedSteps = source.steps.subList(startIndex, endIndex + 1);
             subroutine.steps = new java.util.ArrayList<>(java.util.Arrays.asList(
                 gson.fromJson(gson.toJson(selectedSteps), RoutineStep[].class)));
-            RoutineTags.initialise(subroutine);
             List<Routine> routines = store.load();
             routines.add(subroutine);
             store.save(routines);
@@ -735,9 +712,6 @@ public class RoutineAutopilotPlugin extends Plugin
             RoutineStep[] copies = gson.fromJson(gson.toJson(subroutine.steps), RoutineStep[].class);
             List<RoutineStep> steps = java.util.Arrays.asList(copies);
             routine.steps.addAll(insertionIndex, steps);
-            RoutineTags.initialise(routine);
-            RoutineTags.suggestFromSteps(routine, steps);
-            linkCurrentActivities(routine, steps);
             if (guide.getRoutine() == routine && guide.getStepIndex() >= insertionIndex)
             {
                 guide.jumpToStep(guide.getStepIndex() + steps.size());
@@ -789,9 +763,6 @@ public class RoutineAutopilotPlugin extends Plugin
                 return;
             }
             routine.steps.add(index + 1, step);
-            RoutineTags.initialise(routine);
-            RoutineTags.suggestFromSteps(routine, java.util.Collections.singletonList(step));
-            linkCurrentActivities(routine, java.util.Collections.singletonList(step));
             if (guide.getRoutine() == routine && guide.getCurrentStep() != null && guide.getStepIndex() > index)
             {
                 guide.jumpToStep(guide.getStepIndex() + 1);
@@ -985,9 +956,6 @@ public class RoutineAutopilotPlugin extends Plugin
                 if (isInsertingSteps)
                 {
                     original.steps.addAll(replacementIndex, routine.steps);
-                    RoutineTags.initialise(original);
-                    RoutineTags.suggestFromSteps(original, routine.steps);
-                    linkCurrentActivities(original, routine.steps);
                     int insertedIndex = replacementIndex;
                     replaceSavedRoutine(original);
                     clearReplacement();
@@ -997,9 +965,6 @@ public class RoutineAutopilotPlugin extends Plugin
                 }
                 original.steps = new java.util.ArrayList<>(original.steps.subList(0, replacementIndex));
                 original.steps.addAll(routine.steps);
-                RoutineTags.initialise(original);
-                RoutineTags.suggestFromSteps(original, routine.steps);
-                linkCurrentActivities(original, routine.steps);
                 replaceSavedRoutine(original);
                 clearReplacement();
                 refreshPanel();
@@ -1018,8 +983,6 @@ public class RoutineAutopilotPlugin extends Plugin
                     defaultAction == RoutineAutopilotConfig.DefaultSuggestionAction.CONDITION;
             }
             isRecordingSubroutine = false;
-            RoutineTags.initialise(routine);
-            linkCurrentActivities(routine, routine.steps);
             List<Routine> routines = store.load();
             routines.add(routine);
             RoutineCollections.move(routines, routine, null, null, true);
@@ -1201,121 +1164,6 @@ public class RoutineAutopilotPlugin extends Plugin
         }
     }
 
-    private void linkCurrentActivities(Routine routine, List<RoutineStep> steps)
-    {
-        SlayerAssignments.Assignment assignment = SlayerAssignments.read(client);
-        if (assignment != null)
-        {
-            RoutineTags.suggestCurrentSlayerTask(routine, steps, assignment.name);
-        }
-        for (ActivityType type : ActivityType.values())
-        {
-            ActivityAssignments.suggestFromSteps(routine, type,
-                observedActivities.getOrDefault(type, java.util.Collections.emptySet()), steps);
-        }
-    }
-
-    private void observeActivity(ActivityType type, java.util.Set<String> targets)
-    {
-        java.util.Set<String> previous = observedActivities.getOrDefault(type, java.util.Collections.emptySet());
-        java.util.Set<String> pending = pendingActivities.computeIfAbsent(type, key -> new java.util.LinkedHashSet<>());
-        pending.retainAll(targets);
-        for (String target : targets)
-        {
-            if (!previous.contains(target))
-            {
-                pending.add(target);
-            }
-        }
-        observedActivities.put(type, new java.util.LinkedHashSet<>(targets));
-    }
-
-    private void clearActivitySuggestions()
-    {
-        observedActivities.clear();
-        pendingActivities.clear();
-        sailingBountyAssignments.reset();
-        SwingUtilities.invokeLater(() ->
-        {
-            if (activityPrompt != null)
-            {
-                activityPrompt.dispose();
-                activityPrompt = null;
-            }
-        });
-    }
-
-    private void checkActivitySuggestions()
-    {
-        if (client.getGameState() != GameState.LOGGED_IN)
-        {
-            if (!observedActivities.isEmpty() || !pendingActivities.isEmpty())
-            {
-                clearActivitySuggestions();
-            }
-            return;
-        }
-        SailingBountyAssignments.Observation sailing = sailingBountyAssignments.observe(client);
-        observedActivities.put(ActivityType.SAILING_BOUNTY, sailing.activeTargets);
-        java.util.Set<String> pendingBounties = pendingActivities.computeIfAbsent(
-            ActivityType.SAILING_BOUNTY, key -> new java.util.LinkedHashSet<>());
-        pendingBounties.retainAll(sailing.activeTargets);
-        pendingBounties.addAll(sailing.newlyAcceptedTargets);
-        if (!config.suggestHunterRoutines())
-        {
-            pendingActivities.remove(ActivityType.HUNTER_RUMOUR);
-        }
-        if (!config.suggestBountyRoutines())
-        {
-            pendingActivities.remove(ActivityType.SAILING_BOUNTY);
-        }
-        if (recorder.isRecording() || guide.getRoutine() != null
-            || (slayerPrompt != null && slayerPrompt.isVisible())
-            || (activityPrompt != null && activityPrompt.isVisible()))
-        {
-            return;
-        }
-        for (ActivityType type : ActivityType.values())
-        {
-            java.util.Set<String> pending = pendingActivities.get(type);
-            if (pending == null || pending.isEmpty())
-            {
-                continue;
-            }
-            String target = pending.iterator().next();
-            pending.remove(target);
-            List<Routine> matches = new java.util.ArrayList<>();
-            for (Routine routine : store.load())
-            {
-                if (ActivityAssignments.matches(routine, type, target))
-                {
-                    matches.add(routine);
-                }
-            }
-            if (!matches.isEmpty())
-            {
-                SwingUtilities.invokeLater(() -> activityPrompt = ActivityRoutinePrompt.show(panel, type, target, matches,
-                    routine -> startSuggestedActivityRoutine(routine, type, target)));
-                return;
-            }
-        }
-    }
-
-    private void startSuggestedActivityRoutine(Routine routine, ActivityType type, String target)
-    {
-        clientThread.invokeLater(() ->
-        {
-            if (!observedActivities.getOrDefault(type, java.util.Collections.emptySet()).contains(target)
-                || recorder.isRecording() || guide.getRoutine() != null)
-            {
-                return;
-            }
-            recordRoutineUse(routine);
-            guide.start(routine);
-            refreshPanel();
-        });
-    }
-
     private void checkRoutineSuggestions()
     {
         if (client.getGameState() != GameState.LOGGED_IN || !config.suggestMatchingRoutines())
@@ -1327,11 +1175,6 @@ public class RoutineAutopilotPlugin extends Plugin
         if (recorder.isRecording() || guide.getRoutine() != null)
         {
             closeRoutineSuggestionPrompt();
-            return;
-        }
-        if ((slayerPrompt != null && slayerPrompt.isVisible())
-            || (activityPrompt != null && activityPrompt.isVisible()))
-        {
             return;
         }
         List<Routine> matches = suggestionMatches.update(suggestionRoutines,
@@ -1356,8 +1199,6 @@ public class RoutineAutopilotPlugin extends Plugin
     {
         if (!config.suggestMatchingRoutines() || client.getGameState() != GameState.LOGGED_IN
             || recorder.isRecording() || guide.getRoutine() != null
-            || (slayerPrompt != null && slayerPrompt.isVisible())
-            || (activityPrompt != null && activityPrompt.isVisible())
             || (routineSuggestionPrompt != null && routineSuggestionPrompt.isVisible()))
         {
             return;
@@ -1477,113 +1318,6 @@ public class RoutineAutopilotPlugin extends Plugin
         });
     }
 
-    public void readCurrentSlayerTask(java.util.function.Consumer<String> onRead)
-    {
-        clientThread.invokeLater(() ->
-        {
-            SlayerAssignments.Assignment assignment = SlayerAssignments.read(client);
-            SwingUtilities.invokeLater(() -> onRead.accept(assignment == null ? null : assignment.name));
-        });
-    }
-
-    public void readObservedActivities(java.util.function.BiConsumer<ActivityType, String> onRead)
-    {
-        clientThread.invokeLater(() ->
-        {
-            for (ActivityType type : ActivityType.values())
-            {
-                for (String target : observedActivities.getOrDefault(type, java.util.Collections.emptySet()))
-                {
-                    SwingUtilities.invokeLater(() -> onRead.accept(type, target));
-                }
-            }
-        });
-    }
-
-    private void closeSlayerPrompt()
-    {
-        SwingUtilities.invokeLater(() ->
-        {
-            if (slayerPrompt != null)
-            {
-                slayerPrompt.dispose();
-                slayerPrompt = null;
-            }
-        });
-    }
-
-    private void checkSlayerSuggestions()
-    {
-        if (client.getGameState() != GameState.LOGGED_IN)
-        {
-            slayerAssignments.reset();
-            pendingSlayerSuggestion = null;
-            shouldResolveSlayerSuggestion = false;
-            return;
-        }
-        int remaining = client.getVarpValue(net.runelite.api.gameval.VarPlayerID.SLAYER_COUNT);
-        int target = client.getVarpValue(net.runelite.api.gameval.VarPlayerID.SLAYER_TARGET);
-        boolean isNewAssignment = slayerAssignments.isNewAssignment(target,
-            client.getVarbitValue(net.runelite.api.gameval.VarbitID.SLAYER_TARGET_BOSSID), remaining,
-            client.getVarbitValue(net.runelite.api.gameval.VarbitID.SLAYER_TASKS_COMPLETED),
-            client.getVarbitValue(net.runelite.api.gameval.VarbitID.SLAYER_WILDERNESS_TASKS_COMPLETED));
-        if (!config.suggestSlayerRoutines() || remaining <= 0)
-        {
-            pendingSlayerSuggestion = null;
-            shouldResolveSlayerSuggestion = false;
-            return;
-        }
-        if (isNewAssignment)
-        {
-            closeSlayerPrompt();
-            pendingSlayerSuggestion = null;
-            shouldResolveSlayerSuggestion = true;
-        }
-        if (shouldResolveSlayerSuggestion)
-        {
-            pendingSlayerSuggestion = SlayerAssignments.read(client);
-            if (pendingSlayerSuggestion != null)
-            {
-                shouldResolveSlayerSuggestion = false;
-            }
-        }
-        if (pendingSlayerSuggestion == null || recorder.isRecording() || guide.getRoutine() != null)
-        {
-            return;
-        }
-        SlayerAssignments.Assignment assignment = pendingSlayerSuggestion;
-        pendingSlayerSuggestion = null;
-        List<Routine> matches = new java.util.ArrayList<>();
-        for (Routine routine : store.load())
-        {
-            if (RoutineTags.matchesSlayerTask(routine, assignment.name))
-            {
-                matches.add(routine);
-            }
-        }
-        if (!matches.isEmpty())
-        {
-            SwingUtilities.invokeLater(() -> slayerPrompt = SlayerRoutinePrompt.show(panel, assignment, matches,
-                routine -> startSuggestedSlayerRoutine(routine, assignment.name)));
-        }
-    }
-
-    private void startSuggestedSlayerRoutine(Routine routine, String taskName)
-    {
-        clientThread.invokeLater(() ->
-        {
-            SlayerAssignments.Assignment current = SlayerAssignments.read(client);
-            if (current == null || !current.name.equalsIgnoreCase(taskName)
-                || recorder.isRecording() || guide.getRoutine() != null)
-            {
-                return;
-            }
-            recordRoutineUse(routine);
-            guide.start(routine);
-            refreshPanel();
-        });
-    }
-
     @Subscribe
     public void onGameStateChanged(net.runelite.api.events.GameStateChanged event)
     {
@@ -1602,8 +1336,6 @@ public class RoutineAutopilotPlugin extends Plugin
         {
             suggestedActionProgress.clear();
         }
-        checkSlayerSuggestions();
-        checkActivitySuggestions();
         checkRoutineSuggestions();
         recorder.resolveWalkDestination(client);
         recorder.observeDialogue(client);
@@ -1660,19 +1392,6 @@ public class RoutineAutopilotPlugin extends Plugin
             || event.getType() == net.runelite.api.ChatMessageType.SPAM))
         {
             conditionEvents.recordGameMessage(event.getMessage());
-        }
-        if (event.getType() == net.runelite.api.ChatMessageType.GAMEMESSAGE)
-        {
-            String hunterTarget = ActivityAssignments.readHunterMessage(event.getMessage());
-            if (hunterTarget != null)
-            {
-                observeActivity(ActivityType.HUNTER_RUMOUR, java.util.Collections.singleton(hunterTarget));
-            }
-            else if (event.getMessage() != null && net.runelite.client.util.Text.standardize(event.getMessage())
-                .toLowerCase(java.util.Locale.ROOT).contains("you find a rare piece of the creature!"))
-            {
-                observeActivity(ActivityType.HUNTER_RUMOUR, java.util.Collections.emptySet());
-            }
         }
         recorder.onChatMessage(event);
         boolean wasWaiting = guide.isWaitingForAction();
