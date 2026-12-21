@@ -12,6 +12,26 @@ import static org.junit.Assert.*;
 public class PlaybackNavigationTest
 {
     @Test
+    public void jumpingToEndIfAutomaticallyContinuesPastNestedEndMarkers()
+    {
+        RoutineStep outerIf = new RoutineStep();
+        outerIf.type = StepType.IF_CONDITION;
+        RoutineStep innerIf = new RoutineStep();
+        innerIf.type = StepType.IF_CONDITION;
+        RoutineStep innerEnd = new RoutineStep();
+        innerEnd.type = StepType.END_IF;
+        RoutineStep outerEnd = new RoutineStep();
+        outerEnd.type = StepType.END_IF;
+        RoutineStep next = walk(3210);
+        RoutineGuide guide = new RoutineGuide();
+        guide.start(routine(outerIf, innerIf, innerEnd, outerEnd, next));
+
+        guide.navigateToStep(2);
+        assertTrue(guide.prepareCurrentStep(null));
+        assertSame(next, guide.getCurrentStep());
+    }
+
+    @Test
     public void previousDoesNotTreatOldLocationAsATeleport()
     {
         RoutineStep walk = walk(3000);

@@ -665,7 +665,7 @@ public class RoutineGuide
     {
         RoutineStep step = getCurrentStep();
         isHoldingNavigatedControlStep = step != null && (step.condition != null
-            || step.type == StepType.IF_CONDITION || step.type == StepType.END_IF
+            || step.type == StepType.IF_CONDITION
             || step.type == StepType.BRANCH_CONDITION || step.type == StepType.WAIT_CONDITION
             || step.type == StepType.WAIT_SECONDS || step.type == StepType.LOOP);
     }
