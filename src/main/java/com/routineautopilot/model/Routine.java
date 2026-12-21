@@ -18,7 +18,7 @@ public class Routine
     {
         NEVER("Never auto suggest"),
         FIRST_ACTION("First recorded action"),
-        CONDITION("Game condition");
+        CONDITION("Condition");
 
         private final String label;
 

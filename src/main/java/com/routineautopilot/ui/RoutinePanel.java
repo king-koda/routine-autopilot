@@ -929,12 +929,22 @@ public class RoutinePanel extends PluginPanel
     private JPanel createSuggestionRuleControls(Routine routine)
     {
         JPanel section = createVerticalPanel();
-        section.setOpaque(false);
-        section.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
         if (routine.isSubroutine || routine.steps == null || routine.steps.isEmpty())
         {
+            section.setOpaque(false);
             return section;
         }
+
+        section.setOpaque(true);
+        section.setBackground(CARD_BACKGROUND);
+        section.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(CARD_BORDER, 1, true),
+            BorderFactory.createEmptyBorder(8, 10, 8, 10)));
+        JLabel heading = new JLabel("Auto-trigger", new SidebarIcon(SidebarIcon.Symbol.BRANCH, GOLD), JLabel.LEFT);
+        heading.setForeground(GOLD);
+        heading.setFont(heading.getFont().deriveFont(java.awt.Font.BOLD, 18f));
+        section.add(heading);
+        section.add(Box.createVerticalStrut(5));
 
         Routine.SuggestionTrigger trigger = RoutineSuggestionMatches.suggestionTrigger(routine);
         boolean isEditingCondition = Objects.equals(suggestionEditorRoutineId, routine.id)
@@ -949,7 +959,7 @@ public class RoutinePanel extends PluginPanel
                 }
             });
         }
-        JLabel label = new JLabel("Auto suggest based on");
+        JLabel label = new JLabel("Suggest based on");
         label.setForeground(TEXT);
         section.add(label);
         javax.swing.JComboBox<Routine.SuggestionTrigger> triggerChoice =

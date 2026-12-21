@@ -81,7 +81,7 @@ Use **Load inventory setup** to search setups by name or filter by their Invento
 
 ### Activity suggestions
 
-In playback, use **Auto suggest based on** to choose **Never auto suggest**,
+In playback, use the **Auto-trigger** section to choose **Never auto suggest**,
 **First recorded action** or **Condition**. First recorded action is the default for new routines.
 Selecting Condition opens the starting IF editor. Save valid checks to place the IF around the routine,
 or cancel to keep the previous setting and steps. An existing starting IF is reused.
@@ -93,7 +93,7 @@ Repeated first-action prompts for the same routine are paused for 30 seconds.
 For example, a herb run can check for seeds, a herb sack and secateurs.
 Use **All** or **Any** to group checks and **Not** to negate an individual check.
 Inventory, equipped and bank item checks support searchable item lists.
-Choose **Never suggest** in a prompt to silence a routine. Change **Auto suggest based on** to re-enable it.
+Choose **Never suggest** in a prompt to silence a routine. Change **Suggest based on** in the Auto-trigger section to re-enable it.
 Jumping to an IF shows its conditions beneath your character, including location coordinates and radius.
 Visible location tiles are outlined in the scene.
 
