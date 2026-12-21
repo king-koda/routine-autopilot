@@ -508,39 +508,31 @@ class InlineConditionEditor extends SidebarColumn
             selectedName = item == null ? "Item " + current.id : item.getName();
         }
         JLabel selectedItem = label(selectedName, GOLD);
-        boolean[] isSearching = {false};
         Runnable find = () ->
         {
-            isSearching[0] = true;
-            try
+            String text = query.getText().trim();
+            java.util.List<ItemPrice> matches = plugin.getItemManager().search(text);
+            matches.sort(java.util.Comparator.comparing(ItemPrice::getName, ItemSearchRanking.forQuery(text)));
+            results.clear();
+            results.addAll(matches);
+            list.clearSelection();
+            if (!text.isEmpty())
             {
-                String text = query.getText().trim();
-                java.util.List<ItemPrice> matches = plugin.getItemManager().search(text);
-                matches.sort(java.util.Comparator.comparing(ItemPrice::getName, ItemSearchRanking.forQuery(text)));
-                results.clear();
-                results.addAll(matches);
-                list.clearSelection();
-                if (!text.isEmpty())
+                if (!matches.isEmpty())
                 {
-                    if (!matches.isEmpty())
-                    {
-                        list.ensureIndexIsVisible(0);
-                    }
-                    return;
+                    list.setSelectedIndex(0);
+                    list.ensureIndexIsVisible(0);
                 }
-                for (int index = 0; index < matches.size(); index++)
-                {
-                    if (matches.get(index).getId() == current.id)
-                    {
-                        list.setSelectedIndex(index);
-                        list.ensureIndexIsVisible(index);
-                        break;
-                    }
-                }
+                return;
             }
-            finally
+            for (int index = 0; index < matches.size(); index++)
             {
-                isSearching[0] = false;
+                if (matches.get(index).getId() == current.id)
+                {
+                    list.setSelectedIndex(index);
+                    list.ensureIndexIsVisible(index);
+                    break;
+                }
             }
         };
         javax.swing.Timer searchDelay = new javax.swing.Timer(350, event -> find.run());
@@ -553,22 +545,74 @@ class InlineConditionEditor extends SidebarColumn
         });
         query.addActionListener(event ->
         {
-            searchDelay.stop();
-            find.run();
-        });
-        list.addListSelectionListener(event ->
-        {
-            ItemPrice selected = list.getSelectedValue();
-            if (!event.getValueIsAdjusting() && !isSearching[0] && selected != null)
+            if (searchDelay.isRunning())
             {
-                current.id = selected.getId();
-                selectedItem.setText(selected.getName());
+                searchDelay.stop();
+                find.run();
+            }
+            selectItem(list, current, selectedItem);
+        });
+        list.addMouseListener(new java.awt.event.MouseAdapter()
+        {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent event)
+            {
+                int index = list.locationToIndex(event.getPoint());
+                if (index >= 0 && list.getCellBounds(index, index).contains(event.getPoint()))
+                {
+                    list.setSelectedIndex(index);
+                    selectItem(list, current, selectedItem);
+                }
             }
         });
+        list.getInputMap().put(javax.swing.KeyStroke.getKeyStroke("ENTER"), "selectItem");
+        list.getActionMap().put("selectItem", new javax.swing.AbstractAction()
+        {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent event)
+            {
+                selectItem(list, current, selectedItem);
+            }
+        });
+        for (int direction : new int[]{-1, 1})
+        {
+            String action = direction < 0 ? "previousItem" : "nextItem";
+            query.getInputMap().put(javax.swing.KeyStroke.getKeyStroke(direction < 0 ? "UP" : "DOWN"), action);
+            query.getActionMap().put(action, new javax.swing.AbstractAction()
+            {
+                @Override
+                public void actionPerformed(java.awt.event.ActionEvent event)
+                {
+                    if (searchDelay.isRunning())
+                    {
+                        searchDelay.stop();
+                        find.run();
+                    }
+                    if (results.isEmpty())
+                    {
+                        return;
+                    }
+                    int index = Math.max(0, Math.min(results.size() - 1, list.getSelectedIndex() + direction));
+                    list.setSelectedIndex(index);
+                    list.ensureIndexIsVisible(index);
+                }
+            });
+        }
         panel.add(selectedItem);
         panel.add(query);
         panel.add(scroll);
         find.run();
+    }
+
+    private void selectItem(javax.swing.JList<ItemPrice> list, RoutineCondition condition, JLabel selectedItem)
+    {
+        ItemPrice selected = list.getSelectedValue();
+        if (selected == null)
+        {
+            return;
+        }
+        condition.id = selected.getId();
+        selectedItem.setText(selected.getName());
     }
 
     private void initialiseLocationSelection(RoutineCondition condition)

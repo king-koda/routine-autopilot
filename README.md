@@ -83,7 +83,7 @@ Use **Load inventory setup** to search setups by name or filter by their Invento
 
 Each routine can have an **Add suggestion condition** control above its steps.
 Open it in playback, add conditions and save. Use **Inventory item** and search for an item.
-Inventory, equipped and bank item checks use a scrollable item list. Type to filter it, then select the matching item.
+Inventory, equipped and bank item checks use a scrollable item list. Type to filter it, use the arrow keys to move the highlight, and press Enter to select the highlighted item. You can also click an item.
 Group conditions with **All** or **Any**, and use **Not** on an individual condition.
 For example, a herb run can require a particular seed, a herb sack and secateurs.
 Use an **Any** group for alternative items.
