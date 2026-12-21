@@ -1,0 +1,1590 @@
+package com.routineautopilot.ui;
+
+import com.routineautopilot.RoutineAutopilotPlugin;
+import com.routineautopilot.interaction.KillTargetMatcher;
+import com.routineautopilot.model.ConditionalBlocks;
+import com.routineautopilot.model.Routine;
+import com.routineautopilot.model.RoutineCondition;
+import com.routineautopilot.model.RoutineCategory;
+import com.routineautopilot.model.RoutineStep;
+import com.routineautopilot.model.StepType;
+import com.routineautopilot.playback.RoutineGuide;
+import com.routineautopilot.sharing.RoutineShareDialog;
+
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.GridLayout;
+import java.awt.Point;
+import java.util.List;
+import java.util.Objects;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
+import net.runelite.client.ui.PluginPanel;
+
+public class RoutinePanel extends PluginPanel
+{
+    private static final Color GOLD = new Color(240, 190, 80);
+    private static final Color CARD_BACKGROUND = new Color(49, 47, 43);
+    private static final Color CARD_BORDER = new Color(79, 70, 53);
+    private static final Color BUTTON_BACKGROUND = new Color(66, 61, 51);
+    private static final Color TEXT = new Color(231, 224, 207);
+    private static final Color MUTED = new Color(173, 163, 143);
+    private static final Color DANGER = new Color(238, 145, 125);
+    private final RoutineAutopilotPlugin plugin;
+    private final JScrollPane stepScroll = new JScrollPane();
+    private final JScrollPane landingScroll = new JScrollPane();
+    private final java.util.EnumSet<RoutineSection> expandedSections = java.util.EnumSet.noneOf(RoutineSection.class);
+    private final java.util.Set<String> expandedCategories = new java.util.HashSet<>();
+    private final java.util.Map<String, RoutineCategory> categoriesById = new java.util.HashMap<>();
+    private static final String UNCATEGORISED = "";
+
+    private enum RoutineSection
+    {
+        FAVOURITES("Favourite Routines"),
+        RECENT("Recent Routines"),
+        MOST_USED("Most Used Routines"),
+        RECORDED("Saved Routines"),
+        SUBROUTINE_FAVOURITES("Favourite Subroutines"),
+        SUBROUTINE_RECENT("Recent Subroutines"),
+        SUBROUTINE_MOST_USED("Most Used Subroutines"),
+        SUBROUTINE_RECORDED("Saved Subroutines");
+
+        final String title;
+
+        RoutineSection(String title)
+        {
+            this.title = title;
+        }
+    }
+
+    private String displayedRoutineId;
+    private int displayedStepIndex = -1;
+    private boolean shouldPreserveScrollOnJump;
+    private int refreshVersion;
+    private String tagEditorRoutineId;
+    private String tagDraft = "";
+    private String suggestionEditorRoutineId;
+    private InlineConditionEditor suggestionEditor;
+    private RoutineStep conditionEditingStep;
+    private InlineConditionEditor conditionEditor;
+    private boolean isNewConditionStep;
+    private Routine waitEditorRoutine;
+    private RoutineStep waitEditorAnchor;
+    private WaitStepEditor waitEditor;
+    private Routine pickerRoutine;
+    private RoutineStep pickerAnchor;
+    private SubroutinePicker subroutinePicker;
+    private boolean isExtractingSubroutine;
+    private Routine extractionSource;
+    private Routine extractionReturnRoutine;
+    private int extractionReturnIndex;
+    private int extractionStartIndex = -1;
+    private int extractionEndIndex = -1;
+    private int extractionSelectedIndex = -1;
+    private boolean isChoosingExtractionEnd;
+    private javax.swing.JTextField extractionName;
+    private javax.swing.JComboBox<RoutineCategory> extractionCategory;
+    private SidebarButton extractionSaveButton;
+    private int selectedPlaybackIndex = -1;
+    private RoutineGuide lastGuide;
+    private List<Routine> lastRoutines;
+
+    public RoutinePanel(RoutineAutopilotPlugin plugin)
+    {
+        super(false);
+        this.plugin = plugin;
+        setLayout(new BorderLayout(0, 6));
+        setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
+        stepScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        stepScroll.getVerticalScrollBar().setUnitIncrement(18);
+        landingScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        landingScroll.setBorder(BorderFactory.createEmptyBorder());
+        landingScroll.getVerticalScrollBar().setUnitIncrement(18);
+    }
+
+    public void refresh(boolean isRecording, RoutineGuide guide, List<Routine> routines)
+    {
+        lastGuide = guide;
+        lastRoutines = routines;
+        refreshVersion++;
+        removeAll();
+        if (isRecording)
+        {
+            showRecordingPage();
+        }
+        else if (isExtractingSubroutine)
+        {
+            showExtractionPage();
+        }
+        else if (guide.getRoutine() != null)
+        {
+            showPlaybackPage(guide);
+        }
+        else
+        {
+            displayedRoutineId = null;
+            displayedStepIndex = -1;
+            showLandingPage(routines);
+        }
+        if (plugin.isSelectingNpc() || plugin.isSelectingTile() || plugin.isSelectingObject() || plugin.isSelectingSound())
+        {
+            showSelectionBanner();
+        }
+        revalidate();
+        repaint();
+    }
+
+    private void showSelectionBanner()
+    {
+        BorderLayout layout = (BorderLayout) getLayout();
+        java.awt.Component header = layout.getLayoutComponent(BorderLayout.NORTH);
+        if (header != null)
+        {
+            remove(header);
+        }
+        JPanel top = createVerticalPanel();
+        if (plugin.isSelectingSound())
+        {
+            top.add(subheading("Waiting for the next game sound"));
+            addButton(top, "Cancel capture", plugin::cancelSoundSelection);
+        }
+        else if (plugin.isSelectingTile())
+        {
+            top.add(subheading("Click a tile in the game to select it"));
+            addButton(top, "Cancel selection", plugin::cancelTileSelection);
+        }
+        else if (plugin.isSelectingObject())
+        {
+            top.add(subheading("Click an object in the game to select it"));
+            addButton(top, "Cancel selection", plugin::cancelObjectSelection);
+        }
+        else
+        {
+            top.add(subheading("Click an NPC in the game to select it"));
+            addButton(top, "Cancel selection", plugin::cancelNpcSelection);
+        }
+        if (header != null)
+        {
+            top.add(header);
+        }
+        add(top, BorderLayout.NORTH);
+    }
+
+    private void showLandingPage(List<Routine> routines)
+    {
+        categoriesById.clear();
+        for (RoutineCategory category : plugin.getCategories())
+        {
+            categoriesById.put(category.id, category);
+        }
+        JPanel header = createVerticalPanel();
+        JLabel title = heading("Routine Autopilot");
+        java.awt.Font titleFont = title.getFont().deriveFont(java.awt.Font.BOLD, 30f);
+        while (title.getFontMetrics(titleFont).stringWidth("Routine Autopilot") > PluginPanel.PANEL_WIDTH - 16
+            && titleFont.getSize() > 20)
+        {
+            titleFont = titleFont.deriveFont(titleFont.getSize2D() - 1);
+        }
+        title.setFont(titleFont);
+        header.add(title);
+        header.add(Box.createVerticalStrut(6));
+        JPanel recordingControls = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+        recordingControls.setOpaque(false);
+        addIconButton(recordingControls, SidebarIcon.Symbol.IMPORT, "Import routine or collection", TEXT, () ->
+        {
+            String share = RoutineShareDialog.promptImport(this);
+            if (share != null && !share.isEmpty())
+            {
+                plugin.importRoutine(share);
+            }
+        });
+        addIconButton(recordingControls, SidebarIcon.Symbol.EXPORT, "Export multiple routines", TEXT, () ->
+        {
+            if (lastRoutines == null || lastRoutines.isEmpty())
+            {
+                return;
+            }
+            List<Routine> selected = RoutineShareDialog.chooseRoutines(this, RoutineCollections.recorded(lastRoutines));
+            exportCollection(selected);
+        });
+        addIconButton(recordingControls, SidebarIcon.Symbol.FOLDER, "Routine Marketplace Browser", TEXT,
+            () -> plugin.openMarketplace(this));
+        header.add(recordingControls);
+        header.add(Box.createVerticalStrut(8));
+        add(header, BorderLayout.NORTH);
+
+        Point previousPosition = landingScroll.getViewport().getViewPosition();
+        JPanel sections = createVerticalPanel();
+        List<Routine> routinesOnly = routines.stream().filter(routine -> !routine.isSubroutine)
+            .collect(java.util.stream.Collectors.toList());
+        List<Routine> subroutines = routines.stream().filter(routine -> routine.isSubroutine)
+            .collect(java.util.stream.Collectors.toList());
+        addSectionTitle(sections, "Routines", SidebarIcon.Symbol.INVENTORY);
+        addRecordButton(sections, "Record New Routine", false);
+        addRoutineSection(sections, RoutineSection.FAVOURITES, RoutineCollections.favourites(routinesOnly));
+        addRoutineSection(sections, RoutineSection.RECENT, RoutineCollections.recent(routinesOnly));
+        addRoutineSection(sections, RoutineSection.MOST_USED, RoutineCollections.mostUsed(routinesOnly));
+        addRoutineSection(sections, RoutineSection.RECORDED, RoutineCollections.recorded(routinesOnly));
+        sections.add(Box.createVerticalStrut(8));
+        addSectionTitle(sections, "Reusable Subroutines", SidebarIcon.Symbol.SUBROUTINE);
+        addRecordButton(sections, "Record New Subroutine", true);
+        addSectionButton(sections, styledButton("Extract Subroutine", SidebarIcon.Symbol.EXTRACT,
+            new Color(94, 79, 48), new Color(237, 216, 166), () -> extractSubroutine(routines)));
+        addRoutineSection(sections, RoutineSection.SUBROUTINE_FAVOURITES, RoutineCollections.favourites(subroutines));
+        addRoutineSection(sections, RoutineSection.SUBROUTINE_RECENT, RoutineCollections.recent(subroutines));
+        addRoutineSection(sections, RoutineSection.SUBROUTINE_MOST_USED, RoutineCollections.mostUsed(subroutines));
+        addRoutineSection(sections, RoutineSection.SUBROUTINE_RECORDED, RoutineCollections.recorded(subroutines));
+        landingScroll.setViewportView(sections);
+        add(landingScroll, BorderLayout.CENTER);
+        SwingUtilities.invokeLater(() -> landingScroll.getViewport().setViewPosition(previousPosition));
+    }
+
+    private void addSectionTitle(JPanel sections, String title, SidebarIcon.Symbol symbol)
+    {
+        JLabel label = heading(title);
+        label.setFont(label.getFont().deriveFont(java.awt.Font.BOLD, 20f));
+        label.setIcon(new SidebarIcon(symbol, GOLD));
+        label.setIconTextGap(6);
+        sections.add(label);
+        sections.add(Box.createVerticalStrut(5));
+    }
+
+    private void addRecordButton(JPanel sections, String label, boolean isSubroutine)
+    {
+        SidebarButton button = styledButton(label, SidebarIcon.Symbol.RECORD, new Color(175, 54, 49), Color.WHITE,
+            () -> plugin.startRecording(isSubroutine));
+        addSectionButton(sections, button);
+    }
+
+    private void addSectionButton(JPanel sections, SidebarButton button)
+    {
+        button.setBorder(BorderFactory.createEmptyBorder(6, 7, 6, 7));
+        button.setHorizontalAlignment(JButton.LEFT);
+        button.setAlignmentX(LEFT_ALIGNMENT);
+        button.setMaximumSize(new Dimension(Integer.MAX_VALUE, button.getPreferredSize().height));
+        sections.add(button);
+        sections.add(Box.createVerticalStrut(5));
+    }
+
+    private void createCategory(boolean isSubroutine)
+    {
+        RoutineCategory category = new RoutineCategory();
+        if (CategoryEditor.edit(this, category, plugin.getItemManager()))
+        {
+            plugin.saveCategory(null, category.name, category.iconSymbol(), category.itemIconId, isSubroutine);
+        }
+    }
+
+    private void extractSubroutine(List<Routine> routines)
+    {
+        List<Routine> sources = RoutineCollections.recorded(routines.stream()
+            .filter(routine -> routine.steps != null && !routine.steps.isEmpty())
+            .collect(java.util.stream.Collectors.toList()));
+        if (sources.isEmpty())
+        {
+            JOptionPane.showMessageDialog(this, "Save a routine with steps first.");
+            return;
+        }
+        extractionReturnRoutine = null;
+        beginExtraction(sources.get(0));
+    }
+
+    private void extractSubroutineFromPlayback(Routine routine, int currentIndex)
+    {
+        if (routine.steps == null || routine.steps.isEmpty())
+        {
+            return;
+        }
+        extractionReturnRoutine = routine;
+        extractionReturnIndex = currentIndex;
+        beginExtraction(routine);
+        plugin.stopGuide();
+    }
+
+    private void beginExtraction(Routine source)
+    {
+        extractionSource = source;
+        resetExtractionRange();
+        extractionName = new javax.swing.JTextField();
+        extractionName.setFont(extractionName.getFont().deriveFont(16f));
+        extractionCategory = new javax.swing.JComboBox<>();
+        extractionCategory.setFont(extractionCategory.getFont().deriveFont(16f));
+        extractionCategory.addItem(null);
+        for (RoutineCategory category : plugin.getCategories())
+        {
+            if (category.isAvailableFor(true))
+            {
+                extractionCategory.addItem(category);
+            }
+        }
+        extractionCategory.setRenderer((items, category, index, isSelected, hasFocus) ->
+        {
+            java.awt.Component label = new javax.swing.DefaultListCellRenderer().getListCellRendererComponent(items,
+                category == null ? "Uncategorised" : category.displayName(), index, isSelected, hasFocus);
+            label.setFont(extractionCategory.getFont());
+            return label;
+        });
+        extractionName.getDocument().addDocumentListener(new javax.swing.event.DocumentListener()
+        {
+            public void insertUpdate(javax.swing.event.DocumentEvent event) { updateExtractionSaveButton(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent event) { updateExtractionSaveButton(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent event) { updateExtractionSaveButton(); }
+        });
+        isExtractingSubroutine = true;
+        displayedRoutineId = null;
+        refresh(false, lastGuide, lastRoutines);
+    }
+
+    private void resetExtractionRange()
+    {
+        extractionStartIndex = -1;
+        extractionEndIndex = -1;
+        extractionSelectedIndex = -1;
+        isChoosingExtractionEnd = false;
+    }
+
+    private void showExtractionPage()
+    {
+        JPanel header = createVerticalPanel();
+        header.add(centeredHeading("Extract subroutine"));
+        header.add(subheading("Click the first and last steps to copy."));
+        header.add(Box.createVerticalStrut(5));
+
+        List<Routine> sources = RoutineCollections.recorded(lastRoutines.stream()
+            .filter(routine -> routine.steps != null && !routine.steps.isEmpty())
+            .collect(java.util.stream.Collectors.toList()));
+        javax.swing.JComboBox<Routine> source = new javax.swing.JComboBox<>(sources.toArray(new Routine[0]));
+        source.setFont(source.getFont().deriveFont(16f));
+        source.setRenderer((items, routine, index, isSelected, hasFocus) ->
+        {
+            java.awt.Component label = new javax.swing.DefaultListCellRenderer().getListCellRendererComponent(items,
+                routine == null ? "" : routine.name, index, isSelected, hasFocus);
+            label.setFont(source.getFont());
+            return label;
+        });
+        source.setSelectedItem(extractionSource);
+        source.addActionListener(event ->
+        {
+            Routine selected = (Routine) source.getSelectedItem();
+            if (selected == null || Objects.equals(selected.id, extractionSource.id))
+            {
+                return;
+            }
+            extractionSource = selected;
+            resetExtractionRange();
+            displayedRoutineId = null;
+            refresh(false, lastGuide, lastRoutines);
+        });
+        header.add(subheading("Source routine"));
+        header.add(source);
+        header.add(Box.createVerticalStrut(5));
+        header.add(subheading("Subroutine name (required)"));
+        header.add(extractionName);
+        header.add(subheading("Category"));
+        header.add(extractionCategory);
+        header.add(Box.createVerticalStrut(5));
+
+        header.add(subheading(extractionStartIndex < 0 ? "No steps selected"
+            : isChoosingExtractionEnd ? "Choose end or save one step"
+            : "Copy steps " + (extractionStartIndex + 1) + "–" + (extractionEndIndex + 1)));
+
+        JPanel actions = new JPanel(new GridLayout(1, 2, 3, 0));
+        actions.setOpaque(false);
+        extractionSaveButton = styledButton("Save copy", SidebarIcon.Symbol.SUBROUTINE,
+            BUTTON_BACKGROUND, GOLD, this::saveExtractedSubroutine);
+        actions.add(extractionSaveButton);
+        actions.add(styledButton("Cancel", SidebarIcon.Symbol.DELETE, BUTTON_BACKGROUND, TEXT, () ->
+        {
+            isExtractingSubroutine = false;
+            extractionSaveButton = null;
+            displayedRoutineId = null;
+            if (extractionReturnRoutine != null)
+            {
+                Routine routine = extractionReturnRoutine;
+                extractionReturnRoutine = null;
+                plugin.startGuideFrom(routine, extractionReturnIndex);
+            }
+            else
+            {
+                refresh(false, lastGuide, lastRoutines);
+            }
+        }));
+        updateExtractionSaveButton();
+        header.add(actions);
+        add(header, BorderLayout.NORTH);
+        addStepList(extractionSource, extractionSelectedIndex, false);
+        add(stepScroll, BorderLayout.CENTER);
+    }
+
+    private void selectExtractionStep(int index)
+    {
+        extractionSelectedIndex = index;
+        if (!isChoosingExtractionEnd)
+        {
+            extractionStartIndex = index;
+            extractionEndIndex = index;
+            isChoosingExtractionEnd = true;
+        }
+        else
+        {
+            int firstIndex = extractionStartIndex;
+            extractionStartIndex = Math.min(firstIndex, index);
+            extractionEndIndex = Math.max(firstIndex, index);
+            isChoosingExtractionEnd = false;
+        }
+        shouldPreserveScrollOnJump = true;
+        refresh(false, lastGuide, lastRoutines);
+    }
+
+    private void updateExtractionSaveButton()
+    {
+        if (extractionSaveButton != null)
+        {
+            boolean isCompleteRange = extractionStartIndex >= 0 && ConditionalBlocks.isBalanced(
+                extractionSource.steps.subList(extractionStartIndex, extractionEndIndex + 1));
+            extractionSaveButton.setEnabled(isCompleteRange && !extractionName.getText().trim().isEmpty());
+            extractionSaveButton.setToolTipText(isCompleteRange || extractionStartIndex < 0
+                ? null : "Include both If and End If in the range");
+        }
+    }
+
+    private void saveExtractedSubroutine()
+    {
+        if (extractionStartIndex < 0 || extractionName.getText().trim().isEmpty())
+        {
+            return;
+        }
+        RoutineCategory category = (RoutineCategory) extractionCategory.getSelectedItem();
+        plugin.extractSubroutine(extractionSource, extractionStartIndex, extractionEndIndex,
+            extractionName.getText().trim(), category == null ? null : category.id, routine ->
+            {
+                isExtractingSubroutine = false;
+                extractionReturnRoutine = null;
+                extractionSaveButton = null;
+                expandedSections.add(RoutineSection.SUBROUTINE_RECORDED);
+                plugin.startGuideFrom(routine, 0);
+            });
+    }
+
+    private void addRoutineSection(JPanel sections, RoutineSection section, List<Routine> routines)
+    {
+        boolean isExpanded = expandedSections.contains(section);
+        SidebarButton heading = new SidebarButton(section.title + " (" + routines.size() + ")",
+            isExpanded ? SidebarIcon.Symbol.COLLAPSE : SidebarIcon.Symbol.EXPAND, BUTTON_BACKGROUND, TEXT);
+        heading.setHorizontalAlignment(JButton.LEFT);
+        heading.setFont(heading.getFont().deriveFont(java.awt.Font.BOLD, 16f));
+        heading.setToolTipText((isExpanded ? "Collapse " : "Expand ") + section.title + " (" + routines.size() + ")");
+        heading.setAlignmentX(LEFT_ALIGNMENT);
+        heading.setMaximumSize(new Dimension(Integer.MAX_VALUE, heading.getPreferredSize().height));
+        heading.addActionListener(event ->
+        {
+            if (isExpanded)
+            {
+                expandedSections.remove(section);
+            }
+            else
+            {
+                expandedSections.add(section);
+            }
+            refresh(false, lastGuide, lastRoutines);
+        });
+        sections.add(heading);
+        sections.add(Box.createVerticalStrut(5));
+        if (!isExpanded)
+        {
+            return;
+        }
+        if (section == RoutineSection.RECORDED || section == RoutineSection.SUBROUTINE_RECORDED)
+        {
+            boolean isSubroutine = section == RoutineSection.SUBROUTINE_RECORDED;
+            addSectionButton(sections, styledButton("New Category", SidebarIcon.Symbol.FOLDER_ADD,
+                BUTTON_BACKGROUND, TEXT, () -> createCategory(isSubroutine)));
+            addRecordedCategories(sections, routines, section);
+            return;
+        }
+        for (Routine routine : routines)
+        {
+            sections.add(createRoutineCard(routine));
+            sections.add(Box.createVerticalStrut(5));
+        }
+    }
+
+    private void addRecordedCategories(JPanel sections, List<Routine> routines, RoutineSection section)
+    {
+        for (RoutineCategory category : plugin.getCategories())
+        {
+            if (!category.isAvailableFor(section == RoutineSection.SUBROUTINE_RECORDED))
+            {
+                continue;
+            }
+            addCategorySection(sections, routines, category.id, category.displayName(), section);
+        }
+        addCategorySection(sections, routines, null, "Uncategorised", section);
+    }
+
+    private void addCategorySection(JPanel sections, List<Routine> routines, String categoryId, String name, RoutineSection section)
+    {
+        String expansionKey = section.name() + ":" + (categoryId == null ? UNCATEGORISED : categoryId);
+        boolean isExpanded = expandedCategories.contains(expansionKey);
+        List<Routine> categoryRoutines = RoutineCollections.inCategory(routines, categoryId);
+        JPanel header = new JPanel(new BorderLayout(3, 0));
+        header.setOpaque(false);
+        RoutineCategory displayedCategory = categoriesById.get(categoryId);
+        String categoryLabel = plugin.shouldShowCategoryNames()
+            ? name + " (" + categoryRoutines.size() + ")" : String.valueOf(categoryRoutines.size());
+        SidebarButton toggle = new SidebarButton(categoryLabel,
+            isExpanded ? SidebarIcon.Symbol.COLLAPSE : SidebarIcon.Symbol.EXPAND, CARD_BACKGROUND, TEXT);
+        toggle.setHorizontalAlignment(JButton.LEFT);
+        toggle.setToolTipText(name + " — expand or collapse. Drop a routine here to move it into this category.");
+        toggle.getAccessibleContext().setAccessibleName(name + " category");
+        header.add(createCategoryIcon(displayedCategory, name), BorderLayout.WEST);
+        toggle.addActionListener(event ->
+        {
+            if (isExpanded)
+            {
+                expandedCategories.remove(expansionKey);
+            }
+            else
+            {
+                expandedCategories.add(expansionKey);
+            }
+            refresh(false, lastGuide, lastRoutines);
+        });
+        new RoutineDragHandler(plugin, null, categoryId, null, toggle).attach(toggle, false);
+        header.add(toggle, BorderLayout.CENTER);
+        if (categoryId != null)
+        {
+            SidebarButton manage = new SidebarButton("", SidebarIcon.Symbol.MORE, BUTTON_BACKGROUND, TEXT);
+            manage.setToolTipText("Manage category");
+            manage.getAccessibleContext().setAccessibleName("Manage " + name);
+            manage.setBorder(BorderFactory.createEmptyBorder(3, 4, 3, 4));
+            manage.addActionListener(event ->
+            {
+                javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+                javax.swing.JMenuItem edit = new javax.swing.JMenuItem("Edit category");
+                edit.addActionListener(action ->
+                {
+                    RoutineCategory category = categoriesById.get(categoryId);
+                    if (category != null && CategoryEditor.edit(this, category, plugin.getItemManager()))
+                    {
+                        plugin.saveCategory(categoryId, category.name, category.iconSymbol(), category.itemIconId);
+                    }
+                });
+                javax.swing.JMenuItem delete = new javax.swing.JMenuItem("Delete category");
+                delete.addActionListener(action ->
+                {
+                    if (JOptionPane.showConfirmDialog(this, "Delete this category? Its routines will become uncategorised.",
+                        "Delete category", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION)
+                    {
+                        expandedCategories.remove(expansionKey);
+                        plugin.deleteCategory(categoryId);
+                    }
+                });
+                javax.swing.JMenuItem export = new javax.swing.JMenuItem("Export category");
+                export.setEnabled(!categoryRoutines.isEmpty());
+                export.addActionListener(action -> exportCollection(categoryRoutines));
+                menu.add(edit);
+                menu.add(export);
+                menu.add(delete);
+                menu.show(manage, 0, manage.getHeight());
+            });
+            header.add(manage, BorderLayout.EAST);
+        }
+        header.setMaximumSize(new Dimension(Integer.MAX_VALUE, header.getPreferredSize().height));
+        sections.add(header);
+        sections.add(Box.createVerticalStrut(4));
+        if (!isExpanded)
+        {
+            return;
+        }
+        if (categoryRoutines.isEmpty())
+        {
+            sections.add(subheading("Drop a routine here."));
+        }
+        for (Routine routine : categoryRoutines)
+        {
+            JPanel card = createRoutineCard(routine);
+            installRoutineDrag(card, routine, categoryId);
+            sections.add(card);
+            sections.add(Box.createVerticalStrut(5));
+        }
+    }
+
+    private void exportCollection(List<Routine> routines)
+    {
+        if (routines.isEmpty())
+        {
+            return;
+        }
+        try
+        {
+            RoutineShareDialog.showExport(this, plugin.exportCollection(routines, plugin.getCategories()));
+        }
+        catch (IllegalArgumentException exception)
+        {
+            JOptionPane.showMessageDialog(this, exception.getMessage());
+        }
+    }
+
+    private void installRoutineDrag(JPanel card, Routine routine, String categoryId)
+    {
+        RoutineDragHandler drag = new RoutineDragHandler(plugin, routine.id, categoryId, routine.id, card);
+        drag.attach(card, true);
+        JPanel title = (JPanel) ((BorderLayout) card.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+        attachTitleDrag(drag, title);
+        card.setToolTipText("Drag to reorder or move to a category");
+    }
+
+    private void attachTitleDrag(RoutineDragHandler drag, javax.swing.JComponent component)
+    {
+        drag.attach(component, true);
+        for (java.awt.Component child : component.getComponents())
+        {
+            if (child instanceof javax.swing.JComponent)
+            {
+                attachTitleDrag(drag, (javax.swing.JComponent) child);
+            }
+        }
+    }
+
+    private JLabel createCategoryIcon(RoutineCategory category, String name)
+    {
+        SidebarIcon.Symbol symbol = category == null ? SidebarIcon.Symbol.FOLDER : category.iconSymbol();
+        JLabel icon = new JLabel(new SidebarIcon(symbol, GOLD));
+        if (category != null && category.itemIconId > 0)
+        {
+            net.runelite.client.util.AsyncBufferedImage image = plugin.getItemManager().getImage(category.itemIconId);
+            if (image != null)
+            {
+                image.addTo(icon);
+            }
+        }
+        icon.setToolTipText(name);
+        return icon;
+    }
+
+    private JPanel createRoutineCard(Routine routine)
+    {
+        JPanel row = new SidebarCard(new BorderLayout(3, 5), CARD_BACKGROUND, CARD_BORDER);
+        JPanel title = createVerticalPanel();
+        title.setOpaque(false);
+        RoutineCategory category = categoriesById.get(routine.categoryId);
+        if (category != null)
+        {
+            JPanel nameRow = new JPanel(new BorderLayout(4, 0));
+            nameRow.setOpaque(false);
+            JLabel categoryIcon = createCategoryIcon(category, category.displayName());
+            nameRow.add(categoryIcon, BorderLayout.WEST);
+            nameRow.add(heading(routine.name), BorderLayout.CENTER);
+            title.add(nameRow);
+        }
+        else
+        {
+            title.add(heading(routine.name));
+        }
+        title.add(subheading(routine.steps.size() + (routine.steps.size() == 1 ? " step" : " steps")));
+        if (routine.tags != null && !routine.tags.isEmpty())
+        {
+            JLabel tags = subheading(String.join(" · ", routine.tags));
+            tags.setToolTipText("Routine tags");
+            title.add(tags);
+        }
+        row.add(title, BorderLayout.CENTER);
+        JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+        actions.setOpaque(false);
+        addIconButton(actions, SidebarIcon.Symbol.PLAY, "Play routine", GOLD, () -> plugin.startGuide(routine));
+        addIconButton(actions, SidebarIcon.Symbol.TAG, "Edit tags", TEXT, () ->
+        {
+            tagEditorRoutineId = routine.id;
+            tagDraft = "";
+            plugin.startGuideFrom(routine, 0);
+        });
+        addIconButton(actions, SidebarIcon.Symbol.LOOP, routine.isLooping ? "Turn routine loop off" : "Turn routine loop on",
+            routine.isLooping ? GOLD : MUTED, () -> plugin.toggleRoutineLoop(routine));
+        addIconButton(actions, routine.isFavourite ? SidebarIcon.Symbol.STAR_FILLED : SidebarIcon.Symbol.STAR,
+            routine.isFavourite ? "Remove from favourites" : "Add to favourites", GOLD, () -> plugin.toggleFavourite(routine));
+        addIconButton(actions, SidebarIcon.Symbol.EXPORT, "Export routine", TEXT,
+            () -> RoutineShareDialog.showExport(this, plugin.exportRoutine(routine)));
+        addIconButton(actions, SidebarIcon.Symbol.DELETE, "Delete routine", DANGER, () ->
+        {
+            if (JOptionPane.showConfirmDialog(this, "Delete this routine?", "Delete routine",
+                JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION)
+            {
+                plugin.deleteRoutine(routine);
+            }
+        });
+        row.add(actions, BorderLayout.SOUTH);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
+        return row;
+    }
+
+    private void showRecordingPage()
+    {
+        JPanel content = createVerticalPanel();
+        content.add(heading("Recording"));
+        content.add(subheading(plugin.isRecordingInsertedSteps() ? "Recording steps to insert"
+            : plugin.isReplacingRemainder() ? "Recording replacement steps"
+            : plugin.isRecordingSubroutine() ? "Recording subroutine" : "Recording routine"));
+        content.add(Box.createVerticalStrut(8));
+        addButton(content, "Save recording", () ->
+        {
+            if (plugin.isReplacingRemainder() || plugin.isRecordingInsertedSteps())
+            {
+                plugin.finishRecording("");
+                return;
+            }
+            String name = JOptionPane.showInputDialog(this, plugin.isRecordingSubroutine() ? "Subroutine Name" : "Routine Name");
+            if (name != null && !name.trim().isEmpty())
+            {
+                plugin.finishRecording(name.trim());
+            }
+        });
+        addButton(content, "Discard recording", plugin::discardRecording);
+        add(content, BorderLayout.NORTH);
+    }
+
+    private void showPlaybackPage(RoutineGuide guide)
+    {
+        Routine routine = guide.getRoutine();
+        int currentIndex = guide.getStepIndex();
+        JPanel header = createVerticalPanel();
+        JPanel titleRow = new JPanel(new BorderLayout(5, 0));
+        titleRow.setOpaque(false);
+        titleRow.add(centeredHeading(routine.name), BorderLayout.CENTER);
+        JLabel progress = subheading(guide.getCurrentStep() == null ? "Complete"
+            : (currentIndex + 1) + "/" + routine.steps.size());
+        progress.setFont(progress.getFont().deriveFont(java.awt.Font.BOLD, 16f));
+        progress.setForeground(TEXT);
+        titleRow.add(progress, BorderLayout.EAST);
+        titleRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, titleRow.getPreferredSize().height));
+        header.add(titleRow);
+        header.add(Box.createVerticalStrut(6));
+        JPanel controls = new JPanel(new GridLayout(1, 4, 2, 0));
+        controls.setOpaque(false);
+        addIconButton(controls, SidebarIcon.Symbol.PREVIOUS, "Previous step", TEXT, () -> plugin.changeStep(false));
+        addIconButton(controls, SidebarIcon.Symbol.NEXT, guide.isManualStep() ? "Resolve step manually" : "Next step", TEXT, () -> plugin.changeStep(true));
+        addIconButton(controls, SidebarIcon.Symbol.LOOP, routine.isLooping ? "Turn routine loop off" : "Turn routine loop on",
+            routine.isLooping ? GOLD : MUTED, () -> plugin.toggleRoutineLoop(routine));
+        addIconButton(controls, SidebarIcon.Symbol.STOP, "Stop routine", DANGER, plugin::stopGuide);
+        header.add(controls);
+        header.add(Box.createVerticalStrut(2));
+        JPanel routineOptions = new JPanel(new GridLayout(1, 4, 2, 0));
+        routineOptions.setOpaque(false);
+        addIconButton(routineOptions, SidebarIcon.Symbol.LOOP, "Loop step range", GOLD, () ->
+        {
+            LoopRangeEditor.Selection selection = LoopRangeEditor.choose(this, routine, selectedPlaybackIndex);
+            if (selection == null)
+            {
+                return;
+            }
+            RoutineStep step = new RoutineStep();
+            step.type = StepType.LOOP;
+            step.loopBackSteps = selection.endIndex - selection.startIndex + 1;
+            step.loopIterations = selection.iterations;
+            plugin.insertStepAfter(routine, selection.endIndex, step);
+        });
+        boolean isTagEditorOpen = Objects.equals(tagEditorRoutineId, routine.id);
+        addIconButton(routineOptions, SidebarIcon.Symbol.TAG, isTagEditorOpen ? "Close tag editor" : "Edit tags",
+            isTagEditorOpen ? GOLD : TEXT, () ->
+        {
+            tagEditorRoutineId = isTagEditorOpen ? null : routine.id;
+            tagDraft = "";
+            refresh(false, lastGuide, lastRoutines);
+        });
+        addIconButton(routineOptions, SidebarIcon.Symbol.SUBROUTINE,
+            routine.isSubroutine ? "Remove reusable subroutine status" : "Mark as reusable subroutine",
+            routine.isSubroutine ? GOLD : MUTED, () ->
+        {
+            routine.isSubroutine = !routine.isSubroutine;
+            plugin.saveRoutineMetadata(routine);
+        });
+        addIconButton(routineOptions, SidebarIcon.Symbol.EXTRACT, "Extract steps as a subroutine", TEXT,
+            () -> extractSubroutineFromPlayback(routine, currentIndex));
+        header.add(routineOptions);
+        if (isTagEditorOpen)
+        {
+            header.add(createInlineTagEditor(routine));
+        }
+        header.add(createSuggestionRuleControls(routine));
+        if (guide.getLastBranchDecision() != null)
+        {
+            JLabel decision = subheading("<html><div style='width:190px'>"
+                + escape(guide.getLastBranchDecision()) + "</div></html>");
+            decision.setToolTipText(guide.getLastBranchDecision());
+            header.add(decision);
+        }
+        if (routine.steps.isEmpty())
+        {
+            addButton(header, "Record first step", () -> plugin.recordInsertedStepsInPlayback(routine, 0));
+            addButton(header, "Add wait", () -> openWaitEditor(routine, null, true));
+            addButton(header, "Add condition / If block", () ->
+            {
+                RoutineStep condition = new RoutineStep();
+                condition.type = StepType.IF_CONDITION;
+                selectedPlaybackIndex = 0;
+                openConditionEditor(routine, condition, true);
+                plugin.insertConditionalBlockAfter(routine, -1, condition);
+            });
+            addButton(header, "Insert subroutine", () ->
+            {
+                openSubroutinePicker(routine, null);
+            });
+        }
+        if (pickerRoutine == routine && pickerAnchor == null && subroutinePicker != null)
+        {
+            header.add(subroutinePicker);
+        }
+        if (waitEditorRoutine == routine && waitEditorAnchor == null && waitEditor != null)
+        {
+            header.add(waitEditor);
+        }
+        if (!guide.isManualStep() && guide.getConditionStatus() != null)
+        {
+            header.add(subheading("<html><div style='width:190px'>"
+                + escape(guide.getConditionStatus()) + "</div></html>"));
+        }
+        if (guide.getCurrentStep() != null && guide.getCurrentStep().type == StepType.LOAD_SETUP)
+        {
+            JLabel status = subheading("Match inventory and equipment");
+            status.setToolTipText("Enable Inventory Setups and allow its bank filtering.");
+            header.add(status);
+        }
+        else if (guide.isDynamicSlayerStep())
+        {
+            header.add(subheading(guide.getSlayerRemaining() > 0
+                ? "Slayer task: " + guide.getSlayerRemaining() + " left" : "Waiting for task completion"));
+        }
+        else if (guide.getCurrentStep() != null && guide.getCurrentStep().type == StepType.KILL_NPCS)
+        {
+            header.add(subheading("Kills: " + guide.getKillCount() + "/" + guide.getCurrentStep().requiredKills));
+        }
+        add(header, BorderLayout.NORTH);
+        addStepList(routine, currentIndex, true);
+        add(stepScroll, BorderLayout.CENTER);
+    }
+
+    private JPanel createInlineTagEditor(Routine routine)
+    {
+        JPanel editor = createVerticalPanel();
+        editor.setBorder(BorderFactory.createEmptyBorder(5, 0, 5, 0));
+        editor.add(subheading("Tags"));
+
+        JPanel badgeRow = null;
+        int badgeRowWidth = 0;
+        int availableWidth = getWidth() > 0 ? getWidth() - 16 : 220;
+        if (routine.tags != null)
+        {
+            for (String tag : routine.tags)
+            {
+                SidebarButton badge = styledButton(tag + "  ×", null, BUTTON_BACKGROUND, GOLD, () ->
+                {
+                    routine.tags = new java.util.ArrayList<>(routine.tags);
+                    routine.tags.remove(tag);
+                    plugin.saveRoutineMetadata(routine);
+                });
+                badge.setToolTipText("Remove tag " + tag);
+                badge.getAccessibleContext().setAccessibleName("Remove tag " + tag);
+                int badgeWidth = badge.getPreferredSize().width + 4;
+                if (badgeRow == null || badgeRowWidth + badgeWidth > availableWidth)
+                {
+                    badgeRow = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 2));
+                    badgeRow.setOpaque(false);
+                    editor.add(badgeRow);
+                    badgeRowWidth = 4;
+                }
+                badgeRow.add(badge);
+                badgeRowWidth += badgeWidth;
+            }
+        }
+
+        JPanel input = new JPanel(new BorderLayout(4, 0));
+        input.setOpaque(false);
+        javax.swing.JTextField field = new javax.swing.JTextField(tagDraft);
+        field.setToolTipText("Enter a tag, or separate multiple tags with commas");
+        field.getDocument().addDocumentListener(new javax.swing.event.DocumentListener()
+        {
+            public void insertUpdate(javax.swing.event.DocumentEvent event) { tagDraft = field.getText(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent event) { tagDraft = field.getText(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent event) { tagDraft = field.getText(); }
+        });
+        Runnable addTag = () ->
+        {
+            String existingTags = routine.tags == null ? "" : String.join(",", routine.tags);
+            routine.tags = com.routineautopilot.sharing.RoutineTags.parse(existingTags + "," + field.getText());
+            tagDraft = "";
+            plugin.saveRoutineMetadata(routine);
+        };
+        field.addActionListener(event -> addTag.run());
+        input.add(field, BorderLayout.CENTER);
+        input.add(styledButton("Add tag", null, BUTTON_BACKGROUND, GOLD, addTag), BorderLayout.EAST);
+        editor.add(input);
+        addButton(editor, "Linked activities", () -> editActivities(routine));
+        return editor;
+    }
+
+    private JPanel createSuggestionRuleControls(Routine routine)
+    {
+        JPanel section = createVerticalPanel();
+        section.setOpaque(false);
+        section.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
+        boolean isOpen = Objects.equals(suggestionEditorRoutineId, routine.id);
+        JPanel controls = new JPanel(new BorderLayout(4, 0));
+        controls.setOpaque(false);
+        SidebarButton edit = styledButton(routine.suggestWhen == null ? "Add suggestion condition" : "Edit suggestion condition",
+            SidebarIcon.Symbol.BRANCH,
+            BUTTON_BACKGROUND, TEXT, () ->
+        {
+            if (isOpen)
+            {
+                closeSuggestionEditor();
+                refresh(false, lastGuide, lastRoutines);
+                return;
+            }
+            suggestionEditorRoutineId = routine.id;
+            suggestionEditor = new InlineConditionEditor(plugin, routine.suggestWhen, condition ->
+            {
+                routine.suggestWhen = condition;
+                routine.isSuggestionEnabled = true;
+                routine.isSuggestionSilenced = false;
+                closeSuggestionEditor();
+                plugin.saveRoutineMetadata(routine);
+            }, () ->
+            {
+                closeSuggestionEditor();
+                refresh(false, lastGuide, lastRoutines);
+            }, routine.suggestWhen == null ? null : () ->
+            {
+                routine.suggestWhen = null;
+                routine.isSuggestionEnabled = false;
+                closeSuggestionEditor();
+                plugin.saveRoutineMetadata(routine);
+            });
+            refresh(false, lastGuide, lastRoutines);
+        });
+        edit.setToolTipText("Choose when this routine should be suggested");
+        controls.add(edit, BorderLayout.CENTER);
+        boolean hasStartingCondition = routine.steps != null && !routine.steps.isEmpty()
+            && routine.steps.get(0).type == StepType.IF_CONDITION;
+        if (routine.suggestWhen != null || hasStartingCondition)
+        {
+            javax.swing.JCheckBox enabled = new javax.swing.JCheckBox();
+            enabled.setOpaque(false);
+            enabled.setSelected(!routine.isSuggestionSilenced
+                && (routine.suggestWhen == null || routine.isSuggestionEnabled));
+            enabled.setToolTipText("Enable automatic suggestions for this routine");
+            enabled.getAccessibleContext().setAccessibleName("Enable routine suggestions");
+            enabled.addActionListener(event ->
+            {
+                routine.isSuggestionSilenced = !enabled.isSelected();
+                if (routine.suggestWhen != null)
+                {
+                    routine.isSuggestionEnabled = enabled.isSelected();
+                }
+                plugin.saveRoutineMetadata(routine);
+            });
+            controls.add(enabled, BorderLayout.EAST);
+        }
+        section.add(controls);
+        if (isOpen && suggestionEditor != null)
+        {
+            section.add(suggestionEditor);
+        }
+        return section;
+    }
+
+    private void closeSuggestionEditor()
+    {
+        suggestionEditorRoutineId = null;
+        suggestionEditor = null;
+    }
+
+    private void editActivities(Routine routine)
+    {
+        if (RoutineActivityEditor.edit(this, plugin, routine))
+        {
+            plugin.saveRoutineMetadata(routine);
+        }
+    }
+
+    private void addStepList(Routine routine, int currentIndex, boolean isPlayback)
+    {
+        Point previousPosition = stepScroll.getViewport().getViewPosition();
+        boolean hasChangedRoutine = !Objects.equals(routine.id, displayedRoutineId);
+        boolean shouldRevealCurrent = hasChangedRoutine || currentIndex != displayedStepIndex;
+        boolean isEditingCondition = conditionEditingStep != null && routine.steps.contains(conditionEditingStep);
+        if (conditionEditingStep != null && !isEditingCondition && isPlayback)
+        {
+            closeConditionEditor();
+        }
+        if (isPlayback && !isEditingCondition
+            && (hasChangedRoutine || selectedPlaybackIndex == displayedStepIndex || selectedPlaybackIndex < 0))
+        {
+            selectedPlaybackIndex = currentIndex;
+        }
+        if (shouldPreserveScrollOnJump)
+        {
+            shouldRevealCurrent = false;
+            shouldPreserveScrollOnJump = false;
+        }
+        JPanel rows = createVerticalPanel();
+        JPanel currentRow = null;
+        int blockDepth = 0;
+        for (int index = 0; index < routine.steps.size(); index++)
+        {
+            RoutineStep step = routine.steps.get(index);
+            if (step.type == StepType.END_IF)
+            {
+                blockDepth = Math.max(0, blockDepth - 1);
+            }
+            boolean isCurrent = isPlayback && index == currentIndex;
+            boolean isSelected = isPlayback && index == selectedPlaybackIndex;
+            SidebarCard row = (SidebarCard) createStepCard(routine.steps.get(index), index, isCurrent);
+            boolean isInExtractionRange = isExtractingSubroutine
+                && extractionStartIndex >= 0 && index >= extractionStartIndex && index <= extractionEndIndex;
+            row.setSelected(isExtractingSubroutine ? isInExtractionRange : isSelected, isCurrent ? Color.BLACK : GOLD);
+            if (isExtractingSubroutine && isInExtractionRange)
+            {
+                JPanel boundaries = new JPanel(new java.awt.GridLayout(0, 1, 0, 2));
+                boundaries.setOpaque(false);
+                if (index == extractionStartIndex)
+                {
+                    boundaries.add(createExtractionBadge("START"));
+                }
+                if (index == extractionEndIndex && !isChoosingExtractionEnd)
+                {
+                    boundaries.add(createExtractionBadge("END"));
+                }
+                row.add(boundaries, BorderLayout.EAST);
+            }
+            if (isCurrent)
+            {
+                currentRow = row;
+            }
+            int stepIndex = index;
+            java.awt.event.MouseAdapter selection = new java.awt.event.MouseAdapter()
+            {
+                @Override
+                public void mouseClicked(java.awt.event.MouseEvent event)
+                {
+                    if (isExtractingSubroutine)
+                    {
+                        selectExtractionStep(stepIndex);
+                        return;
+                    }
+                    if (isPlayback)
+                    {
+                        selectedPlaybackIndex = stepIndex;
+                    }
+                    shouldPreserveScrollOnJump = true;
+                    refresh(false, lastGuide, lastRoutines);
+                }
+            };
+            row.addMouseListener(selection);
+            for (java.awt.Component child : row.getComponents())
+            {
+                child.addMouseListener(selection);
+            }
+            if (isPlayback && !isExtractingSubroutine)
+            {
+                StepDragHandler drag = new StepDragHandler(plugin, routine, index, row,
+                    destination -> selectedPlaybackIndex = destination);
+                drag.attach(row);
+                for (java.awt.Component child : row.getComponents())
+                {
+                    if (child instanceof javax.swing.JComponent)
+                    {
+                        drag.attach((javax.swing.JComponent) child);
+                    }
+                }
+                row.setToolTipText("Drag to reorder step");
+            }
+            if (isPlayback && isCurrent && step.requiresManualResolution)
+            {
+                JPanel controls = createVerticalPanel();
+                controls.setOpaque(false);
+                controls.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+                SidebarButton confirm = styledButton("Confirm manually", SidebarIcon.Symbol.CHECK,
+                    BUTTON_BACKGROUND, GOLD, () -> plugin.changeStep(true));
+                confirm.setFont(confirm.getFont().deriveFont(java.awt.Font.BOLD, 15f));
+                confirm.setToolTipText("Confirm this step and continue");
+                addSectionButton(controls, confirm);
+                if (isSelected)
+                {
+                    controls.add(createStepActions(routine, index, true, true));
+                }
+                row.add(controls, BorderLayout.SOUTH);
+            }
+            else if ((isSelected || (waitEditorRoutine == routine && waitEditorAnchor == step)
+                || (pickerRoutine == routine && pickerAnchor == step)) && !isExtractingSubroutine)
+            {
+                row.add(createStepActions(routine, index, isPlayback, isCurrent), BorderLayout.SOUTH);
+            }
+            else if (isPlayback && !isExtractingSubroutine && step.type == StepType.IF_CONDITION
+                && canRecordFirstStepInsideIf(routine, index))
+            {
+                JPanel controls = createVerticalPanel();
+                controls.setOpaque(false);
+                controls.setBorder(BorderFactory.createEmptyBorder(5, 0, 0, 0));
+                int insertionIndex = index + 1;
+                addIconButton(controls, SidebarIcon.Symbol.RECORD, "Record steps inside If", DANGER, () ->
+                    plugin.recordInsertedStepsInPlayback(routine, insertionIndex));
+                row.add(controls, BorderLayout.SOUTH);
+            }
+            row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
+            if (blockDepth > 0)
+            {
+                JPanel indented = new JPanel(new BorderLayout())
+                {
+                    @Override
+                    public Dimension getMaximumSize()
+                    {
+                        return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+                    }
+                };
+                indented.setOpaque(false);
+                indented.setBorder(BorderFactory.createEmptyBorder(0, Math.min(4, blockDepth) * 12, 0, 0));
+                indented.add(row, BorderLayout.CENTER);
+                indented.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
+                rows.add(indented);
+            }
+            else
+            {
+                rows.add(row);
+            }
+            rows.add(Box.createVerticalStrut(4));
+            if (step.type == StepType.IF_CONDITION)
+            {
+                blockDepth++;
+            }
+        }
+        stepScroll.setViewportView(rows);
+        JPanel rowToShow = shouldRevealCurrent ? currentRow : null;
+        Point position = hasChangedRoutine ? new Point() : previousPosition;
+        int currentRefresh = refreshVersion;
+        SwingUtilities.invokeLater(() ->
+        {
+            if (currentRefresh != refreshVersion)
+            {
+                return;
+            }
+            stepScroll.getViewport().setViewPosition(position);
+            if (rowToShow != null)
+            {
+                rowToShow.scrollRectToVisible(new java.awt.Rectangle(0, 0,
+                    rowToShow.getWidth(), rowToShow.getHeight()));
+            }
+        });
+        displayedRoutineId = routine.id;
+        displayedStepIndex = currentIndex;
+    }
+
+    private JPanel createVerticalPanel()
+    {
+        return new SidebarColumn();
+    }
+
+    private JPanel createStepActions(Routine routine, int index, boolean isPlayback, boolean isCurrent)
+    {
+        JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+        actions.setOpaque(false);
+        actions.setBorder(BorderFactory.createEmptyBorder(5, 0, 0, 0));
+        RoutineStep selectedStep = routine.steps.get(index);
+        boolean isConditionStep = selectedStep.type == StepType.IF_CONDITION || selectedStep.type == StepType.BRANCH_CONDITION;
+        if (isPlayback && !isCurrent)
+        {
+            addIconButton(actions, SidebarIcon.Symbol.JUMP, isConditionStep ? "Jump to condition" : "Jump to step", GOLD, () ->
+            {
+                shouldPreserveScrollOnJump = true;
+                selectedPlaybackIndex = index;
+                plugin.jumpToStep(routine, index);
+            });
+        }
+        String editTooltip = isConditionStep ? "Edit condition" : "Edit step";
+        addIconButton(actions, SidebarIcon.Symbol.EDIT, editTooltip, TEXT, () ->
+        {
+            if (selectedStep.type == StepType.WAIT_SECONDS || selectedStep.type == StepType.WAIT_CONDITION)
+            {
+                openWaitEditor(routine, selectedStep, false);
+                return;
+            }
+            if (selectedStep.type == StepType.KILL_NPCS)
+            {
+                KillStepEditor.open(this, plugin, selectedStep,
+                    step -> plugin.saveKillStep(routine, selectedStep, step));
+                return;
+            }
+            if (selectedStep.type == StepType.IF_CONDITION
+                || selectedStep.type == StepType.BRANCH_CONDITION)
+            {
+                openConditionEditor(routine, selectedStep, false);
+                refresh(false, lastGuide, lastRoutines);
+                return;
+            }
+            RoutineEditor.editStep(routine.steps.get(index), () -> plugin.saveEditedRoutine(routine));
+        });
+        if (KillTargetMatcher.isAttackStep(selectedStep))
+        {
+            addIconButton(actions, SidebarIcon.Symbol.SWORD, "Convert attack to kill step", GOLD, () ->
+                KillStepEditor.open(this, plugin, selectedStep,
+                    step -> plugin.saveKillStep(routine, selectedStep, step)));
+        }
+        addIconButton(actions, SidebarIcon.Symbol.DELETE, isConditionStep ? "Delete condition" : "Delete step", DANGER, () ->
+        {
+            selectedPlaybackIndex = Math.max(0, index - 1);
+            plugin.deleteRoutineStep(routine, index);
+        });
+        boolean isWaitStep = selectedStep.type == StepType.WAIT_SECONDS || selectedStep.type == StepType.WAIT_CONDITION;
+        if (!isConditionStep && selectedStep.type != StepType.END_IF && !isWaitStep)
+        {
+            if (selectedStep.condition != null)
+            {
+                addIconButton(actions, SidebarIcon.Symbol.BRANCH, "Edit condition", GOLD, () ->
+                {
+                    if (conditionEditingStep == selectedStep)
+                    {
+                        return;
+                    }
+                    openConditionEditor(routine, selectedStep, false);
+                    refresh(false, lastGuide, lastRoutines);
+                });
+            }
+            else
+            {
+                addIconButton(actions, SidebarIcon.Symbol.BRANCH, "Add condition after", Color.WHITE, () ->
+                {
+                    RoutineStep condition = new RoutineStep();
+                    condition.type = StepType.IF_CONDITION;
+                    selectedPlaybackIndex = index + 1;
+                    shouldPreserveScrollOnJump = true;
+                    openConditionEditor(routine, condition, true);
+                    plugin.insertConditionalBlockAfter(routine, index, condition);
+                });
+            }
+        }
+        SidebarButton add = styledButton("", SidebarIcon.Symbol.ADD, BUTTON_BACKGROUND, GOLD, () -> {});
+        add.setToolTipText("Add step(s) after");
+        add.getAccessibleContext().setAccessibleName("Add step(s) after");
+        add.setBorder(BorderFactory.createEmptyBorder(3, 4, 3, 4));
+        add.addActionListener(event ->
+        {
+            javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+            javax.swing.JMenuItem record = new javax.swing.JMenuItem("Record steps", new SidebarIcon(SidebarIcon.Symbol.RECORD, GOLD));
+            record.addActionListener(action ->
+            {
+                plugin.recordAfterStep(routine, index);
+            });
+            javax.swing.JMenuItem kill = new javax.swing.JMenuItem("Kill NPCs", new SidebarIcon(SidebarIcon.Symbol.NPC, GOLD));
+            kill.addActionListener(action -> KillStepEditor.open(this, plugin, null,
+                step -> plugin.insertStepAfter(routine, index, step)));
+            menu.add(record);
+            menu.add(kill);
+            javax.swing.JMenuItem setup = new javax.swing.JMenuItem("Load inventory setup",
+                new SidebarIcon(SidebarIcon.Symbol.INVENTORY, GOLD));
+            setup.addActionListener(action ->
+            {
+                String name = plugin.chooseInventorySetup();
+                if (name != null)
+                {
+                    RoutineStep step = new RoutineStep();
+                    step.type = StepType.LOAD_SETUP;
+                    step.inventorySetupName = name;
+                    plugin.insertStepAfter(routine, index, step);
+                }
+            });
+            menu.add(setup);
+            javax.swing.JMenuItem wait = new javax.swing.JMenuItem("Wait", new SidebarIcon(SidebarIcon.Symbol.CLOCK, GOLD));
+            wait.addActionListener(action -> openWaitEditor(routine, selectedStep, true));
+            javax.swing.JMenuItem subroutine = new javax.swing.JMenuItem("Insert subroutine", new SidebarIcon(SidebarIcon.Symbol.SUBROUTINE, GOLD));
+            subroutine.setToolTipText("Copy saved subroutine steps into this routine");
+            subroutine.addActionListener(action ->
+            {
+                openSubroutinePicker(routine, selectedStep);
+            });
+            menu.add(wait);
+            menu.add(subroutine);
+            menu.show(add, 0, add.getHeight());
+        });
+        actions.add(add);
+        if (pickerRoutine == routine && pickerAnchor == selectedStep && subroutinePicker != null)
+        {
+            JPanel details = createVerticalPanel();
+            details.setOpaque(false);
+            details.add(actions);
+            details.add(subroutinePicker);
+            return details;
+        }
+        if (waitEditorRoutine == routine && waitEditorAnchor == selectedStep && waitEditor != null)
+        {
+            JPanel details = createVerticalPanel();
+            details.setOpaque(false);
+            details.add(actions);
+            details.add(waitEditor);
+            return details;
+        }
+        if (canRecordFirstStepInsideIf(routine, index))
+        {
+            addIconButton(actions, SidebarIcon.Symbol.RECORD, "Record steps inside If", DANGER, () ->
+                plugin.recordInsertedStepsInPlayback(routine, index + 1));
+        }
+        if (conditionEditingStep != routine.steps.get(index) || conditionEditor == null)
+        {
+            return actions;
+        }
+        JPanel details = createVerticalPanel();
+        details.setOpaque(false);
+        details.add(actions);
+        details.add(conditionEditor);
+        return details;
+    }
+
+    private boolean canRecordFirstStepInsideIf(Routine routine, int index)
+    {
+        RoutineStep step = routine.steps.get(index);
+        return step.type == StepType.IF_CONDITION && step.condition != null && step.condition.isValid(0)
+            && conditionEditingStep != step && index + 1 < routine.steps.size()
+            && routine.steps.get(index + 1).type == StepType.END_IF;
+    }
+
+    private void openSubroutinePicker(Routine routine, RoutineStep anchor)
+    {
+        pickerRoutine = routine;
+        pickerAnchor = anchor;
+        selectedPlaybackIndex = anchor == null ? 0 : routine.steps.indexOf(anchor);
+        subroutinePicker = new SubroutinePicker(plugin, routine, source ->
+        {
+            int insertionIndex = anchor == null ? 0 : routine.steps.indexOf(anchor) + 1;
+            closeSubroutinePicker();
+            if (anchor != null && insertionIndex == 0)
+            {
+                refresh(false, lastGuide, lastRoutines);
+                return;
+            }
+            plugin.insertSubroutineAfter(routine, insertionIndex, source);
+        }, () ->
+        {
+            closeSubroutinePicker();
+            refresh(false, lastGuide, lastRoutines);
+        });
+        shouldPreserveScrollOnJump = true;
+        refresh(false, lastGuide, lastRoutines);
+    }
+
+    private void closeSubroutinePicker()
+    {
+        pickerRoutine = null;
+        pickerAnchor = null;
+        subroutinePicker = null;
+    }
+
+    private void openWaitEditor(Routine routine, RoutineStep anchor, boolean isNew)
+    {
+        waitEditorRoutine = routine;
+        waitEditorAnchor = anchor;
+        selectedPlaybackIndex = routine.steps.indexOf(anchor);
+        waitEditor = new WaitStepEditor(plugin, isNew ? null : anchor, step ->
+        {
+            int index = anchor == null ? -1 : routine.steps.indexOf(anchor);
+            closeWaitEditor();
+            if (index < 0 && anchor != null)
+            {
+                refresh(false, lastGuide, lastRoutines);
+                return;
+            }
+            if (isNew)
+            {
+                selectedPlaybackIndex = index + 1;
+                plugin.insertStepAfter(routine, index, step);
+                return;
+            }
+            anchor.type = step.type;
+            anchor.waitSeconds = step.waitSeconds;
+            anchor.condition = step.condition;
+            plugin.saveEditedRoutine(routine);
+        }, () ->
+        {
+            closeWaitEditor();
+            refresh(false, lastGuide, lastRoutines);
+        });
+        shouldPreserveScrollOnJump = true;
+        refresh(false, lastGuide, lastRoutines);
+    }
+
+    private void closeWaitEditor()
+    {
+        waitEditor = null;
+        waitEditorRoutine = null;
+        waitEditorAnchor = null;
+    }
+
+    private void openConditionEditor(Routine routine, RoutineStep step, boolean isNew)
+    {
+        conditionEditingStep = step;
+        isNewConditionStep = isNew;
+        boolean canClear = step.type != StepType.IF_CONDITION && step.type != StepType.BRANCH_CONDITION
+            && step.type != StepType.WAIT_CONDITION;
+        conditionEditor = new InlineConditionEditor(plugin, step.condition, condition ->
+        {
+            step.condition = condition;
+            closeConditionEditor();
+            plugin.saveEditedRoutine(routine);
+        }, () -> cancelConditionEditor(routine), canClear ? () ->
+        {
+            step.condition = null;
+            closeConditionEditor();
+            plugin.saveEditedRoutine(routine);
+        } : null);
+    }
+
+    private void cancelConditionEditor(Routine routine)
+    {
+        RoutineStep step = conditionEditingStep;
+        boolean shouldRemoveStep = isNewConditionStep;
+        closeConditionEditor();
+        if (shouldRemoveStep && step != null)
+        {
+            int index = routine.steps.indexOf(step);
+            if (index >= 0)
+            {
+                selectedPlaybackIndex = Math.max(0, index - 1);
+                plugin.deleteRoutineStep(routine, index);
+                return;
+            }
+        }
+        refresh(false, lastGuide, lastRoutines);
+    }
+
+    private void closeConditionEditor()
+    {
+        conditionEditingStep = null;
+        conditionEditor = null;
+        isNewConditionStep = false;
+    }
+
+    private JPanel createStepCard(RoutineStep step, int index, boolean isSelected)
+    {
+        JPanel row = new SidebarCard(new BorderLayout(4, 0), isSelected ? GOLD : CARD_BACKGROUND,
+            isSelected ? GOLD : CARD_BORDER)
+        {
+            @Override
+            public Dimension getMaximumSize()
+            {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+        };
+        String description = step.type == StepType.IF_CONDITION ? "If" : step.describe();
+        String conditionText = step.type == StepType.IF_CONDITION && step.condition != null
+            ? "<br>" + escape(step.condition.toString()) : "";
+        JLabel label = new JLabel("<html><div style='width:140px'>" + (index + 1) + ". "
+            + escape(description) + conditionText + "</div></html>");
+        label.setFont(label.getFont().deriveFont(16f));
+        label.setForeground(isSelected ? Color.BLACK : TEXT);
+        row.add(plugin.getStepIcons().createLabel(step, isSelected ? Color.BLACK : GOLD), BorderLayout.WEST);
+        row.add(label, BorderLayout.CENTER);
+        if (step.type == StepType.IF_CONDITION)
+        {
+            String tooltip = step.condition == null ? "Add a condition to this If block"
+                : "<html>" + describeConditionTree(step.condition, 0) + "</html>";
+            row.setToolTipText(tooltip);
+            label.setToolTipText(tooltip);
+        }
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
+        return row;
+    }
+
+    private String describeConditionTree(RoutineCondition condition, int depth)
+    {
+        StringBuilder description = new StringBuilder();
+        for (int level = 0; level < depth; level++)
+        {
+            description.append("&nbsp;&nbsp;&nbsp;&nbsp;");
+        }
+        description.append(escape(condition.toString()));
+        if (condition.isGroup() && condition.children != null)
+        {
+            for (RoutineCondition child : condition.children)
+            {
+                if (child != null)
+                {
+                    description.append("<br>").append(describeConditionTree(child, depth + 1));
+                }
+            }
+        }
+        return description.toString();
+    }
+
+    private JLabel createExtractionBadge(String text)
+    {
+        JLabel badge = new JLabel(text, JLabel.CENTER);
+        badge.setFont(badge.getFont().deriveFont(java.awt.Font.BOLD, 13f));
+        badge.setForeground(TEXT);
+        badge.setOpaque(true);
+        badge.setBackground(CARD_BACKGROUND);
+        badge.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
+        return badge;
+    }
+
+    private JLabel heading(String text)
+    {
+        JLabel label = new JLabel(text == null ? "" : text);
+        label.setForeground(TEXT);
+        label.setFont(label.getFont().deriveFont(java.awt.Font.BOLD, 16f));
+        return label;
+    }
+
+    private JLabel centeredHeading(String text)
+    {
+        JLabel label = heading(text);
+        label.setHorizontalAlignment(JLabel.CENTER);
+        label.setAlignmentX(CENTER_ALIGNMENT);
+        label.setFont(label.getFont().deriveFont(java.awt.Font.BOLD, 24f));
+        return label;
+    }
+
+    private JLabel subheading(String text)
+    {
+        JLabel label = new JLabel(text);
+        label.setForeground(MUTED);
+        label.setFont(label.getFont().deriveFont(15f));
+        return label;
+    }
+
+    private SidebarButton styledButton(String label, SidebarIcon.Symbol symbol, Color background,
+        Color foreground, Runnable action)
+    {
+        SidebarButton button = new SidebarButton(label, symbol, background, foreground);
+        button.addActionListener(event -> action.run());
+        return button;
+    }
+
+    private void addIconButton(JPanel panel, SidebarIcon.Symbol symbol, String tooltip, Color color, Runnable action)
+    {
+        SidebarButton button = styledButton("", symbol, BUTTON_BACKGROUND, color, action);
+        button.setToolTipText(tooltip);
+        button.getAccessibleContext().setAccessibleName(tooltip);
+        if (panel.getLayout() instanceof java.awt.FlowLayout)
+        {
+            button.setBorder(BorderFactory.createEmptyBorder(3, 4, 3, 4));
+        }
+        panel.add(button);
+    }
+
+    private void addButton(JPanel panel, String label, Runnable action)
+    {
+        SidebarButton button = styledButton(label, null, BUTTON_BACKGROUND, TEXT, action);
+        button.setAlignmentX(LEFT_ALIGNMENT);
+        button.setMaximumSize(new Dimension(Integer.MAX_VALUE, button.getPreferredSize().height));
+        panel.add(button);
+    }
+
+    private String escape(String text)
+    {
+        return text == null ? "" : text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+}

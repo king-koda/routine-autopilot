@@ -1,0 +1,92 @@
+package com.routineautopilot.ui;
+
+import com.routineautopilot.model.RoutineStep;
+import com.routineautopilot.model.StepType;
+import java.awt.Component;
+import java.awt.Container;
+import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.AbstractButton;
+import javax.swing.JSpinner;
+import javax.swing.SwingUtilities;
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+
+public class WaitStepEditorTest
+{
+    @Test
+    public void savesTheSelectedDuration()
+    {
+        AtomicReference<RoutineStep> saved = new AtomicReference<>();
+        runOnEventThread(() ->
+        {
+            WaitStepEditor editor = new WaitStepEditor(null, null, saved::set, () -> {});
+            JSpinner seconds = findSpinner(editor);
+            assertNotNull(seconds);
+            seconds.setValue(12);
+            findButton(editor, "Save wait").doClick();
+        });
+        assertEquals(StepType.WAIT_SECONDS, saved.get().type);
+        assertEquals(12, saved.get().waitSeconds);
+    }
+
+    @Test
+    public void switchesBetweenConditionAndDuration()
+    {
+        runOnEventThread(() ->
+        {
+            RoutineStep existing = new RoutineStep();
+            existing.type = StepType.WAIT_CONDITION;
+            WaitStepEditor editor = new WaitStepEditor(null, existing, step -> {}, () -> {});
+            assertNotNull(findButton(editor, "Save"));
+            findButton(editor, "Duration").doClick();
+            assertNotNull(findButton(editor, "Save wait"));
+            findButton(editor, "Condition").doClick();
+            assertNotNull(findButton(editor, "Save"));
+        });
+    }
+
+    private AbstractButton findButton(Container container, String text)
+    {
+        for (Component child : container.getComponents())
+        {
+            if (child instanceof AbstractButton && text.equals(((AbstractButton) child).getText()))
+            {
+                return (AbstractButton) child;
+            }
+            if (child instanceof Container)
+            {
+                AbstractButton found = findButton((Container) child, text);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private JSpinner findSpinner(Container container)
+    {
+        for (Component child : container.getComponents())
+        {
+            if (child instanceof JSpinner) return (JSpinner) child;
+            if (child instanceof Container)
+            {
+                JSpinner found = findSpinner((Container) child);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private void runOnEventThread(Runnable action)
+    {
+        try
+        {
+            SwingUtilities.invokeAndWait(action);
+        }
+        catch (Exception exception)
+        {
+            throw new AssertionError(exception);
+        }
+    }
+}

@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "Run Routine Autopilot",
+      "request": "launch",
+      "mainClass": "com.routineautopilot.RoutineAutopilotLauncher",
+      "projectName": "routine-autopilot",
+      "vmArgs": "-ea -Dapple.awt.application.name=RuneLite"
+    }
+  ]
+}

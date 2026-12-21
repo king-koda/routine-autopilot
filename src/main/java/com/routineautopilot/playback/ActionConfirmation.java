@@ -1,0 +1,368 @@
+package com.routineautopilot.playback;
+
+import com.routineautopilot.interaction.ActionText;
+import com.routineautopilot.interaction.DialogueOutcomes;
+import com.routineautopilot.interaction.InterfaceClosures;
+import com.routineautopilot.interaction.InventoryActions;
+import com.routineautopilot.interaction.InventoryChanges;
+import com.routineautopilot.interaction.ItemInteractionOutcomes;
+import com.routineautopilot.interaction.MovementActions;
+import com.routineautopilot.interaction.NpcOutcomeMessages;
+import com.routineautopilot.interaction.ShopWidgets;
+import com.routineautopilot.interaction.SpellWidgets;
+import com.routineautopilot.model.RoutineStep;
+import com.routineautopilot.model.StepType;
+
+import java.util.HashMap;
+import java.util.Map;
+import net.runelite.api.Client;
+import net.runelite.api.InventoryID;
+import net.runelite.api.NPC;
+import net.runelite.api.TileObject;
+import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.HitsplatApplied;
+import net.runelite.api.events.WidgetLoaded;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.Item;
+import net.runelite.api.ItemContainer;
+import net.runelite.api.widgets.WidgetID;
+
+public class ActionConfirmation
+{
+    private static final int TELEPORT_LANDING_TOLERANCE = 20;
+    private RoutineStep step;
+    private Client client;
+    private int npcIndex = -1;
+    private String npcName;
+    private int clickedItemId = -1;
+    private String startingWidgetState;
+    private WorldPoint startingLocation;
+    private WorldPoint actionOrigin;
+    private Map<Integer, Integer> startingInventory;
+    private Map<Integer, Integer> startingEquipment;
+    private String startingDialogue;
+    private boolean hasHitTarget;
+
+    boolean isWaiting()
+    {
+        return step != null;
+    }
+
+    public void start(RoutineStep step, Client client, NPC npc)
+    {
+        start(step, client, npc, -1);
+    }
+
+    void start(RoutineStep step, Client client, NPC npc, int clickedItemId)
+    {
+        this.step = step;
+        this.client = client;
+        this.clickedItemId = clickedItemId;
+        hasHitTarget = false;
+        npcIndex = npc == null ? -1 : npc.getIndex();
+        npcName = npc == null ? null : npc.getName();
+        startingLocation = client.getLocalPlayer() == null ? null : client.getLocalPlayer().getWorldLocation();
+        actionOrigin = startingLocation;
+        startingInventory = inventoryContents(client.getItemContainer(InventoryID.INVENTORY));
+        startingEquipment = inventoryContents(client.getItemContainer(InventoryID.EQUIPMENT));
+        if (ShopWidgets.isQuantitySelection(step))
+        {
+            startingWidgetState = widgetState(client, step.widgetId);
+        }
+        if (DialogueOutcomes.isDialogueChoice(step))
+        {
+            startingDialogue = DialogueOutcomes.dialogueText(client);
+        }
+    }
+
+    void startDialogue(RoutineStep step, Client client, String previousDialogue)
+    {
+        start(step, client, null);
+        startingDialogue = previousDialogue;
+    }
+
+    void clear()
+    {
+        step = null;
+        client = null;
+        npcIndex = -1;
+        npcName = null;
+        clickedItemId = -1;
+        startingWidgetState = null;
+        startingLocation = null;
+        actionOrigin = null;
+        startingInventory = null;
+        startingEquipment = null;
+        startingDialogue = null;
+        hasHitTarget = false;
+    }
+
+    public boolean confirmsNpcMessage(net.runelite.api.events.ChatMessage event)
+    {
+        return isNpcAction("Pickpocket") && NpcOutcomeMessages.isPickpocketSuccess(event, npcName);
+    }
+
+    public boolean confirmsHit(HitsplatApplied event)
+    {
+        boolean hitTarget = isNpcAction("Attack") && event.getActor() instanceof NPC
+            && ((NPC) event.getActor()).getIndex() == npcIndex
+            && event.getHitsplat() != null && event.getHitsplat().isMine()
+            && event.getHitsplat().getAmount() > 0;
+        if (!hitTarget)
+        {
+            return false;
+        }
+        hasHitTarget = true;
+        return !step.waitForNpcDeath;
+    }
+
+    boolean confirmsNpcDeath(net.runelite.api.events.ActorDeath event)
+    {
+        return isNpcAction("Attack") && step.waitForNpcDeath && hasHitTarget
+            && event.getActor() instanceof NPC && ((NPC) event.getActor()).getIndex() == npcIndex;
+    }
+
+    public boolean confirmsWidget(WidgetLoaded event)
+    {
+        if (step == null)
+        {
+            return false;
+        }
+        if (MovementActions.isObjectTransition(step))
+        {
+            return false;
+        }
+        if (SpellWidgets.isTeleportStep(step))
+        {
+            return false;
+        }
+        int group = event.getGroupId();
+        if (!isNpcAction("Attack") && step.resultWidgetGroup > 0 && step.resultWidgetGroup == group)
+        {
+            return true;
+        }
+        if (isNpcAction("Bank") || isNpcAction("Bank-bank"))
+        {
+            return group == InterfaceID.BANKMAIN;
+        }
+        if (isNpcAction("Trade") || isNpcAction("Trade with"))
+        {
+            return group == InterfaceID.SHOPMAIN;
+        }
+        if (isNpcAction("Talk-to") || isNpcAction("Talk"))
+        {
+            return group == WidgetID.DIALOG_NPC_GROUP_ID || group == WidgetID.DIALOG_OPTION_GROUP_ID
+                || group == WidgetID.DIALOG_PLAYER_GROUP_ID || group == WidgetID.DIALOG_SPRITE_GROUP_ID;
+        }
+        return false;
+    }
+
+    boolean confirmsInventory(ItemContainer inventory)
+    {
+        if (step == null || inventory == null || isNpcAction("Pickpocket") || SpellWidgets.isTeleportStep(step) || ShopWidgets.isQuantitySelection(step) || isNpcAction("Attack") || isNpcAction("Talk-to")
+            || isNpcAction("Talk") || isNpcAction("Trade") || isNpcAction("Trade with"))
+        {
+            return false;
+        }
+        if (MovementActions.isObjectTransition(step))
+        {
+            return false;
+        }
+        Map<Integer, Integer> currentInventory = inventoryContents(inventory);
+        if (ItemInteractionOutcomes.isEquip(step) || ItemInteractionOutcomes.isUnequip(step))
+        {
+            return false;
+        }
+        if (ItemInteractionOutcomes.isGroundPickup(step))
+        {
+            return InventoryChanges.increasedBy(startingInventory, currentInventory, step.targetId, 1);
+        }
+        if (ItemInteractionOutcomes.isBankTransfer(step))
+        {
+            return ItemInteractionOutcomes.confirmsBankTransfer(step, startingInventory, currentInventory);
+        }
+        if (ShopWidgets.isPurchase(step))
+        {
+            if (client == null || !InterfaceClosures.isOpen(client, InterfaceID.SHOPMAIN))
+            {
+                return false;
+            }
+            int itemId = clickedItemId > 0 ? clickedItemId : step.widgetItemId;
+            if (itemId <= 0)
+            {
+                itemId = findNamedItem(currentInventory, step.target);
+            }
+            int expectedQuantity = InventoryChanges.recordedPurchaseQuantity(step, itemId);
+            return InventoryChanges.increasedBy(startingInventory, currentInventory, itemId, expectedQuantity);
+        }
+        if (InventoryActions.isDrop(step))
+        {
+            int itemId = clickedItemId > 0 ? clickedItemId : InventoryActions.getItemId(step);
+            if (itemId <= 0 || startingInventory == null || !startingInventory.containsKey(itemId))
+            {
+                itemId = findNamedItem(startingInventory, step.target);
+            }
+            int expectedQuantity = InventoryChanges.recordedDropQuantity(step, itemId);
+            return InventoryChanges.decreasedBy(startingInventory, currentInventory, itemId, expectedQuantity);
+        }
+        return InventoryChanges.matchesRecordedChange(step, startingInventory, currentInventory);
+    }
+
+    boolean confirmsEquipment(ItemContainer equipment)
+    {
+        if (step == null || equipment == null || startingEquipment == null)
+        {
+            return false;
+        }
+        int itemId = ItemInteractionOutcomes.itemId(step);
+        Map<Integer, Integer> currentEquipment = inventoryContents(equipment);
+        if (ItemInteractionOutcomes.isEquip(step))
+        {
+            return InventoryChanges.increased(startingEquipment, currentEquipment, itemId);
+        }
+        if (ItemInteractionOutcomes.isUnequip(step))
+        {
+            return InventoryChanges.decreased(startingEquipment, currentEquipment, itemId);
+        }
+        return false;
+    }
+
+    boolean confirmsObjectChange(TileObject object)
+    {
+        return step != null && step.type == StepType.OBJECT && !MovementActions.isObjectTransition(step)
+            && step.location != null
+            && object != null && object.getId() == step.targetId
+            && step.location.matches(object.getWorldLocation());
+    }
+
+    boolean confirmsWidgetSelection()
+    {
+        if (step == null || !ShopWidgets.isQuantitySelection(step) || startingWidgetState == null)
+        {
+            return false;
+        }
+        String currentState = widgetState(client, step.widgetId);
+        return currentState != null && !startingWidgetState.equals(currentState);
+    }
+
+    boolean confirmsDialogueAdvance()
+    {
+        return step != null && client != null && startingDialogue != null && !startingDialogue.isEmpty()
+            && !startingDialogue.equals(DialogueOutcomes.dialogueText(client));
+    }
+
+    private String widgetState(Client client, int widgetId)
+    {
+        if (client == null)
+        {
+            return null;
+        }
+        net.runelite.api.widgets.Widget widget = client.getWidget(widgetId);
+        if (widget == null || widget.isHidden())
+        {
+            return null;
+        }
+        return widget.getText() + "|" + widget.getTextColor() + "|" + widget.getSpriteId() + "|" + widget.getOpacity();
+    }
+
+    boolean confirmsSelection(Client client)
+    {
+        if (step == null || client.getSelectedWidget() == null)
+        {
+            return false;
+        }
+        if (SpellWidgets.isSpellStep(step) && step.spellWidgetId != 0)
+        {
+            if (SpellWidgets.isTeleportStep(step))
+            {
+                return false;
+            }
+            return client.getSelectedWidget().getId() == step.spellWidgetId;
+        }
+        return step.type == StepType.ITEM && "Use".equalsIgnoreCase(step.option)
+            && step.actionItemId > 0 && client.getSelectedWidget().getItemId() == step.actionItemId;
+    }
+
+    boolean confirmsMovement(WorldPoint location)
+    {
+        if (step == null || startingLocation == null || location == null || isNpcAction("Attack"))
+        {
+            return false;
+        }
+        if (MovementActions.isNpcTravel(step) && step.resultLocation != null)
+        {
+            WorldPoint previousLocation = startingLocation;
+            startingLocation = location;
+            WorldPoint destination = step.resultLocation.toWorldPoint();
+            boolean changedScene = previousLocation.getPlane() != location.getPlane()
+                || previousLocation.distanceTo(location) > 8;
+            return changedScene && destination.getPlane() == location.getPlane() && destination.distanceTo(location) <= 8;
+        }
+        if (MovementActions.isObjectTransition(step))
+        {
+            WorldPoint previousLocation = startingLocation;
+            startingLocation = location;
+            boolean changedScene = previousLocation.getPlane() != location.getPlane()
+                || previousLocation.distanceTo(location) > 3;
+            return changedScene && MovementActions.reachedObjectDestination(step, actionOrigin, location);
+        }
+        // Compare consecutive ticks so ordinary walking cannot eventually look like a teleport.
+        boolean changedPlane = startingLocation.getPlane() != location.getPlane();
+        boolean jumped = changedPlane || startingLocation.distanceTo(location) > 3;
+        startingLocation = location;
+        if (SpellWidgets.isTeleportStep(step))
+        {
+            if (!jumped)
+            {
+                return false;
+            }
+            if (step.resultLocation != null)
+            {
+                WorldPoint destination = step.resultLocation.toWorldPoint();
+                return destination.getPlane() == location.getPlane()
+                    && destination.distanceTo(location) <= TELEPORT_LANDING_TOLERANCE;
+            }
+            return true;
+        }
+        return (SpellWidgets.isSpellStep(step) || step.type == StepType.ITEM) && jumped;
+    }
+
+    private int findNamedItem(Map<Integer, Integer> inventory, String name)
+    {
+        if (inventory == null || name == null || client == null)
+        {
+            return -1;
+        }
+        for (int itemId : inventory.keySet())
+        {
+            String itemName = client.getItemDefinition(itemId).getName();
+            if (ActionText.matches(name, itemName))
+            {
+                return itemId;
+            }
+        }
+        return -1;
+    }
+
+    private boolean isNpcAction(String option)
+    {
+        return step != null && step.type == StepType.NPC && option.equalsIgnoreCase(step.option);
+    }
+
+    private Map<Integer, Integer> inventoryContents(ItemContainer container)
+    {
+        if (container == null)
+        {
+            return null;
+        }
+        Map<Integer, Integer> quantities = new HashMap<>();
+        for (Item item : container.getItems())
+        {
+            if (item != null && item.getId() > 0 && item.getQuantity() > 0)
+            {
+                quantities.merge(item.getId(), item.getQuantity(), Integer::sum);
+            }
+        }
+        return quantities;
+    }
+}

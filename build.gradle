@@ -1,0 +1,68 @@
+plugins {
+    id 'java'
+    id 'jacoco'
+}
+
+repositories {
+    mavenLocal()
+    maven {
+        url = 'https://repo.runelite.net'
+        content {
+            includeGroupByRegex 'net\\.runelite.*'
+        }
+    }
+    mavenCentral()
+}
+
+dependencies {
+    compileOnly 'net.runelite:client:1.13.10'
+    testImplementation 'net.runelite:client:1.13.10'
+    testImplementation 'net.runelite:jshell:1.13.10'
+    testImplementation 'junit:junit:4.13.2'
+}
+
+group = 'com.routineautopilot'
+version = '0.1.0'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_11
+    targetCompatibility = JavaVersion.VERSION_11
+}
+
+tasks.withType(JavaCompile) {
+    options.encoding = 'UTF-8'
+}
+
+// Launch the development client with this plugin loaded.
+tasks.register('run', JavaExec) {
+    group = 'application'
+    description = 'Launch RuneLite with Routine Autopilot loaded'
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(11)
+    }
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.routineautopilot.RoutineAutopilotLauncher'
+    enableAssertions = true
+    args '--developer-mode'
+    if (providers.gradleProperty('debugClient').isPresent()) {
+        args '--debug'
+    }
+    if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('mac')) {
+        jvmArgs '-Dapple.awt.application.name=RuneLite'
+    }
+}
+
+tasks.register('runClient') {
+    group = 'application'
+    description = 'Alias for run'
+    dependsOn tasks.named('run')
+}
+
+// Generate local coverage reports after running the test suite.
+tasks.named('jacocoTestReport') {
+    dependsOn tasks.named('test')
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}

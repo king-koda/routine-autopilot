@@ -1,0 +1,112 @@
+package com.routineautopilot.model;
+
+import com.routineautopilot.interaction.KillTargetMatcher;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class RoutineStep
+{
+    public StepType type;
+    public String customName;
+    public RoutineCondition condition;
+    public int waitSeconds = 1;
+    public int skipWhenFalse = 1;
+    public int loopBackSteps = 1;
+    public int loopIterations;
+    public boolean requiresManualResolution;
+    public String option;
+    public String target;
+    public String menuAction;
+    public String dialogueChoice;
+    public boolean dialogueContinue;
+    public int targetId;
+    public int spellWidgetId;
+    public int interfaceGroupId;
+    public int resultWidgetGroup = -1;
+    public int actionItemId = -1;
+    public int widgetId;
+    public int widgetIndex = -1;
+    public int widgetItemId = -1;
+    public List<RecordedItem> inventoryAfter;
+    public RoutePoint location;
+    public RoutePoint resultLocation;
+    public boolean strictWalkClicks;
+    public boolean waitForNpcDeath;
+    public int requiredKills = 1;
+    public boolean useSlayerRemaining;
+    public String inventorySetupName;
+    public List<RoutePoint> route = new ArrayList<>();
+    public List<RecordedItem> inventory = new ArrayList<>();
+
+    public String describe()
+    {
+        if (customName != null && !customName.trim().isEmpty())
+        {
+            return customName.trim();
+        }
+        if (dialogueChoice != null && !dialogueChoice.isEmpty())
+        {
+            return "Choose: " + dialogueChoice;
+        }
+        if (dialogueContinue)
+        {
+            return "Continue dialogue";
+        }
+        if (type == StepType.WAIT_SECONDS)
+        {
+            return "Wait " + waitSeconds + " seconds";
+        }
+        if (type == StepType.IF_CONDITION)
+        {
+            return "If condition";
+        }
+        if (type == StepType.END_IF)
+        {
+            return "End If";
+        }
+        if (type == StepType.LOOP)
+        {
+            return "Loop previous " + loopBackSteps + " steps"
+                + (loopIterations == 0 ? " indefinitely" : " · " + loopIterations + " passes");
+        }
+        if (type == StepType.BRANCH_CONDITION)
+        {
+            return "Check condition (skip " + skipWhenFalse + " if false)";
+        }
+        if (type == StepType.WAIT_CONDITION)
+        {
+            return "Wait until condition is met";
+        }
+        if (type == StepType.LOAD_SETUP)
+        {
+            return "Load setup: " + inventorySetupName;
+        }
+        if (type == StepType.KILL_NPCS)
+        {
+            return useSlayerRemaining ? "Complete Slayer task: " + KillTargetMatcher.displayName(target)
+                : KillTargetMatcher.countLabel(target, requiredKills);
+        }
+        if (type == StepType.WAIT_SLAYER)
+        {
+            return "Wait for Slayer task completion";
+        }
+        if (type == StepType.NPC && waitForNpcDeath && "Attack".equalsIgnoreCase(option))
+        {
+            return "Kill " + KillTargetMatcher.displayName(target);
+        }
+        if (type == StepType.NPC)
+        {
+            return (option + " " + KillTargetMatcher.displayName(target)).trim();
+        }
+        if (type == StepType.CLOSE_INTERFACE)
+        {
+            return "Close " + target;
+        }
+        if (type == StepType.WALK)
+        {
+            return "Follow the route";
+        }
+        return (option + " " + target).trim();
+    }
+}

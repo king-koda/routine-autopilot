@@ -1,0 +1,441 @@
+package com.routineautopilot.overlay;
+
+import com.routineautopilot.RoutineAutopilotPlugin;
+import com.routineautopilot.interaction.KillTargetMatcher;
+import com.routineautopilot.interaction.SceneTargetMatcher;
+import com.routineautopilot.interaction.SceneTargets;
+import com.routineautopilot.model.RoutineStep;
+import com.routineautopilot.model.RoutineCondition;
+import com.routineautopilot.model.StepType;
+import com.routineautopilot.playback.UpcomingRoute;
+import com.routineautopilot.routing.SceneRouteFinder;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Graphics2D;
+import java.awt.Polygon;
+import java.awt.Rectangle;
+import java.awt.Shape;
+import java.util.ArrayList;
+import java.util.List;
+import javax.inject.Inject;
+import net.runelite.api.Client;
+import net.runelite.api.GameState;
+import net.runelite.api.NPC;
+import net.runelite.api.Perspective;
+import net.runelite.api.Point;
+import net.runelite.api.TileObject;
+import net.runelite.api.coords.LocalPoint;
+import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.coords.WorldArea;
+import net.runelite.client.ui.overlay.Overlay;
+import net.runelite.client.ui.overlay.OverlayLayer;
+import net.runelite.client.ui.overlay.OverlayPosition;
+
+public class RoutineOverlay extends Overlay
+{
+    private static final Color ROUTE_COLOR = new Color(255, 190, 65, 220);
+    private final Client client;
+    private final RoutineAutopilotPlugin plugin;
+    private final SceneRouteFinder routeFinder = new SceneRouteFinder();
+    private WorldPoint cachedStart;
+    private WorldArea cachedTarget;
+    private int cachedGoalDistance;
+    private int cachedBaseX;
+    private int cachedBaseY;
+    private long cacheTime;
+    private List<WorldPoint> cachedPath = new ArrayList<>();
+
+    @Inject
+    RoutineOverlay(Client client, RoutineAutopilotPlugin plugin)
+    {
+        this.client = client;
+        this.plugin = plugin;
+        setPosition(OverlayPosition.DYNAMIC);
+        setLayer(OverlayLayer.ABOVE_SCENE);
+    }
+
+    @Override
+    public Dimension render(Graphics2D graphics)
+    {
+        if (client.getGameState() != GameState.LOGGED_IN || client.getTopLevelWorldView() == null)
+        {
+            return null;
+        }
+        RoutineStep currentStep = plugin.getGuide().getCurrentStep();
+        if (currentStep != null && currentStep.type == StepType.IF_CONDITION)
+        {
+            drawConditionLocations(graphics, currentStep.condition, 0);
+            drawPlayerLines(graphics, ConditionInstructions.lines(currentStep.condition, this::conditionName));
+            return null;
+        }
+        UpcomingRoute route = plugin.getGuide().getUpcomingRoute();
+        if (route.interaction == null && route.destinations.isEmpty())
+        {
+            if (currentStep != null && currentStep.requiresManualResolution)
+            {
+                drawPlayerLabel(graphics, currentStep);
+            }
+            return null;
+        }
+        graphics.setColor(ROUTE_COLOR);
+        graphics.setStroke(new BasicStroke(3));
+        if (currentStep != null && currentStep.type == StepType.KILL_NPCS)
+        {
+            drawKillTargets(graphics, currentStep);
+            return null;
+        }
+        NPC npc = route.interaction != null && route.interaction.type == StepType.NPC
+            ? findNpc(route.interaction) : null;
+        drawRoute(graphics, route, npc);
+        drawInteraction(graphics, route.interaction, npc);
+        WorldPoint interactionLocation = npc != null ? npc.getWorldLocation()
+            : route.interaction != null && route.interaction.type == StepType.OBJECT && route.interaction.location != null
+                ? route.interaction.location.toWorldPoint() : null;
+        if ((currentStep != null && currentStep.requiresManualResolution)
+            || !InteractionLabelDistance.isNearTarget(
+                client.getLocalPlayer() == null ? null : client.getLocalPlayer().getWorldLocation(), interactionLocation))
+        {
+            drawPlayerLabel(graphics, currentStep);
+        }
+        return null;
+    }
+
+    private void drawKillTargets(Graphics2D graphics, RoutineStep step)
+    {
+        if (client.getLocalPlayer() == null || client.getLocalPlayer().getWorldLocation() == null)
+        {
+            return;
+        }
+        WorldPoint playerLocation = client.getLocalPlayer().getWorldLocation();
+        int remaining = step.useSlayerRemaining ? plugin.getGuide().getSlayerRemaining()
+            : Math.max(0, step.requiredKills - plugin.getGuide().getKillCount());
+        if (remaining == 0)
+        {
+            if (step.requiresManualResolution)
+            {
+                drawPlayerLabel(graphics, step);
+            }
+            return;
+        }
+        drawPlayerText(graphics, SceneLabels.playerText(step, KillTargetMatcher.countLabel(step.target, remaining)));
+        for (NPC npc : client.getTopLevelWorldView().npcs())
+        {
+            if (npc == null || npc.isDead() || npc.getWorldLocation() == null
+                || npc.getWorldLocation().getPlane() != playerLocation.getPlane()
+                || npc.getWorldLocation().distanceTo(playerLocation) > 12
+                || !KillTargetMatcher.matches(step, npc.getId(), npc.getName()))
+            {
+                continue;
+            }
+            Shape outline = npc.getConvexHull();
+            if (outline == null)
+            {
+                outline = npc.getCanvasTilePoly();
+            }
+            if (outline == null)
+            {
+                continue;
+            }
+            graphics.setColor(ROUTE_COLOR);
+            graphics.draw(outline);
+            Rectangle bounds = outline.getBounds();
+            SceneLabels.drawCentered(graphics, "Attack", (int) bounds.getCenterX(),
+                bounds.y - graphics.getFontMetrics().getHeight() - 4);
+        }
+    }
+
+    private void drawRoute(Graphics2D graphics, UpcomingRoute route, NPC npc)
+    {
+        if (client.getLocalPlayer() == null || client.getLocalPlayer().getWorldLocation() == null)
+        {
+            return;
+        }
+        WorldPoint start = client.getLocalPlayer().getWorldLocation();
+        WorldArea destination = null;
+        int goalDistance = 0;
+        if (route.requiredClick != null)
+        {
+            destination = new WorldArea(route.requiredClick.toWorldPoint(), 1, 1);
+        }
+        else if (npc != null)
+        {
+            destination = npc.getWorldArea();
+            goalDistance = 1;
+        }
+        else if (!route.destinations.isEmpty())
+        {
+            WorldPoint visibleDestination = visibleWalkingDestination(route);
+            if (visibleDestination != null)
+            {
+                destination = new WorldArea(visibleDestination, 1, 1);
+            }
+        }
+        else if (route.interaction != null && route.interaction.location != null)
+        {
+            destination = new WorldArea(route.interaction.location.toWorldPoint(), 1, 1);
+            goalDistance = 1;
+        }
+        if (destination == null || start.getPlane() != destination.getPlane())
+        {
+            return;
+        }
+        List<WorldPoint> path = pathToDestination(start, destination, goalDistance);
+        if (path.isEmpty())
+        {
+            // Outside the loaded scene or without a walkable route, show the destination direction.
+            drawSegment(graphics, start, destination.toWorldPoint());
+            if (!route.destinations.isEmpty())
+            {
+                drawClickTile(graphics, destination.toWorldPoint());
+            }
+            return;
+        }
+        for (int index = 1; index < path.size(); index++)
+        {
+            drawSegment(graphics, path.get(index - 1), path.get(index));
+        }
+        if (route.requiredClick != null)
+        {
+            drawClickTile(graphics, route.requiredClick.toWorldPoint());
+        }
+        else if (!route.destinations.isEmpty() && path.size() > 1)
+        {
+            drawClickTile(graphics, path.get(Math.min(8, path.size() - 1)));
+        }
+        if (route.requiredClick == null && npc != null && npc.getWorldLocation() != null && !path.isEmpty())
+        {
+            drawSegment(graphics, path.get(path.size() - 1), npc.getWorldLocation());
+        }
+    }
+
+    private WorldPoint visibleWalkingDestination(UpcomingRoute route)
+    {
+        for (int index = route.destinations.size() - 1; index >= 0; index--)
+        {
+            WorldPoint destination = route.destinations.get(index).toWorldPoint();
+            if (destination.getPlane() == client.getPlane() && LocalPoint.fromWorld(client, destination) != null)
+            {
+                return destination;
+            }
+        }
+        return null;
+    }
+
+    private void drawClickTile(Graphics2D graphics, WorldPoint location)
+    {
+        LocalPoint local = LocalPoint.fromWorld(client, location);
+        Polygon tile = local == null ? null : Perspective.getCanvasTilePoly(client, local);
+        if (tile == null)
+        {
+            return;
+        }
+        graphics.draw(tile);
+        Rectangle bounds = tile.getBounds();
+        SceneLabels.drawCentered(graphics, "Click", (int) bounds.getCenterX(),
+            bounds.y - graphics.getFontMetrics().getHeight() - 4);
+    }
+
+    private List<WorldPoint> pathToDestination(WorldPoint start, WorldArea target, int goalDistance)
+    {
+        int baseX = client.getTopLevelWorldView().getBaseX();
+        int baseY = client.getTopLevelWorldView().getBaseY();
+        long now = System.currentTimeMillis();
+        boolean isCacheValid = start.equals(cachedStart) && isSameArea(target, cachedTarget)
+            && goalDistance == cachedGoalDistance && baseX == cachedBaseX && baseY == cachedBaseY
+            && now - cacheTime < 2000;
+        if (!isCacheValid)
+        {
+            cachedPath = routeFinder.findPath(client.getTopLevelWorldView(), start, target, goalDistance);
+            cachedStart = start;
+            cachedTarget = target;
+            cachedGoalDistance = goalDistance;
+            cachedBaseX = baseX;
+            cachedBaseY = baseY;
+            cacheTime = now;
+        }
+        return cachedPath;
+    }
+
+    private boolean isSameArea(WorldArea first, WorldArea second)
+    {
+        return second != null && first.getX() == second.getX() && first.getY() == second.getY()
+            && first.getWidth() == second.getWidth() && first.getHeight() == second.getHeight()
+            && first.getPlane() == second.getPlane();
+    }
+
+    private void drawSegment(Graphics2D graphics, WorldPoint start, WorldPoint end)
+    {
+        LocalPoint startLocal = LocalPoint.fromWorld(client, start);
+        LocalPoint endLocal = LocalPoint.fromWorld(client, end);
+        if (startLocal == null || endLocal == null)
+        {
+            return;
+        }
+        drawLine(graphics, Perspective.localToMinimap(client, startLocal),
+            Perspective.localToMinimap(client, endLocal));
+        drawLine(graphics, Perspective.localToCanvas(client, startLocal, client.getPlane()),
+            Perspective.localToCanvas(client, endLocal, client.getPlane()));
+    }
+
+    private void drawLine(Graphics2D graphics, Point start, Point end)
+    {
+        if (start != null && end != null)
+        {
+            graphics.drawLine(start.getX(), start.getY(), end.getX(), end.getY());
+        }
+    }
+
+    private void drawInteraction(Graphics2D graphics, RoutineStep step, NPC npc)
+    {
+        if (step == null)
+        {
+            return;
+        }
+        if (step.type == StepType.NPC)
+        {
+            if (npc != null)
+            {
+                Shape outline = npc.getConvexHull();
+                if (outline == null)
+                {
+                    outline = npc.getCanvasTilePoly();
+                }
+                if (outline != null)
+                {
+                    graphics.draw(outline);
+                }
+                String action = "Talk-to".equalsIgnoreCase(step.option) ? "Talk" : step.option;
+                String label = action + " " + npc.getName();
+                if (outline != null)
+                {
+                    Rectangle bounds = outline.getBounds();
+                    SceneLabels.drawCentered(graphics, label, (int) bounds.getCenterX(),
+                        bounds.y - graphics.getFontMetrics().getHeight() - 4);
+                }
+                return;
+            }
+        }
+        TileObject object = SceneTargets.findObject(client, step);
+        if (object != null && object.getClickbox() != null)
+        {
+            Shape clickbox = object.getClickbox();
+            graphics.draw(clickbox);
+            Rectangle bounds = clickbox.getBounds();
+            SceneLabels.drawCentered(graphics, SceneLabels.actionText(step), (int) bounds.getCenterX(),
+                bounds.y - graphics.getFontMetrics().getHeight() - 4);
+            return;
+        }
+        if (step.location == null || step.location.plane != client.getPlane())
+        {
+            return;
+        }
+        LocalPoint local = LocalPoint.fromWorld(client, step.location.toWorldPoint());
+        Polygon tile = local == null ? null : Perspective.getCanvasTilePoly(client, local);
+        if (tile != null)
+        {
+            graphics.draw(tile);
+            Rectangle bounds = tile.getBounds();
+            SceneLabels.drawCentered(graphics, SceneLabels.actionText(step),
+                (int) bounds.getCenterX(), bounds.y - graphics.getFontMetrics().getHeight() - 4);
+        }
+    }
+
+    private void drawPlayerLabel(Graphics2D graphics, RoutineStep step)
+    {
+        if (client.getLocalPlayer() == null || step == null)
+        {
+            return;
+        }
+        drawPlayerText(graphics, SceneLabels.playerText(step, SceneLabels.actionText(step)));
+    }
+
+    private void drawPlayerText(Graphics2D graphics, String text)
+    {
+        if (text == null || text.isEmpty())
+        {
+            return;
+        }
+        drawPlayerLines(graphics, List.of(text));
+    }
+
+    private void drawPlayerLines(Graphics2D graphics, List<String> lines)
+    {
+        if (client.getLocalPlayer() == null)
+        {
+            return;
+        }
+        Polygon playerTile = client.getLocalPlayer().getCanvasTilePoly();
+        if (playerTile == null)
+        {
+            return;
+        }
+        Rectangle bounds = playerTile.getBounds();
+        int top = bounds.y + bounds.height + 4;
+        int lineHeight = graphics.getFontMetrics().getHeight() + 5;
+        for (String line : lines)
+        {
+            SceneLabels.drawCentered(graphics, line, (int) bounds.getCenterX(), top);
+            top += lineHeight;
+        }
+    }
+
+    private String conditionName(RoutineCondition.Kind kind, int id)
+    {
+        if (id < 0)
+        {
+            return null;
+        }
+        switch (kind)
+        {
+            case INVENTORY_ITEM:
+            case EQUIPMENT_ITEM:
+            case BANK_ITEM:
+                net.runelite.api.ItemComposition item = client.getItemDefinition(id);
+                return item == null ? null : item.getName();
+            case NPC_NEAR:
+                net.runelite.api.NPCComposition npc = client.getNpcDefinition(id);
+                return npc == null ? null : npc.getName();
+            case OBJECT_NEAR:
+                net.runelite.api.ObjectComposition object = client.getObjectDefinition(id);
+                return object == null ? null : object.getName();
+            case INTERFACE_OPEN:
+                return "Interface " + id;
+            default:
+                return null;
+        }
+    }
+
+    private void drawConditionLocations(Graphics2D graphics, RoutineCondition condition, int depth)
+    {
+        if (condition == null || depth > 5)
+        {
+            return;
+        }
+        if (condition.kind == RoutineCondition.Kind.LOCATION && condition.plane == client.getPlane())
+        {
+            WorldPoint location = new WorldPoint(condition.x, condition.y, condition.plane);
+            LocalPoint local = LocalPoint.fromWorld(client, location);
+            Polygon tile = local == null ? null : Perspective.getCanvasTilePoly(client, local);
+            if (tile != null)
+            {
+                graphics.setColor(ROUTE_COLOR);
+                graphics.setStroke(new BasicStroke(2));
+                graphics.draw(tile);
+            }
+        }
+        if (condition.isGroup() && condition.children != null)
+        {
+            for (RoutineCondition child : condition.children)
+            {
+                drawConditionLocations(graphics, child, depth + 1);
+            }
+        }
+    }
+
+    private NPC findNpc(RoutineStep step)
+    {
+        return SceneTargetMatcher.findNpc(client, step);
+    }
+}

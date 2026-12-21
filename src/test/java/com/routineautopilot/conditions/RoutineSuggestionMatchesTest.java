@@ -1,0 +1,63 @@
+package com.routineautopilot.conditions;
+
+import com.routineautopilot.model.Routine;
+import com.routineautopilot.model.RoutineCondition;
+import com.routineautopilot.model.RoutineStep;
+import com.routineautopilot.model.StepType;
+import java.util.List;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class RoutineSuggestionMatchesTest
+{
+    @Test
+    public void usesTheFirstIfUnlessSuggestionsAreSilenced()
+    {
+        Routine routine = new Routine();
+        RoutineStep first = new RoutineStep();
+        first.type = StepType.IF_CONDITION;
+        first.condition = new RoutineCondition();
+        first.condition.children.add(routine("rule").suggestWhen);
+        routine.steps.add(first);
+
+        assertSame(first.condition, RoutineSuggestionMatches.suggestionCondition(routine));
+        routine.isSuggestionSilenced = true;
+        assertNull(RoutineSuggestionMatches.suggestionCondition(routine));
+    }
+
+    @Test
+    public void groupsNewMatchesAndWaitsForConditionsToChangeBeforeSuggestingAgain()
+    {
+        Routine clues = routine("clues");
+        Routine herbs = routine("herbs");
+        RoutineSuggestionMatches matches = new RoutineSuggestionMatches();
+        List<Routine> routines = List.of(clues, herbs);
+
+        assertEquals(routines, matches.update(routines, routine -> true));
+        assertTrue(matches.update(routines, routine -> true).isEmpty());
+        assertTrue(matches.update(routines, routine -> routine == clues).isEmpty());
+        assertEquals(routines, matches.update(routines, routine -> true));
+    }
+
+    @Test
+    public void ignoresDisabledOrIncompleteRules()
+    {
+        Routine disabled = routine("disabled");
+        disabled.isSuggestionEnabled = false;
+        Routine incomplete = routine("incomplete");
+        incomplete.suggestWhen = new RoutineCondition();
+        RoutineSuggestionMatches matches = new RoutineSuggestionMatches();
+
+        assertTrue(matches.update(List.of(disabled, incomplete), routine -> true).isEmpty());
+    }
+
+    private Routine routine(String id)
+    {
+        Routine routine = new Routine();
+        routine.id = id;
+        routine.isSuggestionEnabled = true;
+        routine.suggestWhen = new RoutineCondition();
+        routine.suggestWhen.kind = RoutineCondition.Kind.INVENTORY_CLUE_SCROLL;
+        return routine;
+    }
+}

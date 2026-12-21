@@ -1,0 +1,13 @@
+{
+  "java.configuration.runtimes": [
+    {
+      "name": "JavaSE-11",
+      "path": "/Users/geno/Library/Java/JavaVirtualMachines/ms-11.0.29/Contents/Home",
+      "default": true
+    }
+  ],
+  "java.import.gradle.java.home": "/Users/geno/Library/Java/JavaVirtualMachines/ms-11.0.29/Contents/Home",
+  "terminal.integrated.env.osx": {
+    "JAVA_HOME": "/Users/geno/Library/Java/JavaVirtualMachines/ms-11.0.29/Contents/Home"
+  }
+}

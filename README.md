@@ -1,0 +1,158 @@
+# Routine Autopilot
+
+Routine Autopilot is a RuneLite plugin that lets you record your own routines and follow them with visual, step-by-step guidance. You perform every game action yourself.
+
+## Why use it?
+
+Old School RuneScape involves continually learning and remembering what to do next. Even familiar activities such as herb runs require you to recall routes, supplies and the order of interactions.
+
+Routine Autopilot gives you a visual map of the routine you have recorded. The route, highlighted target and current instruction help you pick up the next action as you play. Keeping those details in view can reduce the mental effort of remembering repetitive steps, leaving more attention for other decisions and activities.
+
+- **Support memory and accessibility.** Visual reminders can help players who experience memory difficulties, including people living with the effects of a brain injury. Players can use the step list to regain their place whenever they need it.
+- **Stay on track.** If you get distracted or leave the game for a while, the step list helps you find where to pick up when you return. You can jump to the relevant step if needed.
+- **Optimise your own routines.** Record your preferred order, refine steps, set exact walking clicks where needed and choose which steps require manual confirmation. Experiment with routes and inventory setups to suit your account.
+- **Help other players.** Share bespoke routines or whole categories as importable codes. Other players can adapt them to their own accounts and preferences.
+
+RuneScape is rich in knowledge, but much of it is scattered across guides, videos, community discussions and the experience of individual players. Routine Autopilot helps bridge those gaps by letting players share their strategies as interactive, in-game routines. Others can learn by following each step at their own pace, making unfamiliar activities easier to explore and opening up more of the game to players who benefit from visual guidance or additional memory support.
+
+Quest Helper provides guided instructions for curated quests and does not offer in-game routine recording. Routine Autopilot brings a similar visual approach to player-created sequences, such as herb runs and bank trips, with an in-game recording and editing flow.
+
+## Using Routine Autopilot in game
+
+### Open the plugin
+
+1. Enable **Routine Autopilot** in RuneLite's plugin list.
+2. Open the **Routine Autopilot** sidebar tab.
+3. Hover over any icon to see what it does. The landing page contains recording, import, export and marketplace controls.
+
+### Record and follow a routine
+
+1. Prepare for your activity and click the red **Record New Routine** button under Routines. Use **Record New Subroutine** under Reusable Subroutines to record a reusable sequence.
+2. Complete the activity yourself, then select **Save recording** and name the routine.
+3. Expand **Saved Routines**, find your routine and click its play icon.
+4. Follow the highlighted instruction in the sidebar and the visual cues in game. The guide advances when it can verify the action.
+5. Use the playback controls to move between steps or stop the routine.
+
+You can discard a recording before saving it. Review saved steps before relying on a routine, especially if an interaction was not captured as expected.
+
+For dialogue, click a response or use its number key. Space can continue supported dialogue prompts. During playback, the matching response is highlighted and the guide waits for the conversation to change.
+
+### Edit and organise
+
+Click play on a routine card to follow and edit it in the same view. Select a step to reveal its actions. You can rename it, change its confirmation settings, delete it or add new steps after it. Walking steps can optionally require an exact tile click.
+
+After recording an **Attack** NPC step, select it and click the sword icon for **Convert attack to kill step**. Choose the kill count or use the remaining Slayer task count. The target and any step condition are retained. Edit a kill step with the pencil icon.
+
+Use the star to favourite routines. The landing page also groups recent and frequently used routines. Under **Saved Routines** or **Saved Subroutines**, you can create categories, choose icons and drag entries to organise them. New categories belong to the section where you create them. Existing categories remain available in both sections. Category names are optional.
+
+Select the tag icon to open **Tags** in playback. Type a tag and press Enter or **Add tag**. Select a badge's × to remove it. Use **Linked activities** to associate a routine with Slayer tasks, Hunter rumours or Sailing bounties. Detected targets can be added from that editor. Tags and linked activities are included when you share a routine.
+
+### Conditions, waits and reusable subroutines
+
+Select a step and use **Add If block after** or **Add step(s) after → If block** to insert an If and End If pair. Select the If to build its conditions. Use the condition and group icons to add checks, then save. Item searches update as you type. Hover over the If to inspect its conditions. Add or drag steps between the markers to place them inside the block. Blocks can be nested and their steps are indented. A false condition skips the entire block. Existing step conditions and older count-based If steps remain supported.
+
+Use **Add step(s) after → Wait** to open the wait builder. Choose **Duration** for a fixed number of seconds or **Condition** to wait until a condition matches. A blank routine also offers **Add wait**. Select a saved wait and use the pencil to change its mode or settings.
+
+Groups combine checks with **All** or **Any**. Use **Not** on an individual check to negate it. Available checks include inventory, equipment and bank quantities, location, nearby NPCs and objects, and open interfaces. Select a tile, NPC or object in game, or search the named interface list. Location and nearby checks support a radius in tiles. Existing skill and Slayer checks remain supported. Bank checks require an open bank. When a value is unavailable, guidance waits for it instead of guessing. Use Next to move on manually when necessary.
+
+**Game message** checks look for text contained in a recent game message, ignoring case and formatting. **Sound played** checks match a sound ID from recent game sound events. Use **Capture next sound** to identify an ID, or enter it directly. Background sounds can also be captured. Set the time window to 1–300 seconds. Events are kept locally in memory while logged in, and checks can match the same event more than once until it expires. Player chat is excluded.
+
+Record a routine first, then select a step and use **Add condition after**. Build and save the condition, then use the record icon on the empty If block. Hover over it for **Record steps inside If**. Once the block contains steps, use **Add step(s) after** on a step inside it. You can also drag a step above the End If row.
+
+Jumping to or editing an If holds it in place until you press Next. The condition is evaluated when you continue. Nearby-route shortcuts can bypass consecutive optional walking steps, but never intervening actions or control blocks.
+
+Teleport confirmation accepts a detected landing within 20 tiles of the recorded landing tile on the same plane. Older recordings without a landing tile confirm a detected teleport movement independently of the next walking route. Repeated casts do not reset the pending confirmation.
+
+Selecting or editing a step leaves playback on its current step. Use **Jump to step** to move playback there deliberately.
+If teleport playback gets stuck, enable **Teleport diagnostics** in the plugin settings and check the RuneLite log for the teleport click and landing checks. Disable it after troubleshooting.
+
+Drag steps in the playback view to reorder them. Browse favourite, recent, most used and saved subroutines under **Reusable Subroutines**. Marking a routine as reusable makes the whole routine available. To copy only part of any routine or subroutine, open it in playback and select the **Extract steps as a subroutine** scissors button. You can also choose **Extract subroutine** from the landing page and select a source. Click the first and last steps to copy and review the **START** and **END** badges and highlighted range. Click again to begin a new selection, or save after selecting one step. Enter a name and optionally choose a category before selecting **Save copy**. The original stays unchanged. Choose **Add Step(s) After → Insert Subroutine** to open the inline picker. Search names and tags or filter by category, select a subroutine, and choose **Insert**. Insertion copies the current steps into the destination, so later edits to the original do not change existing copies.
+
+### Looping
+
+Use the loop icon on a saved routine or during playback to repeat the entire routine. This preference is saved locally. Turn it off or stop playback to end repetition.
+
+To repeat part of a routine, use **Loop step range** in the playback toolbar. Drag or Shift-click to select a contiguous range and set the total number of passes. Zero repeats indefinitely. The loop entry is inserted after the selected range. Review the loop range after moving or deleting steps because it refers to the preceding steps by count.
+
+Use **Load inventory setup** to search setups by name or filter by their Inventory Setups section. Setups without a section appear as uncategorised. If section data is unavailable, all setups remain searchable.
+
+### Activity suggestions
+
+Each routine can have an **Add suggestion condition** control above its steps.
+Open it in playback, add conditions and save. Use **Inventory item** and search for an item.
+Group conditions with **All** or **Any**, and use **Not** on an individual condition.
+For example, a herb run can require a particular seed, a herb sack and secateurs.
+Use an **Any** group for alternative items.
+When you are idle, matching routines appear together in a selectable suggestion window.
+If a routine starts with an If condition, that condition also suggests the routine when it becomes true. Choose **Never suggest** to silence the selected routine. Re-enable suggestions using the checkbox above its steps. Jumping to an If shows its conditions beneath your character, including location coordinates and radius. Visible location tiles are outlined in the scene.
+Dismiss it or start a selected routine. A rule can be disabled with its checkbox.
+Shared routines retain their conditions with suggestions disabled on import, so you can review
+and enable them yourself. The **Suggest matching routines** setting controls these prompts globally.
+
+When a Slayer assignment changes, Routine Autopilot can offer matching saved routines once you are free to start one. Hunter suggestions use the current rumour reported by the quetzal whistle. Sailing suggestions use changes to accepted port-task slots. Accept a bounty at a notice board to trigger a match. Hunter requires checking the quetzal whistle to identify the active rumour. Choose a routine or dismiss the prompt. Link assignment names under **Linked activities** if a routine's steps do not identify them automatically.
+
+Turn off the corresponding Slayer, Hunter or bounty suggestion setting to disable each type of prompt.
+
+### Import and share
+
+Use the import icon to paste a shared code. The export controls let you share individual routines, selected routines or a category. The **Routine Marketplace Browser** can also import community submissions. See the sharing section below for setup and privacy details.
+
+## Sharing routines
+
+Use the export icon to copy a routine code. You can also export multiple routines or a whole category. Paste a received code into the import dialog to add it to your routines.
+
+### Routine Marketplace Browser
+
+Open **Routine Marketplace Browser** from the landing page. On first use, accept the GitHub connection prompt and enter the community repository as `owner/repository`. Browse popular or recent submissions, search and filter by activity or requirements, then import a selected code.
+
+Use **View on GitHub** to read the discussion or vote. GitHub receives your connection IP address and search terms when the browser connects. Routine Autopilot does not collect or publish IP addresses or require GitHub credentials.
+
+## Guidance and limitations
+
+The guide displays routes and interaction highlights where supported. Some actions cannot be reliably confirmed from observable game changes. Review the steps and use Next or manual confirmation when necessary.
+
+The plugin displays guidance and observes your actions. It does not click, move the mouse or press keys for you. Jagex and RuneLite apply rules to third-party features, including some PvM guidance. Check the [Jagex rules](https://legal.jagex.com/docs/rules/macro-and-client-features-not-permitted) and [RuneLite's rejected or rolled-back features](https://github.com/runelite/runelite/wiki/Rejected-or-Rolled-Back-Features) before distributing or using advanced guides.
+
+## Development
+
+### Source layout
+
+The root package contains the RuneLite plugin and configuration. Feature packages contain the model, recording, playback, conditions, interactions, routing, overlays, sidebar UI, sharing, Slayer support and external integrations. Tests follow the corresponding feature packages.
+
+### Build and launch
+
+
+Use `./gradlew run` or `./gradlew runClient` to launch the development client. Add `-PdebugClient` for debug logging. Gradle stays on the run task until you close RuneLite.
+
+Run `./gradlew test` to execute the tests. The project targets Java 11 and uses RuneLite 1.13.10.
+
+Run `./gradlew jacocoTestReport` to generate the test coverage report. Open
+`build/reports/jacoco/test/html/index.html` to inspect missed lines and branches.
+Client integration and visual behaviour still need testing in RuneLite.
+
+### Run from Cursor
+
+Install the recommended Java and Gradle extensions, then open **Run and Debug** and select **Run Routine Autopilot**. The workspace settings point to the local Java 11 installation on this Mac. If your JDK is installed elsewhere, update the paths in `.vscode/settings.json`. The Gradle run task also requests a Java 11 toolchain.
+
+### macOS and Java
+
+Gradle 8.10.2 in this project does not support running on Java 25. On macOS, select an installed Java 11 JDK before launching if your default Java is newer.
+
+```bash
+export JAVA_HOME=$(/usr/libexec/java_home -v 11)
+./gradlew test
+./gradlew run
+```
+
+
+### Community repository setup
+
+Maintainers can host a routine library using GitHub Issues. Create the `routine-share` label in the public repository. The included **Share a routine** issue template provides fields for activity, requirements, notes and the exported code.
+
+Publish submissions with that label. Players can vote with 👍 and browse the library in the plugin. To view the same ranking on GitHub, use this Issues search
+
+```text
+is:issue label:routine-share sort:reactions-+1-desc
+```
+
+See [GitHub's sorting documentation](https://docs.github.com/en/search-github/getting-started-with-searching-on-github/sorting-search-results) for details. The browser caches results for five minutes and is subject to [GitHub's API rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api).
