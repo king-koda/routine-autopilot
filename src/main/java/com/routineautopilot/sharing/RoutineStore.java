@@ -2,6 +2,7 @@ package com.routineautopilot.sharing;
 
 import com.routineautopilot.model.Routine;
 import com.routineautopilot.model.RoutineCategory;
+import com.routineautopilot.model.SavedImport;
 
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
@@ -15,6 +16,8 @@ public class RoutineStore
     private static final String GROUP = "routineautopilot";
     private static final String KEY = "routines";
     private static final String CATEGORY_KEY = "categories";
+    private static final String IMPORT_KEY = "savedImports";
+    private static final Type IMPORT_LIST = new TypeToken<List<SavedImport>>() {}.getType();
     private static final Type ROUTINE_LIST = new TypeToken<List<Routine>>() {}.getType();
     private static final Type CATEGORY_LIST = new TypeToken<List<RoutineCategory>>() {}.getType();
     private final ConfigManager configManager;
@@ -64,5 +67,21 @@ public class RoutineStore
     public void saveCategories(List<RoutineCategory> categories)
     {
         configManager.setConfiguration(GROUP, CATEGORY_KEY, gson.toJson(categories, CATEGORY_LIST));
+    }
+
+    public List<SavedImport> loadImports()
+    {
+        String savedImports = configManager.getConfiguration(GROUP, IMPORT_KEY);
+        if (savedImports == null || savedImports.isEmpty())
+        {
+            return new ArrayList<>();
+        }
+        List<SavedImport> imports = gson.fromJson(savedImports, IMPORT_LIST);
+        return imports == null ? new ArrayList<>() : imports;
+    }
+
+    public void saveImports(List<SavedImport> imports)
+    {
+        configManager.setConfiguration(GROUP, IMPORT_KEY, gson.toJson(imports, IMPORT_LIST));
     }
 }

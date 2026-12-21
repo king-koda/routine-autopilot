@@ -42,7 +42,19 @@ public class ItemHighlightOverlay extends Overlay
     {
         if (plugin.isRecordingActive())
         {
-            drawRecordedWidget(graphics, plugin.getRecentRecordingClick());
+            RoutineStep recent = plugin.getRecentRecordingClick();
+            java.util.Set<String> displayedWidgets = new java.util.HashSet<>();
+            java.util.List<RoutineStep> steps = plugin.getRecordedPreviewSteps();
+            for (int index = steps.size() - 1; index >= 0; index--)
+            {
+                RoutineStep step = steps.get(index);
+                String widgetKey = step.widgetId + ":" + step.widgetIndex + ":" + step.actionItemId;
+                if (step != recent && displayedWidgets.add(widgetKey))
+                {
+                    drawRecordedWidget(graphics, step);
+                }
+            }
+            drawRecordedWidget(graphics, recent);
             return null;
         }
         RoutineGuide guide = plugin.getGuide();

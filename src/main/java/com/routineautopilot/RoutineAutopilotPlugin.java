@@ -16,6 +16,7 @@ import com.routineautopilot.model.ConditionalBlocks;
 import com.routineautopilot.model.Routine;
 import com.routineautopilot.model.RoutineCategory;
 import com.routineautopilot.model.RoutineStep;
+import com.routineautopilot.model.SavedImport;
 import com.routineautopilot.model.SelectedNpc;
 import com.routineautopilot.model.StepType;
 import com.routineautopilot.overlay.ItemHighlightOverlay;
@@ -26,6 +27,7 @@ import com.routineautopilot.recording.StepClassifier;
 import com.routineautopilot.sharing.GitHubRoutineCatalog;
 import com.routineautopilot.sharing.RoutineMarketplaceBrowser;
 import com.routineautopilot.sharing.RoutineShareCodec;
+import com.routineautopilot.sharing.RoutineDependencies;
 import com.routineautopilot.sharing.RoutineStore;
 import com.routineautopilot.ui.RoutineCollections;
 import com.routineautopilot.ui.RoutinePanel;
@@ -108,6 +110,9 @@ public class RoutineAutopilotPlugin extends Plugin
     {
         keyManager.registerKeyListener(dialogueKeyboard);
         store = new RoutineStore(configManager, gson);
+        guide.setSubroutineLookup(id -> store.load().stream()
+            .filter(routine -> routine.isSubroutine && java.util.Objects.equals(routine.id, id))
+            .findFirst().orElse(null));
         panel = new RoutinePanel(this);
         navigation = NavigationButton.builder().tooltip("Routine Autopilot")
             .icon(RoutineNavigationIcon.create()).priority(7).panel(panel).build();
@@ -420,12 +425,13 @@ public class RoutineAutopilotPlugin extends Plugin
 
     public String exportRoutine(Routine routine)
     {
-        return RoutineShareCodec.exportRoutine(routine, gson);
+        return exportCollection(java.util.Collections.singletonList(routine), store.loadCategories());
     }
 
     public String exportCollection(List<Routine> routines, List<RoutineCategory> categories)
     {
-        return RoutineShareCodec.exportCollection(routines, categories, gson);
+        List<Routine> included = RoutineDependencies.includeLinkedSubroutines(routines, store.load());
+        return RoutineShareCodec.exportCollection(included, categories, gson);
     }
 
     public void importRoutine(String share)
@@ -435,22 +441,96 @@ public class RoutineAutopilotPlugin extends Plugin
             try
             {
                 RoutineShareCodec.ImportedCollection imported = RoutineShareCodec.importCollection(share, gson);
-                List<Routine> routines = store.load();
-                List<RoutineCategory> categories = store.loadCategories();
-                categories.addAll(imported.categories);
-                for (Routine routine : imported.routines)
+                SwingUtilities.invokeLater(() ->
                 {
-                    routine.position = routines.size();
-                    routines.add(routine);
-                }
-                store.saveCategories(categories);
-                store.save(routines);
-                refreshPanel();
+                    String name = (String) JOptionPane.showInputDialog(null, "Import name:", "Save Import",
+                        JOptionPane.PLAIN_MESSAGE, null, null, null);
+                    if (name == null || name.trim().isEmpty())
+                    {
+                        return;
+                    }
+                    clientThread.invokeLater(() ->
+                    {
+                        SavedImport saved = new SavedImport();
+                        saved.id = java.util.UUID.randomUUID().toString();
+                        saved.name = name.trim();
+                        saved.routines.addAll(imported.routines);
+                        saved.categories.addAll(imported.categories);
+                        List<SavedImport> imports = store.loadImports();
+                        imports.add(saved);
+                        store.saveImports(imports);
+                        refreshPanel();
+                    });
+                });
             }
             catch (IllegalArgumentException exception)
             {
                 showMessage(exception.getMessage());
             }
+        });
+    }
+
+    public List<SavedImport> getSavedImports()
+    {
+        return store.loadImports();
+    }
+
+    public void updateImport(String id, boolean isFavourite, boolean isOpened, boolean isDeleted)
+    {
+        clientThread.invokeLater(() ->
+        {
+            List<SavedImport> imports = store.loadImports();
+            for (SavedImport saved : imports)
+            {
+                if (!java.util.Objects.equals(saved.id, id))
+                {
+                    continue;
+                }
+                if (isDeleted)
+                {
+                    imports.remove(saved);
+                    break;
+                }
+                if (isOpened)
+                {
+                    saved.usageCount++;
+                    saved.lastUsedAt = System.currentTimeMillis();
+                }
+                else
+                {
+                    saved.isFavourite = isFavourite;
+                }
+                break;
+            }
+            store.saveImports(imports);
+            refreshPanel();
+        });
+    }
+
+    public void consumeImport(String id)
+    {
+        clientThread.invokeLater(() ->
+        {
+            List<SavedImport> imports = store.loadImports();
+            SavedImport selected = imports.stream().filter(saved -> java.util.Objects.equals(saved.id, id))
+                .findFirst().orElse(null);
+            if (selected == null)
+            {
+                return;
+            }
+            List<Routine> routines = store.load();
+            List<RoutineCategory> categories = store.loadCategories();
+            categories.addAll(selected.categories);
+            for (Routine routine : selected.routines)
+            {
+                routine.position = routines.size();
+                routines.add(routine);
+            }
+            store.saveCategories(categories);
+            store.save(routines);
+            imports.remove(selected);
+            store.saveImports(imports);
+            refreshPanel();
         });
     }
 
@@ -579,6 +659,11 @@ public class RoutineAutopilotPlugin extends Plugin
     public boolean isRecordedStep(RoutineStep step)
     {
         return recorder.isRecorded(step);
+    }
+
+    public List<RoutineStep> getRecordedPreviewSteps()
+    {
+        return recorder.getPreviewSteps();
     }
 
     public boolean isRecordingDraft(Routine routine)
@@ -783,7 +868,7 @@ public class RoutineAutopilotPlugin extends Plugin
         });
     }
 
-    public void insertSubroutineAfter(Routine routine, int insertionIndex, Routine subroutine)
+    public void insertSubroutineAfter(Routine routine, int insertionIndex, Routine subroutine, boolean isLinked)
     {
         clientThread.invokeLater(() ->
         {
@@ -791,8 +876,36 @@ public class RoutineAutopilotPlugin extends Plugin
             {
                 return;
             }
-            RoutineStep[] copies = gson.fromJson(gson.toJson(subroutine.steps), RoutineStep[].class);
-            List<RoutineStep> steps = java.util.Arrays.asList(copies);
+            List<Routine> library = store.load();
+            List<Routine> dependencies;
+            try
+            {
+                dependencies = RoutineDependencies.includeLinkedSubroutines(
+                    java.util.Collections.singletonList(subroutine), library);
+            }
+            catch (IllegalArgumentException exception)
+            {
+                showMessage(exception.getMessage());
+                return;
+            }
+            if (isLinked && dependencies.stream().anyMatch(dependency -> java.util.Objects.equals(dependency.id, routine.id)))
+            {
+                showMessage("This link would create a circular subroutine reference.");
+                return;
+            }
+            List<RoutineStep> steps;
+            if (isLinked)
+            {
+                RoutineStep link = new RoutineStep();
+                link.type = com.routineautopilot.model.StepType.SUBROUTINE_LINK;
+                link.linkedSubroutineId = subroutine.id;
+                link.linkedSubroutineName = subroutine.name;
+                steps = java.util.Collections.singletonList(link);
+            }
+            else
+            {
+                steps = RoutineDependencies.copyExpandedSteps(subroutine, library, gson);
+            }
             routine.steps.addAll(insertionIndex, steps);
             if (guide.getRoutine() == routine && guide.getStepIndex() >= insertionIndex)
             {
@@ -1219,6 +1332,15 @@ public class RoutineAutopilotPlugin extends Plugin
         clientThread.invokeLater(() ->
         {
             List<Routine> routines = store.load();
+            Routine referencingRoutine = routines.stream().filter(saved -> !java.util.Objects.equals(saved.id, routine.id))
+                .filter(saved -> saved.steps.stream().anyMatch(step -> step.type == StepType.SUBROUTINE_LINK
+                    && java.util.Objects.equals(step.linkedSubroutineId, routine.id)))
+                .findFirst().orElse(null);
+            if (referencingRoutine != null)
+            {
+                showMessage("Remove the subroutine link from " + referencingRoutine.name + " before deleting it.");
+                return;
+            }
             routines.removeIf(saved -> saved.id.equals(routine.id));
             store.save(routines);
             if (guide.getRoutine() != null && guide.getRoutine().id.equals(routine.id))
@@ -1448,8 +1570,10 @@ public class RoutineAutopilotPlugin extends Plugin
                 progress.updatePosition(client);
             }
             RoutineStep previousPreparedStep = guide.getCurrentStep();
+            String previousConditionStatus = guide.getConditionStatus();
             boolean isReady = guide.prepareCurrentStep(client);
-            if (previousPreparedStep != guide.getCurrentStep())
+            if (previousPreparedStep != guide.getCurrentStep()
+                || !java.util.Objects.equals(previousConditionStatus, guide.getConditionStatus()))
             {
                 refreshPanel();
             }

@@ -10,7 +10,7 @@ import java.awt.FlowLayout;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
@@ -50,7 +50,7 @@ class SubroutinePicker extends SidebarColumn
         }
     }
 
-    SubroutinePicker(RoutineAutopilotPlugin plugin, Routine destination, Consumer<Routine> onInsert, Runnable onCancel)
+    SubroutinePicker(RoutineAutopilotPlugin plugin, Routine destination, BiConsumer<Routine, Boolean> onInsert, Runnable onCancel)
     {
         List<Routine> subroutines = plugin.getRoutines().stream()
             .filter(routine -> routine.isSubroutine && !Objects.equals(routine.id, destination.id))
@@ -111,17 +111,28 @@ class SubroutinePicker extends SidebarColumn
         add(status);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         actions.setOpaque(false);
-        SidebarButton insert = new SidebarButton("Insert", SidebarIcon.Symbol.ADD, BUTTON, GOLD);
+        SidebarButton insert = new SidebarButton("Link Subroutine", SidebarIcon.Symbol.SUBROUTINE, BUTTON, GOLD);
         insert.addActionListener(event ->
         {
             if (list.getSelectedValue() != null)
             {
-                onInsert.accept(list.getSelectedValue());
+                onInsert.accept(list.getSelectedValue(), true);
+            }
+        });
+        SidebarButton copy = new SidebarButton("Copy Steps", SidebarIcon.Symbol.SUBROUTINE, BUTTON, TEXT);
+        copy.setToolTipText("Insert independent steps that will not change with the source");
+        insert.setToolTipText("Link to this subroutine so future changes apply");
+        copy.addActionListener(event ->
+        {
+            if (list.getSelectedValue() != null)
+            {
+                onInsert.accept(list.getSelectedValue(), false);
             }
         });
         SidebarButton cancel = new SidebarButton("Cancel", null, BUTTON, TEXT);
         cancel.addActionListener(event -> onCancel.run());
         actions.add(insert);
+        actions.add(copy);
         actions.add(cancel);
         add(actions);
         Runnable refresh = () ->
@@ -144,6 +155,7 @@ class SubroutinePicker extends SidebarColumn
                 list.setSelectedIndex(0);
             }
             insert.setEnabled(!model.isEmpty());
+            copy.setEnabled(!model.isEmpty());
             status.setText(model.isEmpty() ? "No matching subroutines" : "");
         };
         categories.addActionListener(event -> refresh.run());

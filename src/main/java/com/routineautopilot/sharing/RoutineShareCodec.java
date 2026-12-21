@@ -69,6 +69,7 @@ public class RoutineShareCodec
     {
         String code;
         String categoryId;
+        String sourceId;
     }
 
     public static class ImportedCollection
@@ -96,6 +97,7 @@ public class RoutineShareCodec
             SharedRoutine shared = new SharedRoutine();
             shared.code = exportRoutine(routine, gson);
             shared.categoryId = routine.categoryId;
+            shared.sourceId = routine.id;
             collection.routines.add(shared);
         }
         String code = COLLECTION_PREFIX + Base64.getEncoder().encodeToString(
@@ -112,7 +114,12 @@ public class RoutineShareCodec
         ImportedCollection imported = new ImportedCollection();
         if (share != null && share.trim().startsWith(PREFIX))
         {
-            imported.routines.add(importRoutine(share, gson));
+            Routine routine = importRoutine(share, gson);
+            if (routine.steps.stream().anyMatch(step -> step.type == StepType.SUBROUTINE_LINK))
+            {
+                throw new IllegalArgumentException("Linked subroutines require a collection code.");
+            }
+            imported.routines.add(routine);
             return imported;
         }
         if (share == null || share.length() > MAX_SHARE_LENGTH || !share.trim().startsWith(COLLECTION_PREFIX))
@@ -144,6 +151,7 @@ public class RoutineShareCodec
                 category.icon = category.iconSymbol().name();
                 imported.categories.add(category);
             }
+            Map<String, Routine> importedBySourceId = new HashMap<>();
             for (SharedRoutine shared : collection.routines)
             {
                 if (shared == null)
@@ -151,10 +159,32 @@ public class RoutineShareCodec
                     throw new IllegalArgumentException("Invalid routine in collection.");
                 }
                 Routine routine = importRoutine(shared.code, gson);
+                if (shared.sourceId != null && importedBySourceId.put(shared.sourceId, routine) != null)
+                {
+                    throw new IllegalArgumentException("Duplicate routine identity in collection.");
+                }
                 routine.categoryId = categoryIds.get(shared.categoryId);
                 routine.position = imported.routines.size();
                 imported.routines.add(routine);
             }
+            for (Routine routine : imported.routines)
+            {
+                for (RoutineStep step : routine.steps)
+                {
+                    if (step.type != StepType.SUBROUTINE_LINK)
+                    {
+                        continue;
+                    }
+                    Routine linked = importedBySourceId.get(step.linkedSubroutineId);
+                    if (linked == null || !linked.isSubroutine)
+                    {
+                        throw new IllegalArgumentException("Missing linked subroutine in collection.");
+                    }
+                    step.linkedSubroutineId = linked.id;
+                    step.linkedSubroutineName = linked.name;
+                }
+            }
+            RoutineDependencies.includeLinkedSubroutines(imported.routines, imported.routines);
             return imported;
         }
         catch (JsonParseException | IllegalStateException exception)

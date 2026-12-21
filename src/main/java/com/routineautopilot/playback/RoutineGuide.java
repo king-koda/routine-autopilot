@@ -57,6 +57,25 @@ public class RoutineGuide
         this.teleportDiagnostics = teleportDiagnostics;
     }
     private Routine routine;
+    private final java.util.Deque<SubroutineFrame> subroutineFrames = new java.util.ArrayDeque<>();
+    private java.util.function.Function<String, Routine> findSubroutine = id -> null;
+
+    private static class SubroutineFrame
+    {
+        final Routine parent;
+        final int returnIndex;
+
+        SubroutineFrame(Routine parent, int returnIndex)
+        {
+            this.parent = parent;
+            this.returnIndex = returnIndex;
+        }
+    }
+
+    public void setSubroutineLookup(java.util.function.Function<String, Routine> findSubroutine)
+    {
+        this.findSubroutine = findSubroutine;
+    }
     private int stepIndex;
     private final ActionConfirmation confirmation = new ActionConfirmation();
     private final SlayerTaskWait slayerTaskWait = new SlayerTaskWait();
@@ -80,6 +99,7 @@ public class RoutineGuide
 
     public void start(Routine routine)
     {
+        subroutineFrames.clear();
         isHoldingNavigatedControlStep = false;
         lastBranchDecision = null;
         completedLoopPasses.clear();
@@ -99,6 +119,7 @@ public class RoutineGuide
 
     public void stop()
     {
+        subroutineFrames.clear();
         isConditionEditorOpen = false;
         isHoldingNavigatedControlStep = false;
         lastBranchDecision = null;
@@ -169,13 +190,19 @@ public class RoutineGuide
             conditionStatus = "Selected control step · Next to continue";
             return false;
         }
+        returnFromCompletedSubroutines();
         if (routine != null && getCurrentStep() == null && routine.isLooping && !routine.steps.isEmpty())
         {
             startFrom(routine, 0);
         }
-        int remainingTransitions = routine == null ? 0 : routine.steps.size() + 1;
-        while (getCurrentStep() != null && remainingTransitions-- > 0)
+        int remainingTransitions = routine == null ? 0 : 10000;
+        while (remainingTransitions-- > 0)
         {
+            returnFromCompletedSubroutines();
+            if (getCurrentStep() == null)
+            {
+                return false;
+            }
             RoutineStep step = getCurrentStep();
             if (step.type == StepType.IF_CONDITION)
             {
@@ -256,6 +283,14 @@ public class RoutineGuide
                 }
             }
             preparedStepIndex = stepIndex;
+            if (step.type == StepType.SUBROUTINE_LINK)
+            {
+                if (!enterLinkedSubroutine(step))
+                {
+                    return false;
+                }
+                continue;
+            }
             if (step.type == StepType.LOOP)
             {
                 if (step.requiresManualResolution)
@@ -280,6 +315,38 @@ public class RoutineGuide
             return true;
         }
         return false;
+    }
+
+    private boolean enterLinkedSubroutine(RoutineStep step)
+    {
+        Routine linked = step.linkedSubroutineId == null ? null : findSubroutine.apply(step.linkedSubroutineId);
+        if (linked == null || !linked.isSubroutine)
+        {
+            conditionStatus = "Linked subroutine is missing";
+            return false;
+        }
+        if (java.util.Objects.equals(routine.id, linked.id) || subroutineFrames.stream()
+            .anyMatch(frame -> java.util.Objects.equals(frame.parent.id, linked.id)))
+        {
+            conditionStatus = "Circular subroutine link";
+            return false;
+        }
+        subroutineFrames.push(new SubroutineFrame(routine, stepIndex + 1));
+        routine = linked;
+        stepIndex = 0;
+        clearConfirmation();
+        return true;
+    }
+
+    private void returnFromCompletedSubroutines()
+    {
+        while (routine != null && getCurrentStep() == null && !subroutineFrames.isEmpty())
+        {
+            SubroutineFrame frame = subroutineFrames.pop();
+            routine = frame.parent;
+            stepIndex = frame.returnIndex;
+            clearConfirmation();
+        }
     }
 
     private void advanceLoop(RoutineStep step)

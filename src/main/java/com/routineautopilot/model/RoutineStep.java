@@ -36,6 +36,8 @@ public class RoutineStep
     public int requiredKills = 1;
     public boolean useSlayerRemaining;
     public String inventorySetupName;
+    public String linkedSubroutineId;
+    public String linkedSubroutineName;
     public List<RoutePoint> route = new ArrayList<>();
     public List<RecordedItem> inventory = new ArrayList<>();
 
@@ -44,6 +46,10 @@ public class RoutineStep
         if (customName != null && !customName.trim().isEmpty())
         {
             return customName.trim();
+        }
+        if (type == StepType.SUBROUTINE_LINK)
+        {
+            return "Subroutine: " + (linkedSubroutineName == null ? "Missing subroutine" : linkedSubroutineName);
         }
         if (dialogueChoice != null && !dialogueChoice.isEmpty())
         {

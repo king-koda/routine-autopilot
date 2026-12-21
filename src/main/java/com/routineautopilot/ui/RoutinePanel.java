@@ -8,6 +8,7 @@ import com.routineautopilot.model.Routine;
 import com.routineautopilot.model.RoutineCondition;
 import com.routineautopilot.model.RoutineCategory;
 import com.routineautopilot.model.RoutineStep;
+import com.routineautopilot.model.SavedImport;
 import com.routineautopilot.model.StepType;
 import com.routineautopilot.playback.RoutineGuide;
 import com.routineautopilot.sharing.RoutineShareDialog;
@@ -52,14 +53,14 @@ public class RoutinePanel extends PluginPanel
 
     private enum RoutineSection
     {
-        FAVOURITES("Favourite Routines"),
-        RECENT("Recent Routines"),
-        MOST_USED("Most Used Routines"),
-        RECORDED("Saved Routines"),
-        SUBROUTINE_FAVOURITES("Favourite Subroutines"),
-        SUBROUTINE_RECENT("Recent Subroutines"),
-        SUBROUTINE_MOST_USED("Most Used Subroutines"),
-        SUBROUTINE_RECORDED("Saved Subroutines");
+        FAVOURITES("Favourites"),
+        RECENT("Recent"),
+        MOST_USED("Most Used"),
+        RECORDED("Saved"),
+        SUBROUTINE_FAVOURITES("Favourites"),
+        SUBROUTINE_RECENT("Recent"),
+        SUBROUTINE_MOST_USED("Most Used"),
+        SUBROUTINE_RECORDED("Saved");
 
         final String title;
 
@@ -288,7 +289,7 @@ public class RoutinePanel extends PluginPanel
         addRoutineSection(sections, RoutineSection.MOST_USED, RoutineCollections.mostUsed(routinesOnly));
         addRoutineSection(sections, RoutineSection.RECORDED, RoutineCollections.recorded(routinesOnly));
         sections.add(Box.createVerticalStrut(8));
-        addSectionTitle(sections, "Reusable Subroutines", SidebarIcon.Symbol.SUBROUTINE);
+        addSectionTitle(sections, "Subroutines", SidebarIcon.Symbol.SUBROUTINE);
         addRecordButton(sections, "Record New Subroutine", true);
         addSectionButton(sections, styledButton("Extract Subroutine", SidebarIcon.Symbol.EXTRACT,
             new Color(94, 79, 48), new Color(237, 216, 166), () -> extractSubroutine(routines)));
@@ -296,9 +297,88 @@ public class RoutinePanel extends PluginPanel
         addRoutineSection(sections, RoutineSection.SUBROUTINE_RECENT, RoutineCollections.recent(subroutines));
         addRoutineSection(sections, RoutineSection.SUBROUTINE_MOST_USED, RoutineCollections.mostUsed(subroutines));
         addRoutineSection(sections, RoutineSection.SUBROUTINE_RECORDED, RoutineCollections.recorded(subroutines));
+        sections.add(Box.createVerticalStrut(8));
+        addSectionTitle(sections, "Imports", SidebarIcon.Symbol.IMPORT);
+        addImportSections(sections, plugin.getSavedImports());
         landingScroll.setViewportView(sections);
         add(landingScroll, BorderLayout.CENTER);
         SwingUtilities.invokeLater(() -> landingScroll.getViewport().setViewPosition(previousPosition));
+    }
+
+    private void addImportSections(JPanel sections, List<SavedImport> imports)
+    {
+        List<SavedImport> favourites = imports.stream().filter(saved -> saved.isFavourite)
+            .collect(java.util.stream.Collectors.toList());
+        List<SavedImport> recent = imports.stream().filter(saved -> saved.lastUsedAt > 0)
+            .sorted(java.util.Comparator.comparingLong((SavedImport saved) -> saved.lastUsedAt).reversed())
+            .limit(5).collect(java.util.stream.Collectors.toList());
+        List<SavedImport> mostUsed = imports.stream().filter(saved -> saved.usageCount > 0)
+            .sorted(java.util.Comparator.comparingInt((SavedImport saved) -> saved.usageCount).reversed())
+            .limit(5).collect(java.util.stream.Collectors.toList());
+        addImportSection(sections, "Favourites", favourites);
+        addImportSection(sections, "Recent", recent);
+        addImportSection(sections, "Most Used", mostUsed);
+        addImportSection(sections, "Saved Imports", imports);
+    }
+
+    private final java.util.Set<String> expandedImportSections = new java.util.HashSet<>();
+
+    private void addImportSection(JPanel sections, String title, List<SavedImport> imports)
+    {
+        boolean isExpanded = expandedImportSections.contains(title);
+        SidebarButton heading = new SidebarButton(title + " (" + imports.size() + ")",
+            isExpanded ? SidebarIcon.Symbol.COLLAPSE : SidebarIcon.Symbol.EXPAND, BUTTON_BACKGROUND, TEXT);
+        heading.setHorizontalAlignment(JButton.LEFT);
+        heading.setAlignmentX(LEFT_ALIGNMENT);
+        heading.setMaximumSize(new Dimension(Integer.MAX_VALUE, heading.getPreferredSize().height));
+        heading.addActionListener(event ->
+        {
+            if (isExpanded)
+            {
+                expandedImportSections.remove(title);
+            }
+            else
+            {
+                expandedImportSections.add(title);
+            }
+            refresh(false, lastGuide, lastRoutines);
+        });
+        sections.add(heading);
+        sections.add(Box.createVerticalStrut(5));
+        if (!isExpanded)
+        {
+            return;
+        }
+        for (SavedImport saved : imports)
+        {
+            JPanel card = new SidebarCard(new BorderLayout(3, 5), CARD_BACKGROUND, CARD_BORDER);
+            card.add(heading(saved.name), BorderLayout.CENTER);
+            JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+            actions.setOpaque(false);
+            addIconButton(actions, SidebarIcon.Symbol.IMPORT, "Open import", GOLD, () -> openSavedImport(saved));
+            addIconButton(actions, saved.isFavourite ? SidebarIcon.Symbol.STAR_FILLED : SidebarIcon.Symbol.STAR,
+                "Toggle favourite", GOLD, () -> plugin.updateImport(saved.id, !saved.isFavourite, false, false));
+            addIconButton(actions, SidebarIcon.Symbol.DELETE, "Delete import", DANGER,
+                () -> plugin.updateImport(saved.id, false, false, true));
+            card.add(actions, BorderLayout.SOUTH);
+            sections.add(card);
+            sections.add(Box.createVerticalStrut(5));
+        }
+    }
+
+    private void openSavedImport(SavedImport saved)
+    {
+        plugin.updateImport(saved.id, saved.isFavourite, true, false);
+        String contents = saved.routines.stream().map(routine ->
+            (routine.isSubroutine ? "Subroutine · " : "Routine · ") + routine.name)
+            .collect(java.util.stream.Collectors.joining("\n"));
+        int result = JOptionPane.showOptionDialog(this, new javax.swing.JScrollPane(new javax.swing.JTextArea(contents, 10, 28)),
+            saved.name, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null,
+            new String[]{"Add to Library", "Close"}, "Add to Library");
+        if (result == 0)
+        {
+            plugin.consumeImport(saved.id);
+        }
     }
 
     private void addSectionTitle(JPanel sections, String title, SidebarIcon.Symbol symbol)
@@ -795,7 +875,7 @@ public class RoutinePanel extends PluginPanel
         addIconButton(actions, routine.isFavourite ? SidebarIcon.Symbol.STAR_FILLED : SidebarIcon.Symbol.STAR,
             routine.isFavourite ? "Remove from favourites" : "Add to favourites", GOLD, () -> plugin.toggleFavourite(routine));
         addIconButton(actions, SidebarIcon.Symbol.EXPORT, "Export routine", TEXT,
-            () -> RoutineShareDialog.showExport(this, plugin.exportRoutine(routine)));
+            () -> exportCollection(java.util.Collections.singletonList(routine)));
         addIconButton(actions, SidebarIcon.Symbol.DELETE, "Delete routine", DANGER, () ->
         {
             if (JOptionPane.showConfirmDialog(this, "Delete this routine?", "Delete routine",
@@ -967,6 +1047,11 @@ public class RoutinePanel extends PluginPanel
         header.add(Box.createVerticalStrut(8));
         header.add(createSuggestionRuleControls(routine));
         header.add(Box.createVerticalStrut(8));
+        if (guide.getCurrentStep() != null && guide.getCurrentStep().type == StepType.SUBROUTINE_LINK
+            && guide.getConditionStatus() != null)
+        {
+            header.add(subheading(guide.getConditionStatus()));
+        }
         if (routine.steps.isEmpty())
         {
             addButton(header, "Record first step", () -> plugin.recordInsertedStepsInPlayback(routine, 0));
@@ -1911,7 +1996,7 @@ public class RoutinePanel extends PluginPanel
         pickerRoutine = routine;
         pickerAnchor = anchor;
         selectedPlaybackIndex = anchor == null ? 0 : routine.steps.indexOf(anchor);
-        subroutinePicker = new SubroutinePicker(plugin, routine, source ->
+        subroutinePicker = new SubroutinePicker(plugin, routine, (source, isLinked) ->
         {
             int insertionIndex = anchor == null ? 0 : routine.steps.indexOf(anchor) + 1;
             closeSubroutinePicker();
@@ -1920,7 +2005,7 @@ public class RoutinePanel extends PluginPanel
                 refresh(false, lastGuide, lastRoutines);
                 return;
             }
-            plugin.insertSubroutineAfter(routine, insertionIndex, source);
+            plugin.insertSubroutineAfter(routine, insertionIndex, source, isLinked);
         }, () ->
         {
             closeSubroutinePicker();
