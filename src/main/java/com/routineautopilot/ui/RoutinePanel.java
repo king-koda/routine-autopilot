@@ -40,6 +40,8 @@ public class RoutinePanel extends PluginPanel
     private static final Color TEXT = new Color(231, 224, 207);
     private static final Color MUTED = new Color(173, 163, 143);
     private static final Color DANGER = new Color(238, 145, 125);
+    private static final javax.swing.ImageIcon TITLE_COMPASS =
+        new javax.swing.ImageIcon(RoutineNavigationIcon.create(24));
     private final RoutineAutopilotPlugin plugin;
     private final JScrollPane stepScroll = new JScrollPane();
     private final JScrollPane landingScroll = new JScrollPane();
@@ -165,8 +167,42 @@ public class RoutinePanel extends PluginPanel
         {
             showSelectionBanner();
         }
+        addPersistentTitle();
         revalidate();
         repaint();
+    }
+
+    private void addPersistentTitle()
+    {
+        BorderLayout pageLayout = (BorderLayout) getLayout();
+        JPanel page = new JPanel(new BorderLayout(0, 6));
+        page.setOpaque(false);
+        for (java.awt.Component component : getComponents())
+        {
+            Object position = pageLayout.getConstraints(component);
+            remove(component);
+            page.add(component, position);
+        }
+
+        JPanel title = new JPanel(new BorderLayout(4, 0));
+        title.setOpaque(false);
+        title.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(0, 0, 1, 0, CARD_BORDER),
+            BorderFactory.createEmptyBorder(2, 0, 6, 0)));
+        title.add(new JLabel(TITLE_COMPASS), BorderLayout.WEST);
+        title.add(new JLabel(TITLE_COMPASS), BorderLayout.EAST);
+        JLabel name = new JLabel("Routine Autopilot", JLabel.CENTER);
+        name.setForeground(TEXT);
+        java.awt.Font font = name.getFont().deriveFont(java.awt.Font.BOLD, 22f);
+        int availableWidth = PluginPanel.PANEL_WIDTH - 12 - 48 - 8;
+        while (name.getFontMetrics(font).stringWidth(name.getText()) > availableWidth && font.getSize() > 14)
+        {
+            font = font.deriveFont(font.getSize2D() - 1);
+        }
+        name.setFont(font);
+        title.add(name, BorderLayout.CENTER);
+        add(title, BorderLayout.NORTH);
+        add(page, BorderLayout.CENTER);
     }
 
     private void showSelectionBanner()
@@ -213,15 +249,6 @@ public class RoutinePanel extends PluginPanel
             categoriesById.put(category.id, category);
         }
         JPanel header = createVerticalPanel();
-        JLabel title = heading("Routine Autopilot");
-        java.awt.Font titleFont = title.getFont().deriveFont(java.awt.Font.BOLD, 30f);
-        while (title.getFontMetrics(titleFont).stringWidth("Routine Autopilot") > PluginPanel.PANEL_WIDTH - 16
-            && titleFont.getSize() > 20)
-        {
-            titleFont = titleFont.deriveFont(titleFont.getSize2D() - 1);
-        }
-        title.setFont(titleFont);
-        header.add(title);
         header.add(Box.createVerticalStrut(6));
         JPanel recordingControls = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
         recordingControls.setOpaque(false);

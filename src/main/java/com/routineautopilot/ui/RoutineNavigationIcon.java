@@ -16,6 +16,11 @@ public class RoutineNavigationIcon
 
     public static BufferedImage create()
     {
+        return create(SIZE);
+    }
+
+    public static BufferedImage create(int size)
+    {
         BufferedImage artwork = new BufferedImage(SIZE * SCALE, SIZE * SCALE, BufferedImage.TYPE_INT_ARGB);
         Graphics2D drawing = artwork.createGraphics();
         drawing.scale(SCALE, SCALE);
@@ -25,10 +30,10 @@ public class RoutineNavigationIcon
         drawCompassNeedle(drawing);
         drawing.dispose();
 
-        BufferedImage icon = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage icon = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         Graphics2D output = icon.createGraphics();
         output.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        output.drawImage(artwork, 0, 0, SIZE, SIZE, null);
+        output.drawImage(artwork, 0, 0, size, size, null);
         output.dispose();
         return icon;
     }
