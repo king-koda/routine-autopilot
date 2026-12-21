@@ -770,6 +770,11 @@ public class RoutineAutopilotPlugin extends Plugin
 
     public void insertStepAfter(Routine routine, int index, RoutineStep step)
     {
+        insertStepAfter(routine, index, step, null);
+    }
+
+    public void insertStepAfter(Routine routine, int index, RoutineStep step, Runnable onInserted)
+    {
         clientThread.invokeLater(() ->
         {
             if (step == null || index < -1 || index >= routine.steps.size())
@@ -785,6 +790,10 @@ public class RoutineAutopilotPlugin extends Plugin
                 guide.jumpToStep(guide.getStepIndex() + 1);
             }
             replaceSavedRoutine(routine);
+            if (onInserted != null)
+            {
+                SwingUtilities.invokeLater(onInserted);
+            }
             refreshPanel();
         });
     }

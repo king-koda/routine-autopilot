@@ -19,21 +19,28 @@ class WaitStepEditor extends SidebarColumn
     private static final Color GOLD = new Color(240, 190, 80);
     private final RoutineAutopilotPlugin plugin;
     private final RoutineStep existing;
-    private final Consumer<RoutineStep> onSave;
-    private final Runnable onCancel;
+    private final Consumer<RoutineStep> onChange;
+    private final Runnable onClose;
     private final JSpinner seconds;
     private InlineConditionEditor conditionEditor;
     private boolean isWaitingForCondition;
 
-    WaitStepEditor(RoutineAutopilotPlugin plugin, RoutineStep existing, Consumer<RoutineStep> onSave, Runnable onCancel)
+    WaitStepEditor(RoutineAutopilotPlugin plugin, RoutineStep existing, Consumer<RoutineStep> onChange, Runnable onClose)
     {
         this.plugin = plugin;
         this.existing = existing;
-        this.onSave = onSave;
-        this.onCancel = onCancel;
-        isWaitingForCondition = existing != null && existing.type == StepType.WAIT_CONDITION;
-        int duration = existing == null ? 5 : Math.max(1, Math.min(3600, existing.waitSeconds));
+        this.onChange = onChange;
+        this.onClose = onClose;
+        isWaitingForCondition = existing.type == StepType.WAIT_CONDITION;
+        int duration = Math.max(1, Math.min(3600, existing.waitSeconds));
         seconds = new JSpinner(new SpinnerNumberModel(duration, 1, 3600, 1));
+        seconds.addChangeListener(event ->
+        {
+            if (!isWaitingForCondition)
+            {
+                saveDuration();
+            }
+        });
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(6, 0, 6, 0));
         render();
@@ -42,26 +49,26 @@ class WaitStepEditor extends SidebarColumn
     private void render()
     {
         removeAll();
-        JLabel title = new JLabel("Wait");
+        JLabel title = new JLabel("Wait for");
         title.setForeground(GOLD);
         add(title);
         JPanel modes = new JPanel(new GridLayout(1, 2, 3, 0));
         modes.setOpaque(false);
-        addMode(modes, "Duration", false);
-        addMode(modes, "Condition", true);
+        addMode(modes, "Duration", SidebarIcon.Symbol.CLOCK, false);
+        addMode(modes, "Condition", SidebarIcon.Symbol.CONDITION_ADD, true);
         add(modes);
         if (isWaitingForCondition)
         {
             if (conditionEditor == null)
             {
-                conditionEditor = new InlineConditionEditor(plugin, existing == null ? null : existing.condition, condition ->
+                conditionEditor = new InlineConditionEditor(plugin, existing.condition, condition ->
                 {
                     RoutineStep step = new RoutineStep();
                     step.type = StepType.WAIT_CONDITION;
                     step.condition = condition;
                     step.waitSeconds = (Integer) seconds.getValue();
-                    onSave.accept(step);
-                }, onCancel, null);
+                    onChange.accept(step);
+                }, onClose, null);
             }
             add(conditionEditor);
         }
@@ -71,34 +78,38 @@ class WaitStepEditor extends SidebarColumn
             duration.setForeground(TEXT);
             add(duration);
             add(seconds);
-            SidebarButton save = new SidebarButton("Save wait", null, BUTTON, GOLD);
-            save.addActionListener(event ->
-            {
-                RoutineStep step = new RoutineStep();
-                step.type = StepType.WAIT_SECONDS;
-                step.waitSeconds = (Integer) seconds.getValue();
-                onSave.accept(step);
-            });
-            SidebarButton cancel = new SidebarButton("Cancel", null, BUTTON, TEXT);
-            cancel.addActionListener(event -> onCancel.run());
-            add(save);
-            add(cancel);
         }
+        SidebarButton close = new SidebarButton("Close settings", null, BUTTON, TEXT);
+        close.addActionListener(event -> onClose.run());
+        add(close);
         revalidate();
         repaint();
     }
 
-    private void addMode(JPanel modes, String name, boolean isConditionMode)
+    private void saveDuration()
+    {
+        RoutineStep step = new RoutineStep();
+        step.type = StepType.WAIT_SECONDS;
+        step.waitSeconds = (Integer) seconds.getValue();
+        onChange.accept(step);
+    }
+
+    private void addMode(JPanel modes, String name, SidebarIcon.Symbol icon, boolean isConditionMode)
     {
         boolean isSelected = isWaitingForCondition == isConditionMode;
-        SidebarButton button = new SidebarButton(name, null, isSelected ? GOLD : BUTTON, isSelected ? Color.BLACK : TEXT);
+        SidebarButton button = new SidebarButton(name, icon, isSelected ? GOLD : BUTTON, isSelected ? Color.BLACK : TEXT);
         button.addActionListener(event ->
         {
-            if (isWaitingForCondition != isConditionMode)
+            if (isWaitingForCondition == isConditionMode)
             {
-                isWaitingForCondition = isConditionMode;
-                render();
+                return;
             }
+            isWaitingForCondition = isConditionMode;
+            if (!isConditionMode)
+            {
+                saveDuration();
+            }
+            render();
         });
         modes.add(button);
     }

@@ -55,7 +55,7 @@ public class RoutineStep
         }
         if (type == StepType.WAIT_SECONDS)
         {
-            return "Wait " + waitSeconds + " seconds";
+            return "Wait for " + waitSeconds + " seconds";
         }
         if (type == StepType.IF_CONDITION)
         {
@@ -76,7 +76,7 @@ public class RoutineStep
         }
         if (type == StepType.WAIT_CONDITION)
         {
-            return "Wait until condition is met";
+            return "Wait for condition";
         }
         if (type == StepType.LOAD_SETUP)
         {

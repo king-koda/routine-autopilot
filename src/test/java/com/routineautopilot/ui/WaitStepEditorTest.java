@@ -21,11 +21,12 @@ public class WaitStepEditorTest
         AtomicReference<RoutineStep> saved = new AtomicReference<>();
         runOnEventThread(() ->
         {
-            WaitStepEditor editor = new WaitStepEditor(null, null, saved::set, () -> {});
+            RoutineStep existing = new RoutineStep();
+            existing.type = StepType.WAIT_SECONDS;
+            WaitStepEditor editor = new WaitStepEditor(null, existing, saved::set, () -> {});
             JSpinner seconds = findSpinner(editor);
             assertNotNull(seconds);
             seconds.setValue(12);
-            findButton(editor, "Save wait").doClick();
         });
         assertEquals(StepType.WAIT_SECONDS, saved.get().type);
         assertEquals(12, saved.get().waitSeconds);
@@ -41,7 +42,7 @@ public class WaitStepEditorTest
             WaitStepEditor editor = new WaitStepEditor(null, existing, step -> {}, () -> {});
             assertNotNull(findButton(editor, "Save"));
             findButton(editor, "Duration").doClick();
-            assertNotNull(findButton(editor, "Save wait"));
+            assertNotNull(findSpinner(editor));
             findButton(editor, "Condition").doClick();
             assertNotNull(findButton(editor, "Save"));
         });

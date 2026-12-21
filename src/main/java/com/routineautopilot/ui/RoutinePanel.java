@@ -824,7 +824,7 @@ public class RoutinePanel extends PluginPanel
         if (routine.steps.isEmpty())
         {
             addButton(header, "Record first step", () -> plugin.recordInsertedStepsInPlayback(routine, 0));
-            addButton(header, "Add wait", () -> openWaitEditor(routine, null, true));
+            addButton(header, "Wait for", () -> addWaitAfter(routine, null));
             addButton(header, "Add condition / IF block", () ->
             {
                 RoutineStep condition = new RoutineStep();
@@ -841,10 +841,6 @@ public class RoutinePanel extends PluginPanel
         if (pickerRoutine == routine && pickerAnchor == null && subroutinePicker != null)
         {
             header.add(subroutinePicker);
-        }
-        if (waitEditorRoutine == routine && waitEditorAnchor == null && waitEditor != null)
-        {
-            header.add(waitEditor);
         }
         if (!guide.isManualStep() && guide.getConditionStatus() != null)
         {
@@ -1111,6 +1107,10 @@ public class RoutinePanel extends PluginPanel
                     }
                     if (isPlayback)
                     {
+                        if (waitEditorRoutine == routine && waitEditorAnchor != routine.steps.get(stepIndex))
+                        {
+                            closeWaitEditor();
+                        }
                         selectedPlaybackIndex = stepIndex;
                     }
                     shouldPreserveScrollOnJump = true;
@@ -1242,7 +1242,7 @@ public class RoutinePanel extends PluginPanel
         {
             if (selectedStep.type == StepType.WAIT_SECONDS || selectedStep.type == StepType.WAIT_CONDITION)
             {
-                openWaitEditor(routine, selectedStep, false);
+                openWaitEditor(routine, selectedStep);
                 return;
             }
             if (selectedStep.type == StepType.KILL_NPCS)
@@ -1330,8 +1330,8 @@ public class RoutinePanel extends PluginPanel
                 }
             });
             menu.add(setup);
-            javax.swing.JMenuItem wait = new javax.swing.JMenuItem("Wait", new SidebarIcon(SidebarIcon.Symbol.CLOCK, GOLD));
-            wait.addActionListener(action -> openWaitEditor(routine, selectedStep, true));
+            javax.swing.JMenuItem wait = new javax.swing.JMenuItem("Wait for", new SidebarIcon(SidebarIcon.Symbol.CLOCK, GOLD));
+            wait.addActionListener(action -> addWaitAfter(routine, selectedStep));
             javax.swing.JMenuItem subroutine = new javax.swing.JMenuItem("Insert subroutine", new SidebarIcon(SidebarIcon.Symbol.SUBROUTINE, GOLD));
             subroutine.setToolTipText("Copy saved subroutine steps into this routine");
             subroutine.addActionListener(action ->
@@ -1414,29 +1414,31 @@ public class RoutinePanel extends PluginPanel
         subroutinePicker = null;
     }
 
-    private void openWaitEditor(Routine routine, RoutineStep anchor, boolean isNew)
+    private void addWaitAfter(Routine routine, RoutineStep anchor)
+    {
+        int index = anchor == null ? -1 : routine.steps.indexOf(anchor);
+        if (anchor != null && index < 0)
+        {
+            return;
+        }
+        RoutineStep wait = new RoutineStep();
+        wait.type = StepType.WAIT_SECONDS;
+        wait.waitSeconds = 5;
+        selectedPlaybackIndex = index + 1;
+        shouldPreserveScrollOnJump = true;
+        plugin.insertStepAfter(routine, index, wait, () -> openWaitEditor(routine, wait));
+    }
+
+    private void openWaitEditor(Routine routine, RoutineStep step)
     {
         waitEditorRoutine = routine;
-        waitEditorAnchor = anchor;
-        selectedPlaybackIndex = routine.steps.indexOf(anchor);
-        waitEditor = new WaitStepEditor(plugin, isNew ? null : anchor, step ->
+        waitEditorAnchor = step;
+        selectedPlaybackIndex = routine.steps.indexOf(step);
+        waitEditor = new WaitStepEditor(plugin, step, updated ->
         {
-            int index = anchor == null ? -1 : routine.steps.indexOf(anchor);
-            closeWaitEditor();
-            if (index < 0 && anchor != null)
-            {
-                refresh(false, lastGuide, lastRoutines);
-                return;
-            }
-            if (isNew)
-            {
-                selectedPlaybackIndex = index + 1;
-                plugin.insertStepAfter(routine, index, step);
-                return;
-            }
-            anchor.type = step.type;
-            anchor.waitSeconds = step.waitSeconds;
-            anchor.condition = step.condition;
+            step.type = updated.type;
+            step.waitSeconds = updated.waitSeconds;
+            step.condition = updated.condition;
             plugin.saveEditedRoutine(routine);
         }, () ->
         {
