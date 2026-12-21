@@ -86,7 +86,6 @@ public class RoutinePanel extends PluginPanel
     private RoutineStep setupPickerAnchor;
     private InventorySetupPicker inventorySetupPicker;
     private boolean isExtractingSubroutine;
-    private boolean isCopyingWholeRoutine;
     private Routine loopRangeRoutine;
     private int loopRangeStart = -1;
     private int loopRangeEnd = -1;
@@ -319,38 +318,24 @@ public class RoutinePanel extends PluginPanel
         plugin.stopGuide();
     }
 
-    private void beginExtraction(Routine source)
-    {
-        beginExtraction(source, false);
-    }
-
-    private void copyRoutineToSubroutines(Routine routine, int currentIndex)
+    private void copyRoutineToSubroutines(Routine routine)
     {
         if (routine.steps == null || routine.steps.isEmpty())
         {
             return;
         }
-        extractionReturnRoutine = routine;
-        extractionReturnIndex = currentIndex;
-        beginExtraction(routine, true);
-        plugin.stopGuide();
+        plugin.extractSubroutine(routine, 0, routine.steps.size() - 1, routine.name, null, copy ->
+        {
+            expandedSections.add(RoutineSection.SUBROUTINE_RECORDED);
+            refresh(false, lastGuide, lastRoutines);
+        });
     }
 
-    private void beginExtraction(Routine source, boolean isWholeRoutine)
+    private void beginExtraction(Routine source)
     {
         extractionSource = source;
-        isCopyingWholeRoutine = isWholeRoutine;
         resetExtractionRange();
-        if (isWholeRoutine)
-        {
-            extractionStartIndex = 0;
-            extractionEndIndex = source.steps.size() - 1;
-        }
         extractionName = new javax.swing.JTextField();
-        if (isWholeRoutine)
-        {
-            extractionName.setText(source.name);
-        }
         extractionName.setBackground(new Color(34, 33, 30));
         extractionName.setForeground(TEXT);
         extractionName.setCaretColor(CURRENT_ACCENT);
@@ -398,12 +383,12 @@ public class RoutinePanel extends PluginPanel
         SidebarCard form = new SidebarCard(new BorderLayout(), CARD_BACKGROUND, CARD_BORDER);
         JPanel header = createVerticalPanel();
         header.setOpaque(false);
-        JLabel title = new JLabel(isCopyingWholeRoutine ? "Copy to subroutines" : "Extract subroutine",
+        JLabel title = new JLabel("Extract subroutine",
             new SidebarIcon(SidebarIcon.Symbol.SUBROUTINE, CURRENT_ACCENT), JLabel.LEFT);
         title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 20f));
         title.setForeground(TEXT);
         header.add(title);
-        JLabel help = new JLabel(isCopyingWholeRoutine ? "All steps are selected." : "Select the first and last steps to copy.");
+        JLabel help = new JLabel("Select the first and last steps to copy.");
         help.setFont(help.getFont().deriveFont(14f));
         help.setForeground(MUTED);
         header.add(help);
@@ -435,17 +420,7 @@ public class RoutinePanel extends PluginPanel
             refresh(false, lastGuide, lastRoutines);
         });
         header.add(extractionFieldLabel("Source routine"));
-        if (isCopyingWholeRoutine)
-        {
-            JLabel sourceName = new JLabel(extractionSource.name);
-            sourceName.setForeground(TEXT);
-            sourceName.setFont(sourceName.getFont().deriveFont(java.awt.Font.BOLD, 16f));
-            header.add(sourceName);
-        }
-        else
-        {
-            header.add(source);
-        }
+        header.add(source);
         header.add(extractionFieldLabel("Subroutine name"));
         header.add(extractionName);
         header.add(extractionFieldLabel("Category"));
@@ -469,7 +444,6 @@ public class RoutinePanel extends PluginPanel
         actions.add(styledButton("Cancel", SidebarIcon.Symbol.DELETE, BUTTON_BACKGROUND, TEXT, () ->
         {
             isExtractingSubroutine = false;
-            isCopyingWholeRoutine = false;
             extractionSaveButton = null;
             displayedRoutineId = null;
             if (extractionReturnRoutine != null)
@@ -542,15 +516,11 @@ public class RoutinePanel extends PluginPanel
         plugin.extractSubroutine(extractionSource, extractionStartIndex, extractionEndIndex,
             extractionName.getText().trim(), category == null ? null : category.id, routine ->
             {
-                Routine returnRoutine = isCopyingWholeRoutine ? extractionReturnRoutine : null;
-                int returnIndex = extractionReturnIndex;
                 isExtractingSubroutine = false;
-                isCopyingWholeRoutine = false;
                 extractionReturnRoutine = null;
                 extractionSaveButton = null;
                 expandedSections.add(RoutineSection.SUBROUTINE_RECORDED);
-                plugin.startGuideFrom(returnRoutine == null ? routine : returnRoutine,
-                    returnRoutine == null ? 0 : returnIndex);
+                plugin.startGuideFrom(routine, 0);
             });
     }
 
@@ -866,7 +836,7 @@ public class RoutinePanel extends PluginPanel
         if (!routine.isSubroutine)
         {
             addIconButton(routineOptions, SidebarIcon.Symbol.SUBROUTINE, "Copy to subroutines", TEXT,
-                () -> copyRoutineToSubroutines(routine, currentIndex));
+                () -> copyRoutineToSubroutines(routine));
         }
         addIconButton(routineOptions, SidebarIcon.Symbol.EXTRACT, "Extract steps as a subroutine", TEXT,
             () -> extractSubroutineFromPlayback(routine, currentIndex));
