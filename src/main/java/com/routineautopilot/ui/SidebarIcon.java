@@ -113,12 +113,14 @@ public final class SidebarIcon implements Icon
                 drawing.drawLine(14, 5, 19, 5);
                 break;
             case GROUP_ADD:
-                drawing.drawRoundRect(2, 4, 12, 14, 3, 3);
-                drawing.fillOval(5, 7, 3, 3);
-                drawing.fillOval(8, 10, 3, 3);
-                drawing.fillOval(10, 13, 3, 3);
-                drawing.drawLine(17, 2, 17, 8);
-                drawing.drawLine(14, 5, 19, 5);
+                // Stacked layers with a separate plus, inspired by Lucide's layers-plus icon.
+                drawing.drawPolygon(new int[]{2, 9, 16, 9}, new int[]{7, 3, 7, 11}, 4);
+                drawing.drawLine(2, 11, 9, 15);
+                drawing.drawLine(9, 15, 12, 13);
+                drawing.drawLine(2, 15, 9, 19);
+                drawing.drawLine(9, 19, 12, 17);
+                drawing.drawLine(17, 12, 17, 18);
+                drawing.drawLine(14, 15, 19, 15);
                 break;
             case END_IF:
                 drawing.drawLine(5, 4, 5, 15);
