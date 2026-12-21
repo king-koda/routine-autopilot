@@ -669,7 +669,7 @@ public class RoutineAutopilotPlugin extends Plugin
         });
     }
 
-    public void insertConditionalBlockAfter(Routine routine, int index, RoutineStep condition)
+    public void insertConditionalBlockAfter(Routine routine, int index, RoutineStep condition, Runnable onInserted)
     {
         clientThread.invokeLater(() ->
         {
@@ -687,6 +687,7 @@ public class RoutineAutopilotPlugin extends Plugin
                 guide.jumpToStep(guide.getStepIndex() + 2);
             }
             // The editor saves the block only after its condition is valid.
+            SwingUtilities.invokeLater(onInserted);
             refreshPanel();
         });
     }

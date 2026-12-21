@@ -507,7 +507,7 @@ class InlineConditionEditor extends SidebarColumn
             net.runelite.api.ItemComposition item = plugin.getItemManager().getItemComposition(current.id);
             selectedName = item == null ? "Item " + current.id : item.getName();
         }
-        JLabel selectedItem = label(selectedName, GOLD);
+        JLabel selectedItem = label("Selected item: " + selectedName, GOLD);
         Runnable find = () ->
         {
             String text = query.getText().trim();
@@ -604,7 +604,7 @@ class InlineConditionEditor extends SidebarColumn
         find.run();
     }
 
-    private void selectItem(javax.swing.JList<ItemPrice> list, RoutineCondition condition, JLabel selectedItem)
+    static void selectItem(javax.swing.JList<ItemPrice> list, RoutineCondition condition, JLabel selectedItem)
     {
         ItemPrice selected = list.getSelectedValue();
         if (selected == null)
@@ -612,7 +612,7 @@ class InlineConditionEditor extends SidebarColumn
             return;
         }
         condition.id = selected.getId();
-        selectedItem.setText(selected.getName());
+        selectedItem.setText("Selected item: " + selected.getName());
     }
 
     private void initialiseLocationSelection(RoutineCondition condition)

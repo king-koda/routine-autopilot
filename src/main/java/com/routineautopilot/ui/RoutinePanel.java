@@ -829,8 +829,8 @@ public class RoutinePanel extends PluginPanel
                 RoutineStep condition = new RoutineStep();
                 condition.type = StepType.IF_CONDITION;
                 selectedPlaybackIndex = 0;
-                openConditionEditor(routine, condition, true);
-                plugin.insertConditionalBlockAfter(routine, -1, condition);
+                plugin.insertConditionalBlockAfter(routine, -1, condition,
+                    () -> openConditionEditor(routine, condition, true));
             });
             addButton(header, "Insert subroutine", () ->
             {
@@ -1121,7 +1121,7 @@ public class RoutinePanel extends PluginPanel
                 }
                 row.add(controls, BorderLayout.SOUTH);
             }
-            else if ((isSelected || (waitEditorRoutine == routine && waitEditorAnchor == step)
+            else if ((isSelected || conditionEditingStep == step || (waitEditorRoutine == routine && waitEditorAnchor == step)
                 || (pickerRoutine == routine && pickerAnchor == step)) && !isExtractingSubroutine)
             {
                 row.add(createStepActions(routine, index, isPlayback, isCurrent), BorderLayout.SOUTH);
@@ -1263,8 +1263,8 @@ public class RoutinePanel extends PluginPanel
                     condition.type = StepType.IF_CONDITION;
                     selectedPlaybackIndex = index + 1;
                     shouldPreserveScrollOnJump = true;
-                    openConditionEditor(routine, condition, true);
-                    plugin.insertConditionalBlockAfter(routine, index, condition);
+                    plugin.insertConditionalBlockAfter(routine, index, condition,
+                        () -> openConditionEditor(routine, condition, true));
                 });
             }
         }
