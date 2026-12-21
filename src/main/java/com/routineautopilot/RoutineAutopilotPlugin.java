@@ -607,9 +607,12 @@ public class RoutineAutopilotPlugin extends Plugin
                 return;
             }
             StepType type = routine.steps.get(index).type;
-            int pairedIndex = type == StepType.IF_CONDITION ? ConditionalBlocks.matchingEnd(routine.steps, index)
-                : type == StepType.END_IF ? ConditionalBlocks.matchingStart(routine.steps, index) : -1;
-            if ((type == StepType.IF_CONDITION || type == StepType.END_IF) && pairedIndex < 0)
+            if (type == StepType.END_IF)
+            {
+                return;
+            }
+            int pairedIndex = type == StepType.IF_CONDITION ? ConditionalBlocks.matchingEnd(routine.steps, index) : -1;
+            if (type == StepType.IF_CONDITION && pairedIndex < 0)
             {
                 showMessage("This conditional block has an unmatched marker.");
                 return;

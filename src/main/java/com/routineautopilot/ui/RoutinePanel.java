@@ -1227,7 +1227,7 @@ public class RoutinePanel extends PluginPanel
             {
                 child.addMouseListener(selection);
             }
-            if (isPlayback && !isExtractingSubroutine && loopRangeRoutine != routine)
+            if (isPlayback && !isExtractingSubroutine && loopRangeRoutine != routine && step.type != StepType.END_IF)
             {
                 StepDragHandler drag = new StepDragHandler(plugin, routine, index, row,
                     destination -> selectedPlaybackIndex = destination);
@@ -1557,7 +1557,7 @@ public class RoutinePanel extends PluginPanel
         actions.setBorder(BorderFactory.createEmptyBorder(5, 0, 0, 0));
         RoutineStep selectedStep = routine.steps.get(index);
         boolean isConditionStep = selectedStep.type == StepType.IF_CONDITION || selectedStep.type == StepType.BRANCH_CONDITION;
-        if (isPlayback && !isCurrent)
+        if (isPlayback && (!isCurrent || selectedStep.type == StepType.END_IF))
         {
             addIconButton(actions, SidebarIcon.Symbol.JUMP, isConditionStep ? "Jump to condition" : "Jump to step", GOLD, () ->
             {
@@ -1565,6 +1565,10 @@ public class RoutinePanel extends PluginPanel
                 selectedPlaybackIndex = index;
                 plugin.jumpToStep(routine, index);
             });
+        }
+        if (selectedStep.type == StepType.END_IF)
+        {
+            return actions;
         }
         String editTooltip = isConditionStep ? "Edit condition" : "Edit step";
         addIconButton(actions, SidebarIcon.Symbol.EDIT, editTooltip, TEXT, () ->
