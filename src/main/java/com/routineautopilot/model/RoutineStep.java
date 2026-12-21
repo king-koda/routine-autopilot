@@ -59,11 +59,11 @@ public class RoutineStep
         }
         if (type == StepType.IF_CONDITION)
         {
-            return "If condition";
+            return "IF condition";
         }
         if (type == StepType.END_IF)
         {
-            return "End If";
+            return "End IF";
         }
         if (type == StepType.LOOP)
         {

@@ -190,7 +190,7 @@ public class RoutineShareCodec
         }
         if (!com.routineautopilot.model.ConditionalBlocks.isBalanced(routine.steps))
         {
-            throw new IllegalArgumentException("Unmatched If or End If.");
+            throw new IllegalArgumentException("Unmatched IF or End IF.");
         }
         for (RoutineStep step : routine.steps)
         {

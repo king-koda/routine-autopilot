@@ -49,19 +49,19 @@ Select the tag icon to open **Tags** in playback. Type a tag and press Enter or 
 
 ### Conditions, waits and reusable subroutines
 
-Select a step and use **Add If block after** or **Add step(s) after → If block** to insert an If and End If pair. Select the If to build its conditions. Use the condition and group icons to add checks, then save. Item searches update as you type. Hover over the If to inspect its conditions. Add or drag steps between the markers to place them inside the block. Blocks can be nested and their steps are indented. A false condition skips the entire block. Existing step conditions and older count-based If steps remain supported.
+Select a step and use **Add IF block after** or **Add step(s) after → IF block** to insert an IF and End IF pair. Select the IF to build its conditions. Use the condition and group icons to add checks, then save. Item searches update as you type. Hover over the IF to inspect its conditions. Add or drag steps between the markers to place them inside the block. Blocks can be nested and their steps are indented. A false condition skips the entire block. Existing step conditions and older count-based IF steps remain supported.
 
 Use **Add step(s) after → Wait** to open the wait builder. Choose **Duration** for a fixed number of seconds or **Condition** to wait until a condition matches. A blank routine also offers **Add wait**. Select a saved wait and use the pencil to change its mode or settings.
 
 Groups combine checks with **All** or **Any**. Use **Not** on an individual check to negate it. Available checks include inventory, equipment and bank quantities, location, nearby NPCs and objects, and open interfaces. Select a tile, NPC or object in game, or search the named interface list. Location and nearby checks support a radius in tiles. Existing skill and Slayer checks remain supported. Bank checks require an open bank. When a value is unavailable, guidance waits for it instead of guessing. Use Next to move on manually when necessary.
 
-On an If step, each location check shows its selected tile and the edge of its radius in a distinct colour. The tile label includes the check number and radius.
+On an IF step, each location check shows its selected tile and the edge of its radius in a distinct colour. The tile label includes the check number and radius.
 
 **Game message** checks look for text contained in a recent game message, ignoring case and formatting. **Sound played** checks match a sound ID from recent game sound events. Use **Capture next sound** to identify an ID, or enter it directly. Background sounds can also be captured. Set the time window to 1–300 seconds. Events are kept locally in memory while logged in, and checks can match the same event more than once until it expires. Player chat is excluded.
 
-Record a routine first, then select a step and use **Add condition after**. Build and save the condition, then use the record icon on the empty If block. Hover over it for **Record steps inside If**. Once the block contains steps, use **Add step(s) after** on a step inside it. You can also drag a step above the End If row.
+Record a routine first, then select a step and use **Add condition after**. Build and save the condition, then use the record icon on the empty IF block. Hover over it for **Record steps inside If**. Once the block contains steps, use **Add step(s) after** on a step inside it. You can also drag a step above the End IF row.
 
-Jumping to or editing an If holds it in place until you press Next. The condition is evaluated when you continue. Nearby-route shortcuts can bypass consecutive optional walking steps, but never intervening actions or control blocks.
+Jumping to or editing an IF holds it in place until you press Next. The condition is evaluated when you continue. Nearby-route shortcuts can bypass consecutive optional walking steps, but never intervening actions or control blocks.
 
 Teleport confirmation accepts a detected landing within 20 tiles of the recorded landing tile on the same plane. Older recordings without a landing tile confirm a detected teleport movement independently of the next walking route. Repeated casts do not reset the pending confirmation.
 
@@ -86,7 +86,7 @@ Group conditions with **All** or **Any**, and use **Not** on an individual condi
 For example, a herb run can require a particular seed, a herb sack and secateurs.
 Use an **Any** group for alternative items.
 When you are idle, matching routines appear together in a selectable suggestion window.
-If a routine starts with an If condition, that condition also suggests the routine when it becomes true. Choose **Never suggest** to silence the selected routine. Re-enable suggestions using the checkbox above its steps. Jumping to an If shows its conditions beneath your character, including location coordinates and radius. Visible location tiles are outlined in the scene.
+If a routine starts with an IF condition, that condition also suggests the routine when it becomes true. Choose **Never suggest** to silence the selected routine. Re-enable suggestions using the checkbox above its steps. Jumping to an IF shows its conditions beneath your character, including location coordinates and radius. Visible location tiles are outlined in the scene.
 Dismiss it or start a selected routine. A rule can be disabled with its checkbox.
 Shared routines retain their conditions with suggestions disabled on import, so you can review
 and enable them yourself. The **Suggest matching routines** setting controls these prompts globally.

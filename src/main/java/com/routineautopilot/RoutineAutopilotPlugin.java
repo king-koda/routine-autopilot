@@ -758,7 +758,7 @@ public class RoutineAutopilotPlugin extends Plugin
             }
             if (!ConditionalBlocks.isBalanced(reordered))
             {
-                showMessage("Keep each If and End If paired when moving steps.");
+                showMessage("Keep each IF and End IF paired when moving steps.");
                 return;
             }
             RoutineStep currentStep = guide.getRoutine() == routine ? guide.getCurrentStep() : null;
@@ -874,7 +874,7 @@ public class RoutineAutopilotPlugin extends Plugin
     {
         if (!ConditionalBlocks.hasValidConditions(routine.steps))
         {
-            showMessage("Add at least one valid condition to each If block before saving.");
+            showMessage("Add at least one valid condition to each IF block before saving.");
             return;
         }
         List<Routine> routines = store.load();

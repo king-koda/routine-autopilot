@@ -41,7 +41,7 @@ public class ConditionalBlocksTest
 
         assertFalse(guide.prepareCurrentStep(null));
         assertSame(condition, guide.getCurrentStep());
-        assertEquals("Missing End If", guide.getConditionStatus());
+        assertEquals("Missing End IF", guide.getConditionStatus());
     }
 
     private RoutineStep step(StepType type)

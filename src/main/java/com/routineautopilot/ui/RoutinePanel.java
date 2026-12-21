@@ -451,7 +451,7 @@ public class RoutinePanel extends PluginPanel
                 extractionSource.steps.subList(extractionStartIndex, extractionEndIndex + 1));
             extractionSaveButton.setEnabled(isCompleteRange && !extractionName.getText().trim().isEmpty());
             extractionSaveButton.setToolTipText(isCompleteRange || extractionStartIndex < 0
-                ? null : "Include both If and End If in the range");
+                ? null : "Include both IF and End IF in the range");
         }
     }
 
@@ -824,7 +824,7 @@ public class RoutinePanel extends PluginPanel
         {
             addButton(header, "Record first step", () -> plugin.recordInsertedStepsInPlayback(routine, 0));
             addButton(header, "Add wait", () -> openWaitEditor(routine, null, true));
-            addButton(header, "Add condition / If block", () ->
+            addButton(header, "Add condition / IF block", () ->
             {
                 RoutineStep condition = new RoutineStep();
                 condition.type = StepType.IF_CONDITION;
@@ -1133,7 +1133,7 @@ public class RoutinePanel extends PluginPanel
                 controls.setOpaque(false);
                 controls.setBorder(BorderFactory.createEmptyBorder(5, 0, 0, 0));
                 int insertionIndex = index + 1;
-                addIconButton(controls, SidebarIcon.Symbol.RECORD, "Record steps inside If", DANGER, () ->
+                addIconButton(controls, SidebarIcon.Symbol.RECORD, "Record steps inside IF", DANGER, () ->
                     plugin.recordInsertedStepsInPlayback(routine, insertionIndex));
                 row.add(controls, BorderLayout.SOUTH);
             }
@@ -1330,7 +1330,7 @@ public class RoutinePanel extends PluginPanel
         }
         if (canRecordFirstStepInsideIf(routine, index))
         {
-            addIconButton(actions, SidebarIcon.Symbol.RECORD, "Record steps inside If", DANGER, () ->
+            addIconButton(actions, SidebarIcon.Symbol.RECORD, "Record steps inside IF", DANGER, () ->
                 plugin.recordInsertedStepsInPlayback(routine, index + 1));
         }
         if (conditionEditingStep != routine.steps.get(index) || conditionEditor == null)
@@ -1478,7 +1478,7 @@ public class RoutinePanel extends PluginPanel
                 return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
             }
         };
-        String description = step.type == StepType.IF_CONDITION ? "If" : step.describe();
+        String description = step.type == StepType.IF_CONDITION ? "IF" : step.describe();
         String conditionText = step.type == StepType.IF_CONDITION && step.condition != null
             ? "<br>" + escape(step.condition.toString()) : "";
         JLabel label = new JLabel("<html><div style='width:140px'>" + (index + 1) + ". "
@@ -1489,7 +1489,7 @@ public class RoutinePanel extends PluginPanel
         row.add(label, BorderLayout.CENTER);
         if (step.type == StepType.IF_CONDITION)
         {
-            String tooltip = step.condition == null ? "Add a condition to this If block"
+            String tooltip = step.condition == null ? "Add a condition to this IF block"
                 : "<html>" + describeConditionTree(step.condition, 0) + "</html>";
             row.setToolTipText(tooltip);
             label.setToolTipText(tooltip);

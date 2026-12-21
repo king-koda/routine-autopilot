@@ -147,15 +147,15 @@ public class RoutineGuide
                 int endIndex = com.routineautopilot.model.ConditionalBlocks.matchingEnd(routine.steps, stepIndex);
                 if (result == ConditionEvaluator.Result.TRUE && endIndex >= 0)
                 {
-                    conditionStatus = "If matches · Next enters block";
+                    conditionStatus = "IF matches · Next enters block";
                 }
                 else if (result == ConditionEvaluator.Result.FALSE && endIndex >= 0)
                 {
-                    conditionStatus = "If does not match · Next skips to step " + (endIndex + 2);
+                    conditionStatus = "IF does not match · Next skips to step " + (endIndex + 2);
                 }
                 else
                 {
-                    conditionStatus = "If unavailable · Check condition";
+                    conditionStatus = "IF unavailable · Check condition";
                 }
                 return false;
             }
@@ -175,7 +175,7 @@ public class RoutineGuide
                 int endIndex = com.routineautopilot.model.ConditionalBlocks.matchingEnd(routine.steps, stepIndex);
                 if (endIndex < 0)
                 {
-                    conditionStatus = "Missing End If";
+                    conditionStatus = "Missing End IF";
                     return false;
                 }
                 ConditionEvaluator.Result result = ConditionEvaluator.evaluate(step.condition, client, conditionEvents);
@@ -186,12 +186,12 @@ public class RoutineGuide
                 }
                 if (step.requiresManualResolution)
                 {
-                    conditionStatus = "Resolve If manually";
+                    conditionStatus = "Resolve IF manually";
                     return false;
                 }
                 if (result == ConditionEvaluator.Result.FALSE)
                 {
-                    lastBranchDecision = "If at step " + (stepIndex + 1) + " did not match; skipped to step " + (endIndex + 2);
+                    lastBranchDecision = "IF at step " + (stepIndex + 1) + " did not match; skipped to step " + (endIndex + 2);
                     clearConfirmation();
                     stepIndex = endIndex + 1;
                 }

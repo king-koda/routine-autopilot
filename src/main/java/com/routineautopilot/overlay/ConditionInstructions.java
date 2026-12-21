@@ -11,7 +11,7 @@ class ConditionInstructions
         BiFunction<RoutineCondition.Kind, Integer, String> resolveName)
     {
         List<String> lines = new ArrayList<>();
-        lines.add("If");
+        lines.add("IF");
         appendCondition(lines, condition, resolveName, "", "");
         return lines;
     }
