@@ -813,7 +813,9 @@ public class RoutinePanel extends PluginPanel
         {
             header.add(createInlineTagEditor(routine));
         }
+        header.add(Box.createVerticalStrut(8));
         header.add(createSuggestionRuleControls(routine));
+        header.add(Box.createVerticalStrut(8));
         if (guide.getLastBranchDecision() != null)
         {
             JLabel decision = subheading("<html><div style='width:190px'>"
@@ -935,16 +937,22 @@ public class RoutinePanel extends PluginPanel
             return section;
         }
 
-        section.setOpaque(true);
-        section.setBackground(CARD_BACKGROUND);
-        section.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(CARD_BORDER, 1, true),
-            BorderFactory.createEmptyBorder(8, 10, 8, 10)));
+        SidebarCard card = new SidebarCard(new BorderLayout(), CARD_BACKGROUND, CARD_BORDER)
+        {
+            @Override
+            public Dimension getMaximumSize()
+            {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+        };
+        section.setOpaque(false);
+        section.setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
+        card.add(section, BorderLayout.CENTER);
         JLabel heading = new JLabel("Auto-trigger", new SidebarIcon(SidebarIcon.Symbol.BRANCH, GOLD), JLabel.LEFT);
         heading.setForeground(GOLD);
         heading.setFont(heading.getFont().deriveFont(java.awt.Font.BOLD, 18f));
         section.add(heading);
-        section.add(Box.createVerticalStrut(5));
+        section.add(Box.createVerticalStrut(8));
 
         Routine.SuggestionTrigger trigger = RoutineSuggestionMatches.suggestionTrigger(routine);
         boolean isEditingCondition = Objects.equals(suggestionEditorRoutineId, routine.id)
@@ -984,21 +992,68 @@ public class RoutinePanel extends PluginPanel
             routine.isSuggestionSilenced = selectedTrigger == Routine.SuggestionTrigger.NEVER;
             plugin.saveRoutineMetadata(routine);
         });
+        section.add(Box.createVerticalStrut(3));
         section.add(triggerChoice);
+        section.add(Box.createVerticalStrut(8));
 
         if (isEditingCondition)
         {
-            section.add(suggestionHelp("Starting IF · Complete these checks to suggest the routine. The IF will surround its steps."));
+            section.add(triggerPreview("IF", SidebarIcon.Symbol.BRANCH, null));
+            section.add(Box.createVerticalStrut(6));
             section.add(suggestionEditor);
-            return section;
+            return card;
         }
-        if (trigger == Routine.SuggestionTrigger.CONDITION)
+        if (trigger == Routine.SuggestionTrigger.FIRST_ACTION)
         {
+            RoutineStep action = RoutineSuggestionMatches.firstRecordedAction(routine);
+            if (action != null)
+            {
+                section.add(triggerPreview(action.describe(), null, action));
+            }
+            else
+            {
+                section.add(suggestionHelp("No recorded action available yet."));
+            }
+        }
+        else if (trigger == Routine.SuggestionTrigger.CONDITION)
+        {
+            RoutineCondition condition = routine.suggestWhen;
+            if (condition == null && routine.steps.get(0).type == StepType.IF_CONDITION)
+            {
+                condition = routine.steps.get(0).condition;
+            }
+            section.add(triggerPreview("IF", SidebarIcon.Symbol.BRANCH, null));
+            if (condition != null)
+            {
+                section.add(Box.createVerticalStrut(4));
+                section.add(suggestionHelp(describeConditionTree(condition, 0)));
+            }
+            section.add(Box.createVerticalStrut(6));
             SidebarButton edit = styledButton("Edit starting IF", SidebarIcon.Symbol.BRANCH,
                 BUTTON_BACKGROUND, TEXT, () -> openSuggestionConditionEditor(routine));
             section.add(edit);
         }
-        return section;
+        return card;
+    }
+
+    private JPanel triggerPreview(String text, SidebarIcon.Symbol symbol, RoutineStep step)
+    {
+        JPanel preview = new JPanel(new BorderLayout(6, 0));
+        preview.setOpaque(false);
+        preview.setBorder(BorderFactory.createEmptyBorder(3, 2, 3, 2));
+        if (step != null)
+        {
+            preview.add(plugin.getStepIcons().createLabel(step, GOLD), BorderLayout.WEST);
+        }
+        else
+        {
+            preview.add(new JLabel(new SidebarIcon(symbol, GOLD)), BorderLayout.WEST);
+        }
+        JLabel name = new JLabel("<html><div style='width:145px'>" + escape(text) + "</div></html>");
+        name.setForeground(TEXT);
+        name.setFont(name.getFont().deriveFont(16f));
+        preview.add(name, BorderLayout.CENTER);
+        return preview;
     }
 
     private void openSuggestionConditionEditor(Routine routine)
