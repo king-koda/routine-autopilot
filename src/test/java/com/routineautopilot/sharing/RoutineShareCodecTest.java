@@ -99,6 +99,35 @@ public class RoutineShareCodecTest
     }
 
     @Test
+    public void preservesRoutineAndSubroutineTypesInMixedCollections()
+    {
+        Routine routine = new Routine();
+        routine.name = "Daily run";
+        RoutineStep routineStep = new RoutineStep();
+        routineStep.type = StepType.WAIT_SECONDS;
+        routineStep.waitSeconds = 2;
+        routine.steps.add(routineStep);
+
+        Routine subroutine = new Routine();
+        subroutine.name = "Banking";
+        subroutine.isSubroutine = true;
+        RoutineStep subroutineStep = new RoutineStep();
+        subroutineStep.type = StepType.WAIT_SECONDS;
+        subroutineStep.waitSeconds = 3;
+        subroutine.steps.add(subroutineStep);
+
+        String code = RoutineShareCodec.exportCollection(
+            java.util.Arrays.asList(routine, subroutine), java.util.Collections.emptyList(), gson);
+        RoutineShareCodec.ImportedCollection imported = RoutineShareCodec.importCollection(code, gson);
+
+        assertEquals(2, imported.routines.size());
+        assertFalse(imported.routines.get(0).isSubroutine);
+        assertTrue(imported.routines.get(1).isSubroutine);
+        assertEquals("Daily run", imported.routines.get(0).name);
+        assertEquals("Banking", imported.routines.get(1).name);
+    }
+
+    @Test
     public void preservesStructuredStepsWithoutSharingLocalLoopPreference()
     {
         Routine routine = new Routine();

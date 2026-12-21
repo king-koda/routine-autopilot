@@ -25,11 +25,17 @@ public class RoutineShareDialog
 
     public static List<Routine> chooseRoutines(Component parent, List<Routine> routines)
     {
-        String[] names = routines.stream().map(routine -> routine.name).toArray(String[]::new);
+        if (routines.isEmpty())
+        {
+            return new ArrayList<>();
+        }
+        String[] names = routines.stream()
+            .map(routine -> routine.name + (routine.isSubroutine ? " (Subroutine)" : " (Routine)"))
+            .toArray(String[]::new);
         JList<String> selection = new JList<>(names);
         selection.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         selection.setSelectionInterval(0, names.length - 1);
-        int result = JOptionPane.showConfirmDialog(parent, new JScrollPane(selection), "Select routines to export",
+        int result = JOptionPane.showConfirmDialog(parent, new JScrollPane(selection), "Select routines and subroutines to export",
             JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         List<Routine> selected = new ArrayList<>();
         if (result != JOptionPane.OK_OPTION)
