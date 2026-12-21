@@ -129,12 +129,15 @@ public final class SidebarIcon implements Icon
                 drawing.drawLine(15, 15, 11, 18);
                 break;
             case LOOP_RANGE:
-                drawing.drawLine(4, 3, 4, 17);
-                drawing.drawLine(4, 3, 8, 3);
-                drawing.drawLine(4, 17, 8, 17);
-                drawing.drawLine(10, 6, 17, 6);
-                drawing.drawLine(10, 10, 17, 10);
-                drawing.drawLine(10, 14, 17, 14);
+                drawing.drawLine(3, 3, 3, 17);
+                drawing.drawLine(3, 3, 7, 3);
+                drawing.drawLine(3, 17, 7, 17);
+                drawing.drawLine(9, 6, 15, 6);
+                drawing.drawLine(15, 6, 17, 8);
+                drawing.drawLine(17, 8, 17, 13);
+                drawing.drawLine(17, 13, 9, 13);
+                drawing.drawLine(12, 10, 9, 13);
+                drawing.drawLine(9, 13, 12, 16);
                 break;
             case LOOP:
                 drawing.drawLine(4, 8, 4, 6);

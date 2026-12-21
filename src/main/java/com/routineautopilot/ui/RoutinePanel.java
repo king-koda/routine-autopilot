@@ -1635,8 +1635,6 @@ public class RoutinePanel extends PluginPanel
         actions.setBorder(BorderFactory.createEmptyBorder(5, 0, 0, 0));
         RoutineStep selectedStep = routine.steps.get(index);
         boolean isConditionStep = selectedStep.type == StepType.IF_CONDITION || selectedStep.type == StepType.BRANCH_CONDITION;
-        addIconButton(actions, SidebarIcon.Symbol.LOOP_RANGE, "Loop from this step", GOLD,
-            () -> beginLoopRangeSelection(routine, index));
         if (isPlayback && !isCurrent)
         {
             addIconButton(actions, SidebarIcon.Symbol.JUMP, isConditionStep ? "Jump to condition" : "Jump to step", GOLD, () ->
@@ -1680,20 +1678,6 @@ public class RoutinePanel extends PluginPanel
                 KillStepEditor.open(this, plugin, selectedStep,
                     step -> plugin.saveKillStep(routine, selectedStep, step)));
         }
-        addIconButton(actions, SidebarIcon.Symbol.DELETE, isConditionStep ? "Delete condition" : "Delete step", DANGER, () ->
-        {
-            if (Objects.equals(suggestionEditorRoutineId, routine.id) && conditionEditingStep == selectedStep)
-            {
-                cancelConditionEditor(routine);
-                return;
-            }
-            if (conditionEditingStep == selectedStep)
-            {
-                closeConditionEditor();
-            }
-            selectedPlaybackIndex = Math.max(0, index - 1);
-            plugin.deleteRoutineStep(routine, index);
-        });
         boolean isWaitStep = selectedStep.type == StepType.WAIT_SECONDS || selectedStep.type == StepType.WAIT_CONDITION;
         if (!isConditionStep && selectedStep.type != StepType.END_IF && !isWaitStep)
         {
@@ -1759,6 +1743,22 @@ public class RoutinePanel extends PluginPanel
             menu.show(add, 0, add.getHeight());
         });
         actions.add(add);
+        addIconButton(actions, SidebarIcon.Symbol.LOOP_RANGE, "Loop from this step", GOLD,
+            () -> beginLoopRangeSelection(routine, index));
+        addIconButton(actions, SidebarIcon.Symbol.DELETE, isConditionStep ? "Delete condition" : "Delete step", DANGER, () ->
+        {
+            if (Objects.equals(suggestionEditorRoutineId, routine.id) && conditionEditingStep == selectedStep)
+            {
+                cancelConditionEditor(routine);
+                return;
+            }
+            if (conditionEditingStep == selectedStep)
+            {
+                closeConditionEditor();
+            }
+            selectedPlaybackIndex = Math.max(0, index - 1);
+            plugin.deleteRoutineStep(routine, index);
+        });
         if (setupPickerRoutine == routine && setupPickerAnchor == selectedStep && inventorySetupPicker != null)
         {
             JPanel details = createVerticalPanel();
