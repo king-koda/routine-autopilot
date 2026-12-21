@@ -229,6 +229,10 @@ public class ActionConfirmation
 
     boolean confirmsObjectChange(TileObject object)
     {
+        if (client == null || client.getGameState() != net.runelite.api.GameState.LOGGED_IN)
+        {
+            return false;
+        }
         return step != null && step.type == StepType.OBJECT && !MovementActions.isObjectTransition(step)
             && step.location != null
             && object != null && object.getId() == step.targetId
@@ -271,13 +275,10 @@ public class ActionConfirmation
         {
             return false;
         }
-        if (SpellWidgets.isSpellStep(step) && step.spellWidgetId != 0)
+        // Selecting a spell only arms it. Its effect must be observed separately.
+        if (SpellWidgets.isSpellStep(step))
         {
-            if (SpellWidgets.isTeleportStep(step))
-            {
-                return false;
-            }
-            return client.getSelectedWidget().getId() == step.spellWidgetId;
+            return false;
         }
         return step.type == StepType.ITEM && "Use".equalsIgnoreCase(step.option)
             && step.actionItemId > 0 && client.getSelectedWidget().getItemId() == step.actionItemId;

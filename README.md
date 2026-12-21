@@ -125,6 +125,7 @@ The root package contains the RuneLite plugin and configuration. Feature package
 Use `./gradlew run` or `./gradlew runClient` to launch the development client. Add `-PdebugClient` for debug logging. Gradle stays on the run task until you close RuneLite.
 
 Run `./gradlew test` to execute the tests. The project targets Java 11 and uses RuneLite 1.13.10.
+GitHub Actions runs `./gradlew build` on pushes and pull requests using Java 11.
 
 Run `./gradlew jacocoTestReport` to generate the test coverage report. Open
 `build/reports/jacoco/test/html/index.html` to inspect missed lines and branches.

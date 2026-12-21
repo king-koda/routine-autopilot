@@ -1,10 +1,15 @@
 package com.routineautopilot.playback;
 
 import com.routineautopilot.model.RoutineStep;
+import com.routineautopilot.model.RoutePoint;
 import com.routineautopilot.model.StepType;
 
 import java.lang.reflect.Proxy;
 import net.runelite.api.Client;
+import net.runelite.api.GameState;
+import net.runelite.api.TileObject;
+import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.widgets.Widget;
 import net.runelite.api.Hitsplat;
 import net.runelite.api.HitsplatID;
 import net.runelite.api.NPC;
@@ -16,6 +21,54 @@ import static org.junit.Assert.*;
 
 public class ActionConfirmationTest
 {
+    @Test
+    public void selectingATargetedSpellDoesNotConfirmItsEffect()
+    {
+        Widget selectedSpell = (Widget) Proxy.newProxyInstance(Widget.class.getClassLoader(),
+            new Class<?>[]{Widget.class}, (proxy, method, arguments) -> method.getName().equals("getId") ? 123 : null);
+        Client client = (Client) Proxy.newProxyInstance(Client.class.getClassLoader(),
+            new Class<?>[]{Client.class}, (proxy, method, arguments) ->
+                method.getName().equals("getSelectedWidget") ? selectedSpell : null);
+        RoutineStep spell = new RoutineStep();
+        spell.type = StepType.WIDGET;
+        spell.option = "Cast";
+        spell.target = "Low Alchemy";
+        spell.spellWidgetId = 123;
+        ActionConfirmation confirmation = new ActionConfirmation();
+        confirmation.start(spell, client, null);
+
+        assertFalse(confirmation.confirmsSelection(client));
+    }
+
+    @Test
+    public void objectDespawnDuringSceneLoadingDoesNotConfirmAnInteraction()
+    {
+        WorldPoint location = new WorldPoint(3200, 3200, 0);
+        TileObject object = (TileObject) Proxy.newProxyInstance(TileObject.class.getClassLoader(),
+            new Class<?>[]{TileObject.class}, (proxy, method, arguments) ->
+            {
+                if (method.getName().equals("getId")) return 123;
+                if (method.getName().equals("getWorldLocation")) return location;
+                return null;
+            });
+        java.util.concurrent.atomic.AtomicReference<GameState> gameState =
+            new java.util.concurrent.atomic.AtomicReference<>(GameState.LOADING);
+        Client client = (Client) Proxy.newProxyInstance(Client.class.getClassLoader(),
+            new Class<?>[]{Client.class}, (proxy, method, arguments) ->
+                method.getName().equals("getGameState") ? gameState.get() : null);
+        RoutineStep step = new RoutineStep();
+        step.type = StepType.OBJECT;
+        step.option = "Chop down";
+        step.targetId = 123;
+        step.location = new RoutePoint(location);
+        ActionConfirmation confirmation = new ActionConfirmation();
+        confirmation.start(step, client, null);
+
+        assertFalse(confirmation.confirmsObjectChange(object));
+        gameState.set(GameState.LOGGED_IN);
+        assertTrue(confirmation.confirmsObjectChange(object));
+    }
+
     @Test
     public void killWaitsForTheTargetToDieAfterMyHit()
     {
