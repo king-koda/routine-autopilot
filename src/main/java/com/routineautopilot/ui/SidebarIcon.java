@@ -102,21 +102,19 @@ public final class SidebarIcon implements Icon
                 drawing.drawRoundRect(12, 13, 6, 5, 2, 2);
                 break;
             case CONDITION_ADD:
-                drawing.drawOval(2, 4, 12, 12);
-                drawing.drawLine(5, 10, 8, 13);
-                drawing.drawLine(8, 13, 12, 8);
-                drawing.drawLine(14, 5, 19, 5);
-                drawing.drawLine(16, 2, 16, 8);
+                // One condition row with an add symbol.
+                drawing.drawRoundRect(2, 7, 12, 9, 3, 3);
+                drawing.drawLine(5, 11, 10, 11);
+                drawing.drawLine(16, 3, 16, 9);
+                drawing.drawLine(13, 6, 19, 6);
                 break;
             case GROUP_ADD:
-                drawing.drawLine(8, 3, 8, 8);
-                drawing.drawLine(3, 8, 13, 8);
-                drawing.drawLine(3, 8, 3, 12);
-                drawing.drawLine(13, 8, 13, 12);
-                drawing.drawRoundRect(0, 12, 6, 5, 2, 2);
-                drawing.drawRoundRect(10, 12, 6, 5, 2, 2);
-                drawing.drawLine(16, 4, 20, 4);
-                drawing.drawLine(18, 2, 18, 6);
+                // The enclosing outline groups two condition rows.
+                drawing.drawRoundRect(2, 4, 12, 14, 3, 3);
+                drawing.drawLine(5, 9, 10, 9);
+                drawing.drawLine(5, 13, 10, 13);
+                drawing.drawLine(17, 2, 17, 8);
+                drawing.drawLine(14, 5, 19, 5);
                 break;
             case END_IF:
                 drawing.drawLine(5, 4, 5, 15);
