@@ -571,6 +571,16 @@ public class RoutineAutopilotPlugin extends Plugin
         return recorder.getPreview();
     }
 
+    public RoutineStep getRecentRecordingClick()
+    {
+        return recorder.getRecentClick();
+    }
+
+    public boolean isRecordedStep(RoutineStep step)
+    {
+        return recorder.isRecorded(step);
+    }
+
     public boolean isRecordingDraft(Routine routine)
     {
         return routine != null && recorder.getDraft() == routine;

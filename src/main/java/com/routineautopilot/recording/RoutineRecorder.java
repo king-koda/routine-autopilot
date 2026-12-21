@@ -44,8 +44,8 @@ public class RoutineRecorder
     private String dialogueBeforeClick;
     private long pendingDialogueSequence;
     private long dialogueClickTime;
-    private RoutineStep lastClickedStep;
-    private long lastClickTime;
+    private volatile RoutineStep lastClickedStep;
+    private volatile long lastClickTime;
     private net.runelite.api.coords.WorldPoint lastClickLocation;
     private final TeleportDiscontinuity teleportMovement = new TeleportDiscontinuity();
     private net.runelite.api.coords.WorldPoint teleportOrigin;
@@ -74,6 +74,20 @@ public class RoutineRecorder
     public List<RoutineStep> getPreviewSteps()
     {
         return previewSteps;
+    }
+
+    public RoutineStep getRecentClick()
+    {
+        if (!isCapturing() || System.currentTimeMillis() - lastClickTime > 3000)
+        {
+            return null;
+        }
+        return lastClickedStep;
+    }
+
+    public boolean isRecorded(RoutineStep step)
+    {
+        return step != null && previewSteps.contains(step);
     }
 
     public Routine getPreview()

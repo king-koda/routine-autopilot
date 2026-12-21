@@ -40,6 +40,11 @@ public class ItemHighlightOverlay extends Overlay
     @Override
     public Dimension render(Graphics2D graphics)
     {
+        if (plugin.isRecordingActive())
+        {
+            drawRecordedWidget(graphics, plugin.getRecentRecordingClick());
+            return null;
+        }
         RoutineGuide guide = plugin.getGuide();
         RoutineStep step = guide.getCurrentStep();
         if (step == null)
@@ -106,6 +111,43 @@ public class ItemHighlightOverlay extends Overlay
             highlightActionItem(graphics, InterfaceID.Inventory.ITEMS, actionItemId, step.option);
         }
         return null;
+    }
+
+    private void drawRecordedWidget(Graphics2D graphics, RoutineStep step)
+    {
+        if (step == null)
+        {
+            return;
+        }
+        int itemId = InventoryActions.getItemId(step);
+        if (itemId > 0)
+        {
+            highlightActionItem(graphics, InterfaceID.Inventory.ITEMS, itemId, step.option);
+            return;
+        }
+        if (step.type != StepType.WIDGET || step.widgetId <= 0)
+        {
+            return;
+        }
+        Widget widget = client.getWidget(step.widgetId);
+        if (widget == null || widget.isHidden())
+        {
+            return;
+        }
+        if (step.widgetIndex >= 0 && widget.getChild(step.widgetIndex) != null)
+        {
+            widget = widget.getChild(step.widgetIndex);
+        }
+        Rectangle bounds = widget.getBounds();
+        if (widget.isHidden() || bounds == null || bounds.isEmpty())
+        {
+            return;
+        }
+        graphics.setColor(new Color(255, 190, 65, 220));
+        graphics.setStroke(new BasicStroke(3));
+        graphics.draw(bounds);
+        SceneLabels.drawCentered(graphics, step.option, (int) bounds.getCenterX(),
+            bounds.y - graphics.getFontMetrics().getHeight() - 4);
     }
 
     private void highlightActionItem(Graphics2D graphics, int container, int itemId, String action)

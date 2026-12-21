@@ -67,6 +67,11 @@ public class RoutineOverlay extends Overlay
         {
             return null;
         }
+        if (plugin.isRecordingActive())
+        {
+            drawRecordingFeedback(graphics, plugin.getRecentRecordingClick());
+            return null;
+        }
         RoutineStep currentStep = plugin.getGuide().getCurrentStep();
         if (currentStep != null && currentStep.type == StepType.IF_CONDITION)
         {
@@ -104,6 +109,31 @@ public class RoutineOverlay extends Overlay
             drawPlayerLabel(graphics, currentStep);
         }
         return null;
+    }
+
+    private void drawRecordingFeedback(Graphics2D graphics, RoutineStep step)
+    {
+        if (step == null)
+        {
+            return;
+        }
+        graphics.setColor(ROUTE_COLOR);
+        graphics.setStroke(new BasicStroke(3));
+        NPC npc = step.type == StepType.NPC ? findNpc(step) : null;
+        if (step.type == StepType.NPC || step.type == StepType.OBJECT || step.type == StepType.GROUND_ITEM)
+        {
+            drawInteraction(graphics, step, npc);
+        }
+        else if (step.type == StepType.WALK && step.location != null)
+        {
+            drawClickTile(graphics, step.location.toWorldPoint());
+            if (client.getLocalPlayer() != null && client.getLocalPlayer().getWorldLocation() != null)
+            {
+                drawSegment(graphics, client.getLocalPlayer().getWorldLocation(), step.location.toWorldPoint());
+            }
+        }
+        String status = plugin.isRecordedStep(step) ? "Recorded: " : "Clicked: ";
+        drawPlayerText(graphics, status + step.describe());
     }
 
     private void drawKillTargets(Graphics2D graphics, RoutineStep step)

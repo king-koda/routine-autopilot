@@ -865,7 +865,9 @@ public class RoutinePanel extends PluginPanel
                 plugin.finishRecording("");
                 return;
             }
-            String name = JOptionPane.showInputDialog(this, plugin.isRecordingSubroutine() ? "Subroutine Name" : "Routine Name");
+            String title = plugin.isRecordingSubroutine() ? "New Subroutine Recording" : "New Routine Recording";
+            String name = (String) JOptionPane.showInputDialog(this, "Name:", title,
+                JOptionPane.PLAIN_MESSAGE, null, null, null);
             if (name != null && !name.trim().isEmpty())
             {
                 if (isPaused && loopRangeRoutine == draft && !saveLoopRange(draft))

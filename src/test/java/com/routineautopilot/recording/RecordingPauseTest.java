@@ -18,6 +18,25 @@ import static org.junit.Assert.*;
 public class RecordingPauseTest
 {
     @Test
+    public void recordingFeedbackDistinguishesPendingAndConfirmedClicks()
+    {
+        Client client = client();
+        RoutineRecorder recorder = new RoutineRecorder();
+        recorder.start(client);
+        recorder.recordClick(client, tradeClick());
+
+        RoutineStep clickedStep = recorder.getRecentClick();
+        assertNotNull(clickedStep);
+        assertFalse(recorder.isRecorded(clickedStep));
+
+        recorder.recordInterfaceOpened(shopOpened());
+        assertTrue(recorder.isRecorded(clickedStep));
+
+        recorder.pause();
+        assertNull(recorder.getRecentClick());
+    }
+
+    @Test
     public void pausedRecordingIgnoresClicksAndPendingNpcConfirmations()
     {
         Client client = client();
