@@ -88,6 +88,7 @@ public class RoutinePanel extends PluginPanel
     private RoutineStep setupPickerAnchor;
     private InventorySetupPicker inventorySetupPicker;
     private boolean isExtractingSubroutine;
+    private boolean isCopyingWholeRoutine;
     private Routine extractionSource;
     private Routine extractionReturnRoutine;
     private int extractionReturnIndex;
@@ -317,12 +318,44 @@ public class RoutinePanel extends PluginPanel
 
     private void beginExtraction(Routine source)
     {
+        beginExtraction(source, false);
+    }
+
+    private void copyRoutineToSubroutines(Routine routine, int currentIndex)
+    {
+        if (routine.steps == null || routine.steps.isEmpty())
+        {
+            return;
+        }
+        extractionReturnRoutine = routine;
+        extractionReturnIndex = currentIndex;
+        beginExtraction(routine, true);
+        plugin.stopGuide();
+    }
+
+    private void beginExtraction(Routine source, boolean isWholeRoutine)
+    {
         extractionSource = source;
+        isCopyingWholeRoutine = isWholeRoutine;
         resetExtractionRange();
+        if (isWholeRoutine)
+        {
+            extractionStartIndex = 0;
+            extractionEndIndex = source.steps.size() - 1;
+        }
         extractionName = new javax.swing.JTextField();
+        if (isWholeRoutine)
+        {
+            extractionName.setText(source.name);
+        }
+        extractionName.setBackground(new Color(34, 33, 30));
+        extractionName.setForeground(TEXT);
+        extractionName.setCaretColor(CURRENT_ACCENT);
         extractionName.setFont(extractionName.getFont().deriveFont(16f));
         extractionCategory = new javax.swing.JComboBox<>();
         extractionCategory.setFont(extractionCategory.getFont().deriveFont(16f));
+        extractionCategory.setBackground(BUTTON_BACKGROUND);
+        extractionCategory.setForeground(TEXT);
         extractionCategory.addItem(null);
         for (RoutineCategory category : plugin.getCategories())
         {
@@ -359,10 +392,19 @@ public class RoutinePanel extends PluginPanel
 
     private void showExtractionPage()
     {
+        SidebarCard form = new SidebarCard(new BorderLayout(), CARD_BACKGROUND, CARD_BORDER);
         JPanel header = createVerticalPanel();
-        header.add(centeredHeading("Extract subroutine"));
-        header.add(subheading("Click the first and last steps to copy."));
-        header.add(Box.createVerticalStrut(5));
+        header.setOpaque(false);
+        JLabel title = new JLabel(isCopyingWholeRoutine ? "Copy to subroutines" : "Extract subroutine",
+            new SidebarIcon(SidebarIcon.Symbol.SUBROUTINE, CURRENT_ACCENT), JLabel.LEFT);
+        title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 20f));
+        title.setForeground(TEXT);
+        header.add(title);
+        JLabel help = new JLabel(isCopyingWholeRoutine ? "All steps are selected." : "Select the first and last steps to copy.");
+        help.setFont(help.getFont().deriveFont(14f));
+        help.setForeground(MUTED);
+        header.add(help);
+        header.add(Box.createVerticalStrut(8));
 
         List<Routine> sources = RoutineCollections.recorded(lastRoutines.stream()
             .filter(routine -> routine.steps != null && !routine.steps.isEmpty())
@@ -389,18 +431,32 @@ public class RoutinePanel extends PluginPanel
             displayedRoutineId = null;
             refresh(false, lastGuide, lastRoutines);
         });
-        header.add(subheading("Source routine"));
-        header.add(source);
-        header.add(Box.createVerticalStrut(5));
-        header.add(subheading("Subroutine name (required)"));
+        header.add(extractionFieldLabel("Source routine"));
+        if (isCopyingWholeRoutine)
+        {
+            JLabel sourceName = new JLabel(extractionSource.name);
+            sourceName.setForeground(TEXT);
+            sourceName.setFont(sourceName.getFont().deriveFont(java.awt.Font.BOLD, 16f));
+            header.add(sourceName);
+        }
+        else
+        {
+            header.add(source);
+        }
+        header.add(extractionFieldLabel("Subroutine name"));
         header.add(extractionName);
-        header.add(subheading("Category"));
+        header.add(extractionFieldLabel("Category"));
         header.add(extractionCategory);
-        header.add(Box.createVerticalStrut(5));
+        header.add(Box.createVerticalStrut(9));
 
-        header.add(subheading(extractionStartIndex < 0 ? "No steps selected"
-            : isChoosingExtractionEnd ? "Choose end or save one step"
-            : "Copy steps " + (extractionStartIndex + 1) + "–" + (extractionEndIndex + 1)));
+        JLabel range = new JLabel(extractionStartIndex < 0 ? "No steps selected"
+            : isChoosingExtractionEnd ? "Select the last step, or save one step"
+            : "Steps " + (extractionStartIndex + 1) + "–" + (extractionEndIndex + 1)
+                + " · " + (extractionEndIndex - extractionStartIndex + 1) + " selected");
+        range.setForeground(CURRENT_ACCENT);
+        range.setFont(range.getFont().deriveFont(java.awt.Font.BOLD, 15f));
+        header.add(range);
+        header.add(Box.createVerticalStrut(5));
 
         JPanel actions = new JPanel(new GridLayout(1, 2, 3, 0));
         actions.setOpaque(false);
@@ -410,6 +466,7 @@ public class RoutinePanel extends PluginPanel
         actions.add(styledButton("Cancel", SidebarIcon.Symbol.DELETE, BUTTON_BACKGROUND, TEXT, () ->
         {
             isExtractingSubroutine = false;
+            isCopyingWholeRoutine = false;
             extractionSaveButton = null;
             displayedRoutineId = null;
             if (extractionReturnRoutine != null)
@@ -425,9 +482,19 @@ public class RoutinePanel extends PluginPanel
         }));
         updateExtractionSaveButton();
         header.add(actions);
-        add(header, BorderLayout.NORTH);
+        form.add(header, BorderLayout.CENTER);
+        add(form, BorderLayout.NORTH);
         addStepList(extractionSource, extractionSelectedIndex, false);
         add(stepScroll, BorderLayout.CENTER);
+    }
+
+    private JLabel extractionFieldLabel(String text)
+    {
+        JLabel label = new JLabel(text);
+        label.setForeground(TEXT);
+        label.setFont(label.getFont().deriveFont(java.awt.Font.BOLD, 14f));
+        label.setBorder(BorderFactory.createEmptyBorder(7, 0, 3, 0));
+        return label;
     }
 
     private void selectExtractionStep(int index)
@@ -472,11 +539,15 @@ public class RoutinePanel extends PluginPanel
         plugin.extractSubroutine(extractionSource, extractionStartIndex, extractionEndIndex,
             extractionName.getText().trim(), category == null ? null : category.id, routine ->
             {
+                Routine returnRoutine = isCopyingWholeRoutine ? extractionReturnRoutine : null;
+                int returnIndex = extractionReturnIndex;
                 isExtractingSubroutine = false;
+                isCopyingWholeRoutine = false;
                 extractionReturnRoutine = null;
                 extractionSaveButton = null;
                 expandedSections.add(RoutineSection.SUBROUTINE_RECORDED);
-                plugin.startGuideFrom(routine, 0);
+                plugin.startGuideFrom(returnRoutine == null ? routine : returnRoutine,
+                    returnRoutine == null ? 0 : returnIndex);
             });
     }
 
@@ -822,13 +893,11 @@ public class RoutinePanel extends PluginPanel
             tagDraft = "";
             refresh(false, lastGuide, lastRoutines);
         });
-        addIconButton(routineOptions, SidebarIcon.Symbol.SUBROUTINE,
-            routine.isSubroutine ? "Remove reusable subroutine status" : "Mark as reusable subroutine",
-            routine.isSubroutine ? GOLD : MUTED, () ->
+        if (!routine.isSubroutine)
         {
-            routine.isSubroutine = !routine.isSubroutine;
-            plugin.saveRoutineMetadata(routine);
-        });
+            addIconButton(routineOptions, SidebarIcon.Symbol.SUBROUTINE, "Copy to subroutines", TEXT,
+                () -> copyRoutineToSubroutines(routine, currentIndex));
+        }
         addIconButton(routineOptions, SidebarIcon.Symbol.EXTRACT, "Extract steps as a subroutine", TEXT,
             () -> extractSubroutineFromPlayback(routine, currentIndex));
         header.add(routineOptions);
@@ -1212,11 +1281,11 @@ public class RoutinePanel extends PluginPanel
             }
             boolean isCurrent = isPlayback && index == currentIndex;
             boolean isSelected = isPlayback && index == selectedPlaybackIndex;
-            SidebarCard row = (SidebarCard) createStepCard(routine.steps.get(index), index, isCurrent);
-            visibleStepCards.put(index, row);
             boolean isInExtractionRange = isExtractingSubroutine
                 && extractionStartIndex >= 0 && index >= extractionStartIndex && index <= extractionEndIndex;
-            row.setSelected(isExtractingSubroutine ? isInExtractionRange : isSelected, isCurrent ? CURRENT_ACCENT : GOLD);
+            SidebarCard row = (SidebarCard) createStepCard(routine.steps.get(index), index, isCurrent, isInExtractionRange);
+            visibleStepCards.put(index, row);
+            row.setSelected(!isExtractingSubroutine && isSelected, isCurrent ? CURRENT_ACCENT : GOLD);
             if (isExtractingSubroutine && isInExtractionRange)
             {
                 JPanel boundaries = new JPanel(new java.awt.GridLayout(0, 1, 0, 2));
@@ -1822,8 +1891,14 @@ public class RoutinePanel extends PluginPanel
 
     private JPanel createStepCard(RoutineStep step, int index, boolean isSelected)
     {
-        JPanel row = new SidebarCard(new BorderLayout(4, 0), isSelected ? CURRENT_BACKGROUND : CARD_BACKGROUND,
-            isSelected ? CURRENT_ACCENT : CARD_BORDER)
+        return createStepCard(step, index, isSelected, false);
+    }
+
+    private JPanel createStepCard(RoutineStep step, int index, boolean isSelected, boolean isInExtractionRange)
+    {
+        boolean isHighlighted = isSelected || isInExtractionRange;
+        JPanel row = new SidebarCard(new BorderLayout(4, 0), isHighlighted ? CURRENT_BACKGROUND : CARD_BACKGROUND,
+            isHighlighted ? CURRENT_ACCENT : CARD_BORDER)
         {
             @Override
             public Dimension getMaximumSize()
@@ -1842,7 +1917,7 @@ public class RoutinePanel extends PluginPanel
             + escape(description) + conditionText + "</div></html>");
         label.setFont(label.getFont().deriveFont(16f));
         label.setForeground(TEXT);
-        row.add(plugin.getStepIcons().createLabel(step, isSelected ? CURRENT_ACCENT : GOLD), BorderLayout.WEST);
+        row.add(plugin.getStepIcons().createLabel(step, isHighlighted ? CURRENT_ACCENT : GOLD), BorderLayout.WEST);
         row.add(label, BorderLayout.CENTER);
         if (isSelected)
         {
@@ -1887,9 +1962,9 @@ public class RoutinePanel extends PluginPanel
     {
         JLabel badge = new JLabel(text, JLabel.CENTER);
         badge.setFont(badge.getFont().deriveFont(java.awt.Font.BOLD, 13f));
-        badge.setForeground(TEXT);
+        badge.setForeground(CURRENT_ACCENT);
         badge.setOpaque(true);
-        badge.setBackground(CARD_BACKGROUND);
+        badge.setBackground(CURRENT_BACKGROUND);
         badge.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
         return badge;
     }
