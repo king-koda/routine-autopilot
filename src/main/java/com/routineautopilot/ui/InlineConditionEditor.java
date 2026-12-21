@@ -8,7 +8,6 @@ import java.awt.Dimension;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
-import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
@@ -485,30 +484,64 @@ class InlineConditionEditor extends SidebarColumn
     {
         JTextField query = new JTextField();
         styleField(query);
-        JComboBox<ItemPrice> results = new JComboBox<>();
-        styleCombo(results);
-        boolean[] isSearching = {false};
-        results.setMaximumSize(new Dimension(Integer.MAX_VALUE, results.getPreferredSize().height));
-        results.setRenderer((list, item, index, selected, focused) ->
-            new DefaultListCellRenderer().getListCellRendererComponent(list,
+        query.setToolTipText("Filter items by name");
+        javax.swing.DefaultListModel<ItemPrice> results = new javax.swing.DefaultListModel<>();
+        javax.swing.JList<ItemPrice> list = new javax.swing.JList<>(results);
+        list.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        list.setVisibleRowCount(4);
+        list.setFixedCellHeight(24);
+        list.setBackground(new Color(34, 33, 30));
+        list.setForeground(TEXT);
+        list.setSelectionBackground(GOLD);
+        list.setSelectionForeground(Color.BLACK);
+        list.setCellRenderer((items, item, index, selected, focused) ->
+            new DefaultListCellRenderer().getListCellRendererComponent(items,
                 item == null ? "" : item.getName(), index, selected, focused));
+        javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(list);
+        scroll.setPreferredSize(new Dimension(180, 100));
+        scroll.setMinimumSize(new Dimension(80, 100));
+        scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 100));
+        String selectedName = "No item selected";
+        if (current.id >= 0)
+        {
+            net.runelite.api.ItemComposition item = plugin.getItemManager().getItemComposition(current.id);
+            selectedName = item == null ? "Item " + current.id : item.getName();
+        }
+        JLabel selectedItem = label(selectedName, GOLD);
+        boolean[] isSearching = {false};
         Runnable find = () ->
         {
             isSearching[0] = true;
-            String text = query.getText().trim();
-            results.removeAllItems();
-            if (text.length() < 2)
+            try
+            {
+                String text = query.getText().trim();
+                java.util.List<ItemPrice> matches = plugin.getItemManager().search(text);
+                matches.sort(java.util.Comparator.comparing(ItemPrice::getName, ItemSearchRanking.forQuery(text)));
+                results.clear();
+                results.addAll(matches);
+                list.clearSelection();
+                if (!text.isEmpty())
+                {
+                    if (!matches.isEmpty())
+                    {
+                        list.ensureIndexIsVisible(0);
+                    }
+                    return;
+                }
+                for (int index = 0; index < matches.size(); index++)
+                {
+                    if (matches.get(index).getId() == current.id)
+                    {
+                        list.setSelectedIndex(index);
+                        list.ensureIndexIsVisible(index);
+                        break;
+                    }
+                }
+            }
+            finally
             {
                 isSearching[0] = false;
-                return;
             }
-            List<ItemPrice> matches = plugin.getItemManager().search(text).stream().limit(50).collect(Collectors.toList());
-            for (ItemPrice item : matches)
-            {
-                results.addItem(item);
-            }
-            results.setSelectedIndex(-1);
-            isSearching[0] = false;
         };
         javax.swing.Timer searchDelay = new javax.swing.Timer(350, event -> find.run());
         searchDelay.setRepeats(false);
@@ -523,24 +556,19 @@ class InlineConditionEditor extends SidebarColumn
             searchDelay.stop();
             find.run();
         });
-        results.addActionListener(event ->
+        list.addListSelectionListener(event ->
         {
-            ItemPrice selected = (ItemPrice) results.getSelectedItem();
-            if (!isSearching[0] && selected != null)
+            ItemPrice selected = list.getSelectedValue();
+            if (!event.getValueIsAdjusting() && !isSearching[0] && selected != null)
             {
                 current.id = selected.getId();
-                render();
+                selectedItem.setText(selected.getName());
             }
         });
-        String selectedName = "No item selected";
-        if (current.id >= 0)
-        {
-            net.runelite.api.ItemComposition item = plugin.getItemManager().getItemComposition(current.id);
-            selectedName = item == null ? "Item " + current.id : item.getName();
-        }
-        panel.add(label(selectedName, GOLD));
+        panel.add(selectedItem);
         panel.add(query);
-        panel.add(results);
+        panel.add(scroll);
+        find.run();
     }
 
     private void initialiseLocationSelection(RoutineCondition condition)
