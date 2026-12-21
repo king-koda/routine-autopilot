@@ -2,6 +2,7 @@ package com.routineautopilot.conditions;
 
 import com.routineautopilot.model.Routine;
 import com.routineautopilot.model.RoutineCondition;
+import com.routineautopilot.model.RoutineStep;
 import com.routineautopilot.model.StepType;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -35,6 +36,10 @@ public class RoutineSuggestionMatches
 
     public static Routine.SuggestionTrigger suggestionTrigger(Routine routine)
     {
+        if (routine.isSuggestionSilenced)
+        {
+            return Routine.SuggestionTrigger.NEVER;
+        }
         if (routine.suggestionTrigger != null)
         {
             return routine.suggestionTrigger;
@@ -66,13 +71,30 @@ public class RoutineSuggestionMatches
 
     public static boolean usesFirstAction(Routine routine)
     {
-        if (routine == null || routine.isSubroutine || routine.isSuggestionSilenced
-            || suggestionTrigger(routine) != Routine.SuggestionTrigger.FIRST_ACTION
-            || routine.steps == null || routine.steps.isEmpty())
+        return routine != null && !routine.isSubroutine && !routine.isSuggestionSilenced
+            && suggestionTrigger(routine) == Routine.SuggestionTrigger.FIRST_ACTION
+            && firstRecordedAction(routine) != null;
+    }
+
+    public static RoutineStep firstRecordedAction(Routine routine)
+    {
+        if (routine == null || routine.steps == null)
         {
-            return false;
+            return null;
         }
-        return routine.steps.get(0) != null && routine.steps.get(0).type != StepType.IF_CONDITION;
+        for (RoutineStep step : routine.steps)
+        {
+            if (step == null || step.type == null)
+            {
+                return null;
+            }
+            if (step.type == StepType.IF_CONDITION || step.type == StepType.END_IF)
+            {
+                continue;
+            }
+            return step;
+        }
+        return null;
     }
 
     public void reset()

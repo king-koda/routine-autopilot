@@ -818,6 +818,29 @@ public class RoutineAutopilotPlugin extends Plugin
         });
     }
 
+    public void saveLeadingSuggestionCondition(Routine routine, com.routineautopilot.model.RoutineCondition condition)
+    {
+        clientThread.invokeLater(() ->
+        {
+            if (condition == null || !condition.isValid(0) || routine.steps == null || routine.steps.isEmpty())
+            {
+                return;
+            }
+            boolean wasInserted = ConditionalBlocks.setLeadingCondition(routine.steps, condition);
+            if (wasInserted && guide.getRoutine() == routine && guide.getCurrentStep() != null)
+            {
+                guide.jumpToStep(guide.getStepIndex() + 1);
+            }
+            routine.suggestWhen = null;
+            routine.isSuggestionConditionSetupPending = false;
+            routine.suggestionTrigger = Routine.SuggestionTrigger.CONDITION;
+            routine.isSuggestionEnabled = true;
+            routine.isSuggestionSilenced = false;
+            replaceSavedRoutine(routine);
+            refreshPanel();
+        });
+    }
+
     public void saveEditedRoutine(Routine routine)
     {
         clientThread.invokeLater(() ->
@@ -936,6 +959,16 @@ public class RoutineAutopilotPlugin extends Plugin
             }
             routine.name = name;
             routine.isSubroutine = isRecordingSubroutine;
+            if (!routine.isSubroutine)
+            {
+                RoutineAutopilotConfig.DefaultSuggestionAction defaultAction = config.defaultSuggestionAction();
+                boolean isDisabledByDefault = defaultAction == RoutineAutopilotConfig.DefaultSuggestionAction.NEVER;
+                routine.suggestionTrigger = isDisabledByDefault
+                    ? Routine.SuggestionTrigger.NEVER : Routine.SuggestionTrigger.FIRST_ACTION;
+                routine.isSuggestionSilenced = isDisabledByDefault;
+                routine.isSuggestionConditionSetupPending =
+                    defaultAction == RoutineAutopilotConfig.DefaultSuggestionAction.CONDITION;
+            }
             isRecordingSubroutine = false;
             RoutineTags.initialise(routine);
             linkCurrentActivities(routine, routine.steps);
@@ -1270,7 +1303,7 @@ public class RoutineAutopilotPlugin extends Plugin
         {
             if (routine.id == null || !RoutineSuggestionMatches.usesFirstAction(routine)
                 || now - lastActionSuggestions.getOrDefault(routine.id, 0L) < ACTION_SUGGESTION_COOLDOWN_MS
-                || !RoutineStartActions.matches(routine.steps.get(0), client, event))
+                || !RoutineStartActions.matches(RoutineSuggestionMatches.firstRecordedAction(routine), client, event))
             {
                 continue;
             }

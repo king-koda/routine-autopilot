@@ -172,6 +172,7 @@ public class RoutineShareCodec
         routine.isLooping = false;
         routine.isSuggestionEnabled = false;
         routine.isSuggestionSilenced = true;
+        routine.isSuggestionConditionSetupPending = false;
         routine.usageCount = 0;
         routine.lastUsedAt = 0;
     }

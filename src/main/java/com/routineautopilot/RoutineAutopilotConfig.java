@@ -15,6 +15,33 @@ public interface RoutineAutopilotConfig extends Config
         return false;
     }
 
+    enum DefaultSuggestionAction
+    {
+        FIRST_ACTION("First recorded action"),
+        NEVER("Never auto suggest"),
+        CONDITION("Condition");
+
+        private final String label;
+
+        DefaultSuggestionAction(String label)
+        {
+            this.label = label;
+        }
+
+        @Override
+        public String toString()
+        {
+            return label;
+        }
+    }
+
+    @ConfigItem(keyName = "defaultSuggestionAction", name = "Default auto-suggest action",
+        description = "Initial setting for new routines. Condition opens the IF editor when you play the routine.")
+    default DefaultSuggestionAction defaultSuggestionAction()
+    {
+        return DefaultSuggestionAction.FIRST_ACTION;
+    }
+
     @ConfigItem(keyName = "suggestMatchingRoutines", name = "Suggest matching routines",
         description = "Show optional prompts when a routine's conditions or starting action match")
     default boolean suggestMatchingRoutines()

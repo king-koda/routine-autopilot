@@ -69,6 +69,36 @@ public class RoutineSuggestionMatchesTest
     }
 
     @Test
+    public void firstActionCanBeSelectedForARoutineWithAStartingIf()
+    {
+        Routine routine = new Routine();
+        RoutineStep condition = new RoutineStep();
+        condition.type = StepType.IF_CONDITION;
+        RoutineStep action = new RoutineStep();
+        action.type = StepType.NPC;
+        routine.steps.add(condition);
+        routine.steps.add(action);
+        routine.suggestionTrigger = Routine.SuggestionTrigger.FIRST_ACTION;
+
+        assertTrue(RoutineSuggestionMatches.usesFirstAction(routine));
+        assertSame(action, RoutineSuggestionMatches.firstRecordedAction(routine));
+        assertNull(RoutineSuggestionMatches.suggestionCondition(routine));
+    }
+
+    @Test
+    public void neverDisablesBothSuggestionSources()
+    {
+        Routine routine = routine("disabled");
+        RoutineStep action = new RoutineStep();
+        action.type = StepType.NPC;
+        routine.steps.add(action);
+        routine.suggestionTrigger = Routine.SuggestionTrigger.NEVER;
+
+        assertFalse(RoutineSuggestionMatches.usesFirstAction(routine));
+        assertNull(RoutineSuggestionMatches.suggestionCondition(routine));
+    }
+
+    @Test
     public void silencedAndReusableRoutinesNeverUseFirstActionSuggestions()
     {
         Routine routine = new Routine();

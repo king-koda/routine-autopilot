@@ -11,10 +11,12 @@ public class Routine
     public boolean isSubroutine;
     public boolean isLooping;
     public SuggestionTrigger suggestionTrigger;
+    public boolean isSuggestionConditionSetupPending;
     public RoutineCondition suggestWhen;
 
     public enum SuggestionTrigger
     {
+        NEVER("Never auto suggest"),
         FIRST_ACTION("First recorded action"),
         CONDITION("Game condition");
 

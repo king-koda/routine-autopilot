@@ -4,6 +4,24 @@ import java.util.List;
 
 public class ConditionalBlocks
 {
+    /** Adds a starting IF around the routine, or updates its existing starting IF. */
+    public static boolean setLeadingCondition(List<RoutineStep> steps, RoutineCondition condition)
+    {
+        if (steps.get(0).type == StepType.IF_CONDITION)
+        {
+            steps.get(0).condition = condition;
+            return false;
+        }
+        RoutineStep start = new RoutineStep();
+        start.type = StepType.IF_CONDITION;
+        start.condition = condition;
+        RoutineStep end = new RoutineStep();
+        end.type = StepType.END_IF;
+        steps.add(0, start);
+        steps.add(end);
+        return true;
+    }
+
     public static boolean hasValidConditions(List<RoutineStep> steps)
     {
         for (RoutineStep step : steps)
