@@ -6,7 +6,10 @@ import com.routineautopilot.activities.ActivityType;
 import com.routineautopilot.model.Routine;
 import com.routineautopilot.sharing.RoutineTags;
 import java.awt.Component;
-import java.awt.GridLayout;
+import java.awt.BorderLayout;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import java.util.ArrayList;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -21,13 +24,6 @@ class RoutineActivityEditor
         JTextField slayer = new JTextField(join(routine.slayerTasks), 22);
         JTextField hunter = new JTextField(join(routine.hunterRumours), 22);
         JTextField bounty = new JTextField(join(routine.bountyTasks), 22);
-        JPanel fields = new JPanel(new GridLayout(0, 2, 5, 5));
-        fields.add(new JLabel("Slayer tasks:"));
-        fields.add(slayer);
-        fields.add(new JLabel("Hunter rumours:"));
-        fields.add(hunter);
-        fields.add(new JLabel("Sailing bounties:"));
-        fields.add(bounty);
         JButton currentSlayer = new JButton("Use current Slayer task");
         currentSlayer.addActionListener(event -> plugin.readCurrentSlayerTask(task ->
         {
@@ -40,20 +36,30 @@ class RoutineActivityEditor
                 JOptionPane.showMessageDialog(parent, "No active Slayer task found.");
             }
         }));
-        JButton detected = new JButton("Add detected activities");
+        JButton detected = new JButton("Add detected rumours and bounties");
         detected.setToolTipText("Check your quetzal whistle or accept a Sailing bounty first");
         detected.addActionListener(event -> plugin.readObservedActivities((type, target) ->
         {
             JTextField field = type == ActivityType.HUNTER_RUMOUR ? hunter : bounty;
             field.setText(joinWith(field.getText(), target));
         }));
-        JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
-        buttons.add(currentSlayer);
-        buttons.add(detected);
-        JPanel panel = new JPanel(new java.awt.BorderLayout(0, 5));
-        panel.add(fields, java.awt.BorderLayout.CENTER);
-        panel.add(buttons, java.awt.BorderLayout.SOUTH);
-        if (JOptionPane.showConfirmDialog(parent, panel, "Linked activities",
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        panel.add(new JLabel("<html><b>Suggest this routine for specific assignments</b><br>"
+            + "Enter assignment names separated by commas. Leave unused fields blank.</html>"));
+        panel.add(Box.createVerticalStrut(10));
+        addActivityField(panel, "Slayer tasks", "e.g. Hellhounds", slayer);
+        panel.add(currentSlayer);
+        panel.add(Box.createVerticalStrut(10));
+        addActivityField(panel, "Hunter rumours", "e.g. Herbiboar", hunter);
+        panel.add(Box.createVerticalStrut(10));
+        addActivityField(panel, "Sailing bounties", "Enter bounty names", bounty);
+        panel.add(Box.createVerticalStrut(5));
+        panel.add(new JLabel("<html>Check your quetzal whistle or accept a bounty in-game<br>"
+            + "before adding detected activities.</html>"));
+        panel.add(detected);
+        if (JOptionPane.showConfirmDialog(parent, panel, "Link assignments to routine",
             JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION)
         {
             return false;
@@ -66,6 +72,16 @@ class RoutineActivityEditor
         ActivityAssignments.setTargets(routine, ActivityType.HUNTER_RUMOUR, RoutineTags.parse(hunter.getText()));
         ActivityAssignments.setTargets(routine, ActivityType.SAILING_BOUNTY, RoutineTags.parse(bounty.getText()));
         return true;
+    }
+
+    private static void addActivityField(JPanel panel, String title, String example, JTextField field)
+    {
+        JPanel heading = new JPanel(new BorderLayout());
+        heading.add(new JLabel(title), BorderLayout.WEST);
+        panel.add(heading);
+        field.setToolTipText(example + " · Separate multiple names with commas");
+        panel.add(field);
+        panel.add(new JLabel(example));
     }
 
     private static String join(java.util.List<String> values)
