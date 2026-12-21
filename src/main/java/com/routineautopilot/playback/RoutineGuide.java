@@ -676,6 +676,14 @@ public class RoutineGuide
         shouldCheckNearbyRoute = false;
     }
 
+    public void observeClientTeleportMovement()
+    {
+        if (confirmation.isWaiting() && !isHoldingNavigatedControlStep)
+        {
+            confirmation.observeClientTeleportMovement();
+        }
+    }
+
     public void onPosition(WorldPoint location)
     {
         if (location == null || routine == null || isHoldingNavigatedControlStep)

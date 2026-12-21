@@ -8,6 +8,8 @@ import com.routineautopilot.model.StepType;
 import java.lang.reflect.Proxy;
 import java.util.concurrent.atomic.AtomicReference;
 import net.runelite.api.Client;
+import net.runelite.api.GameState;
+import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.Player;
@@ -19,6 +21,47 @@ import static org.junit.Assert.*;
 
 public class TeleportConfirmationTest
 {
+    @Test
+    public void shortTeleportRequiresAClientJumpAndTheRecordedLanding()
+    {
+        AtomicReference<WorldPoint> worldPosition = new AtomicReference<>(new WorldPoint(3200, 3200, 0));
+        AtomicReference<LocalPoint> localPosition = new AtomicReference<>(new LocalPoint(1000, 1000));
+        Player player = (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[]{Player.class},
+            (proxy, method, arguments) ->
+            {
+                if (method.getName().equals("getWorldLocation")) return worldPosition.get();
+                if (method.getName().equals("getLocalLocation")) return localPosition.get();
+                return null;
+            });
+        Client client = (Client) Proxy.newProxyInstance(Client.class.getClassLoader(), new Class<?>[]{Client.class},
+            (proxy, method, arguments) ->
+            {
+                switch (method.getName())
+                {
+                    case "getLocalPlayer": return player;
+                    case "getGameState": return GameState.LOGGED_IN;
+                    case "getBaseX": case "getBaseY": case "getPlane": return 0;
+                    default: return null;
+                }
+            });
+        RoutineStep teleport = new RoutineStep();
+        teleport.type = StepType.WIDGET;
+        teleport.option = "Cast";
+        teleport.target = "Teleport";
+        teleport.resultLocation = new RoutePoint(new WorldPoint(3202, 3200, 0));
+        ActionConfirmation confirmation = new ActionConfirmation();
+        confirmation.start(teleport, client, null);
+        worldPosition.set(new WorldPoint(3201, 3200, 0));
+        localPosition.set(new LocalPoint(1008, 1000));
+        confirmation.observeClientTeleportMovement();
+        assertFalse(confirmation.confirmsMovement(worldPosition.get()));
+
+        worldPosition.set(new WorldPoint(3202, 3200, 0));
+        localPosition.set(new LocalPoint(1264, 1000));
+        confirmation.observeClientTeleportMovement();
+        assertTrue(confirmation.confirmsMovement(worldPosition.get()));
+    }
+
     @Test
     public void repeatedTeleportClicksDoNotResetTheOriginOrRequireANearbyFollowingRoute()
     {

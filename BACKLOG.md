@@ -2,7 +2,7 @@
 
 ## Reliability and testing
 
-- [ ] Investigate short teleports that move three tiles or fewer. Confirm them without treating ordinary walking as teleportation.
+- [x] Add short-teleport detection using client-position jumps and landing checks. Verify the heuristic in game.
 - [ ] Check door and entrance transitions without a recorded destination so they cannot leave playback stuck.
 - [x] Prevent spell selection alone from confirming a cast.
 - [x] Ignore object despawns during scene loading. Further in-game checks remain useful.

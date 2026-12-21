@@ -9,6 +9,7 @@ import com.routineautopilot.interaction.MovementActions;
 import com.routineautopilot.interaction.SceneTargetMatcher;
 import com.routineautopilot.interaction.ShopWidgets;
 import com.routineautopilot.interaction.SpellWidgets;
+import com.routineautopilot.interaction.TeleportDiscontinuity;
 import com.routineautopilot.model.RoutePoint;
 import com.routineautopilot.model.Routine;
 import com.routineautopilot.model.RoutineStep;
@@ -42,6 +43,9 @@ public class RoutineRecorder
     private RoutineStep lastClickedStep;
     private long lastClickTime;
     private net.runelite.api.coords.WorldPoint lastClickLocation;
+    private final TeleportDiscontinuity teleportMovement = new TeleportDiscontinuity();
+    private net.runelite.api.coords.WorldPoint teleportOrigin;
+    private long teleportJumpTime;
     private final java.util.Set<Integer> observedInterfaces = new java.util.HashSet<>();
     public boolean isRecording()
     {
@@ -199,6 +203,13 @@ public class RoutineRecorder
         lastClickedStep = step;
         lastClickTime = System.currentTimeMillis();
         lastClickLocation = client.getLocalPlayer() == null ? null : client.getLocalPlayer().getWorldLocation();
+        teleportMovement.reset();
+        teleportJumpTime = 0;
+        if (SpellWidgets.isTeleportStep(step))
+        {
+            teleportOrigin = lastClickLocation;
+            teleportMovement.observe(client);
+        }
     }
 
     public void recordDialogueKey(DialogueKeyboard.Selection selection)
@@ -338,6 +349,30 @@ public class RoutineRecorder
             index++;
         }
         recording.steps.add(index, step);
+    }
+
+    public void observeClientTeleportMovement(Client client)
+    {
+        if (!isRecording() || !SpellWidgets.isTeleportStep(lastClickedStep) || lastClickedStep.resultLocation != null
+            || teleportOrigin == null || System.currentTimeMillis() - lastClickTime > 15000)
+        {
+            return;
+        }
+        if (teleportMovement.observe(client))
+        {
+            teleportJumpTime = System.nanoTime();
+        }
+        if (teleportJumpTime == 0 || System.nanoTime() - teleportJumpTime > 1_500_000_000L
+            || client.getLocalPlayer() == null)
+        {
+            return;
+        }
+        net.runelite.api.coords.WorldPoint location = client.getLocalPlayer().getWorldLocation();
+        if (location != null && location.getPlane() == teleportOrigin.getPlane()
+            && !location.equals(teleportOrigin) && location.distanceTo(teleportOrigin) <= 3)
+        {
+            lastClickedStep.resultLocation = new RoutePoint(location);
+        }
     }
 
     public void recordTransitionDestination(Client client)

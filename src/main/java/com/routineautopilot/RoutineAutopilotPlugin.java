@@ -1098,6 +1098,8 @@ public class RoutineAutopilotPlugin extends Plugin
     @Subscribe
     public void onClientTick(net.runelite.api.events.ClientTick event)
     {
+        recorder.observeClientTeleportMovement(client);
+        guide.observeClientTeleportMovement();
         boolean shouldObserve = recorder.isRecording() || DialogueOutcomes.isDialogueChoice(guide.getCurrentStep());
         dialogueKeyboard.update(client, shouldObserve);
     }

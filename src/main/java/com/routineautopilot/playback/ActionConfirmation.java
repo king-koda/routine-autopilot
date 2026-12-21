@@ -10,6 +10,7 @@ import com.routineautopilot.interaction.MovementActions;
 import com.routineautopilot.interaction.NpcOutcomeMessages;
 import com.routineautopilot.interaction.ShopWidgets;
 import com.routineautopilot.interaction.SpellWidgets;
+import com.routineautopilot.interaction.TeleportDiscontinuity;
 import com.routineautopilot.model.RoutineStep;
 import com.routineautopilot.model.StepType;
 
@@ -42,6 +43,8 @@ public class ActionConfirmation
     private Map<Integer, Integer> startingEquipment;
     private String startingDialogue;
     private boolean hasHitTarget;
+    private final TeleportDiscontinuity teleportMovement = new TeleportDiscontinuity();
+    private long teleportJumpTime;
 
     boolean isWaiting()
     {
@@ -59,10 +62,16 @@ public class ActionConfirmation
         this.client = client;
         this.clickedItemId = clickedItemId;
         hasHitTarget = false;
+        teleportMovement.reset();
+        teleportJumpTime = 0;
         npcIndex = npc == null ? -1 : npc.getIndex();
         npcName = npc == null ? null : npc.getName();
         startingLocation = client.getLocalPlayer() == null ? null : client.getLocalPlayer().getWorldLocation();
         actionOrigin = startingLocation;
+        if (SpellWidgets.isTeleportStep(step))
+        {
+            teleportMovement.observe(client);
+        }
         startingInventory = inventoryContents(client.getItemContainer(InventoryID.INVENTORY));
         startingEquipment = inventoryContents(client.getItemContainer(InventoryID.EQUIPMENT));
         if (ShopWidgets.isQuantitySelection(step))
@@ -95,6 +104,16 @@ public class ActionConfirmation
         startingEquipment = null;
         startingDialogue = null;
         hasHitTarget = false;
+        teleportMovement.reset();
+        teleportJumpTime = 0;
+    }
+
+    void observeClientTeleportMovement()
+    {
+        if (SpellWidgets.isTeleportStep(step) && teleportMovement.observe(client))
+        {
+            teleportJumpTime = System.nanoTime();
+        }
     }
 
     public boolean confirmsNpcMessage(net.runelite.api.events.ChatMessage event)
@@ -315,7 +334,18 @@ public class ActionConfirmation
         {
             if (!jumped)
             {
-                return false;
+                if (teleportJumpTime == 0 || System.nanoTime() - teleportJumpTime > 1_500_000_000L || actionOrigin == null
+                    || actionOrigin.getPlane() != location.getPlane() || actionOrigin.equals(location))
+                {
+                    return false;
+                }
+                if (step.resultLocation == null)
+                {
+                    return actionOrigin.distanceTo(location) <= 3;
+                }
+                WorldPoint destination = step.resultLocation.toWorldPoint();
+                return destination.getPlane() == location.getPlane() && destination.distanceTo(location) <= 1
+                    && destination.distanceTo(location) < destination.distanceTo(actionOrigin);
             }
             if (step.resultLocation != null)
             {
