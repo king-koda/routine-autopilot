@@ -55,6 +55,8 @@ Use **Add step(s) after → Wait** to open the wait builder. Choose **Duration**
 
 Groups combine checks with **All** or **Any**. Use **Not** on an individual check to negate it. Available checks include inventory, equipment and bank quantities, location, nearby NPCs and objects, and open interfaces. Select a tile, NPC or object in game, or search the named interface list. Location and nearby checks support a radius in tiles. Existing skill and Slayer checks remain supported. Bank checks require an open bank. When a value is unavailable, guidance waits for it instead of guessing. Use Next to move on manually when necessary.
 
+On an If step, each location check shows its selected tile and the edge of its radius in a distinct colour. The tile label includes the check number and radius.
+
 **Game message** checks look for text contained in a recent game message, ignoring case and formatting. **Sound played** checks match a sound ID from recent game sound events. Use **Capture next sound** to identify an ID, or enter it directly. Background sounds can also be captured. Set the time window to 1–300 seconds. Events are kept locally in memory while logged in, and checks can match the same event more than once until it expires. Player chat is excluded.
 
 Record a routine first, then select a step and use **Add condition after**. Build and save the condition, then use the record icon on the empty If block. Hover over it for **Record steps inside If**. Once the block contains steps, use **Add step(s) after** on a step inside it. You can also drag a step above the End If row.
@@ -123,6 +125,7 @@ The root package contains the RuneLite plugin and configuration. Feature package
 
 
 Use `./gradlew run` or `./gradlew runClient` to launch the development client. Add `-PdebugClient` for debug logging. Gradle stays on the run task until you close RuneLite.
+Launching again replaces the previous development client from the same checkout. Other RuneLite installations are left alone.
 
 Run `./gradlew test` to execute the tests. The project targets Java 11 and uses RuneLite 1.13.10.
 GitHub Actions runs `./gradlew build` on pushes and pull requests using Java 11.

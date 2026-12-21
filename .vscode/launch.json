@@ -7,7 +7,7 @@
       "request": "launch",
       "mainClass": "com.routineautopilot.RoutineAutopilotLauncher",
       "projectName": "routine-autopilot",
-      "vmArgs": "-ea -Dapple.awt.application.name=RuneLite"
+      "vmArgs": "-ea -Dapple.awt.application.name=RuneLite -DroutineAutopilot.clientPidFile=\"${workspaceFolder}/.gradle/routine-autopilot-client.pid\""
     }
   ]
 }

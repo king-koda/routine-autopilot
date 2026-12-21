@@ -42,6 +42,7 @@ tasks.register('run', JavaExec) {
     }
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.routineautopilot.RoutineAutopilotLauncher'
+    systemProperty 'routineAutopilot.clientPidFile', file('.gradle/routine-autopilot-client.pid').absolutePath
     enableAssertions = true
     args '--developer-mode'
     if (providers.gradleProperty('debugClient').isPresent()) {
