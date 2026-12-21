@@ -1,5 +1,11 @@
 # Follow-up work
 
+## Before release
+
+- [ ] Configure the community routine marketplace repository and public submission catalog.
+- [ ] Test marketplace search, importing shared routines, and the GitHub connection notice in the client.
+- [ ] Verify routine and subroutine recording share the live preview, pause/edit, resume and save flow in game.
+
 ## Config flexibility
 
 - [ ] Organise RuneLite configuration into sensible groups by feature or activity.
