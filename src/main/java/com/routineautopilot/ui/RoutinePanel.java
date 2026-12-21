@@ -283,15 +283,15 @@ public class RoutinePanel extends PluginPanel
         List<Routine> subroutines = routines.stream().filter(routine -> routine.isSubroutine)
             .collect(java.util.stream.Collectors.toList());
         addSectionTitle(sections, "Routines", SidebarIcon.Symbol.INVENTORY);
-        addRecordButton(sections, "Record New Routine", false);
+        addRecordButton(sections, "Record New", false);
         addRoutineSection(sections, RoutineSection.FAVOURITES, RoutineCollections.favourites(routinesOnly));
         addRoutineSection(sections, RoutineSection.RECENT, RoutineCollections.recent(routinesOnly));
         addRoutineSection(sections, RoutineSection.MOST_USED, RoutineCollections.mostUsed(routinesOnly));
         addRoutineSection(sections, RoutineSection.RECORDED, RoutineCollections.recorded(routinesOnly));
         sections.add(Box.createVerticalStrut(8));
         addSectionTitle(sections, "Subroutines", SidebarIcon.Symbol.SUBROUTINE);
-        addRecordButton(sections, "Record New Subroutine", true);
-        addSectionButton(sections, styledButton("Extract Subroutine", SidebarIcon.Symbol.EXTRACT,
+        addRecordButton(sections, "Record New", true);
+        addSectionButton(sections, styledButton("Extract Subroutine from Routine", SidebarIcon.Symbol.EXTRACT,
             new Color(94, 79, 48), new Color(237, 216, 166), () -> extractSubroutine(routines)));
         addRoutineSection(sections, RoutineSection.SUBROUTINE_FAVOURITES, RoutineCollections.favourites(subroutines));
         addRoutineSection(sections, RoutineSection.SUBROUTINE_RECENT, RoutineCollections.recent(subroutines));
@@ -329,6 +329,7 @@ public class RoutinePanel extends PluginPanel
         SidebarButton heading = new SidebarButton(title + " (" + imports.size() + ")",
             isExpanded ? SidebarIcon.Symbol.COLLAPSE : SidebarIcon.Symbol.EXPAND, BUTTON_BACKGROUND, TEXT);
         heading.setHorizontalAlignment(JButton.LEFT);
+        heading.setFont(heading.getFont().deriveFont(java.awt.Font.BOLD, 16f));
         heading.setAlignmentX(LEFT_ALIGNMENT);
         heading.setMaximumSize(new Dimension(Integer.MAX_VALUE, heading.getPreferredSize().height));
         heading.addActionListener(event ->
