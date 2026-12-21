@@ -14,6 +14,11 @@ class SceneLabels
 
     static void drawCentered(Graphics2D graphics, String text, int centerX, int topY)
     {
+        drawCentered(graphics, text, centerX, topY, TEXT_COLOR);
+    }
+
+    static void drawCentered(Graphics2D graphics, String text, int centerX, int topY, Color textColor)
+    {
         if (text == null || text.isEmpty())
         {
             return;
@@ -22,7 +27,7 @@ class SceneLabels
         int textX = centerX - metrics.stringWidth(text) / 2;
         graphics.setColor(BACKGROUND);
         graphics.fillRoundRect(textX - 4, topY - 2, metrics.stringWidth(text) + 8, metrics.getHeight() + 4, 4, 4);
-        graphics.setColor(TEXT_COLOR);
+        graphics.setColor(textColor);
         graphics.drawString(text, textX, topY + metrics.getAscent());
     }
 

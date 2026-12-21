@@ -39,7 +39,7 @@ class KillStepEditor
         Consumer<RoutineStep> onSave)
     {
         JSpinner count = new JSpinner(new SpinnerNumberModel(draft.requiredKills, 1, 10000, 1));
-        JCheckBox useSlayerRemaining = new JCheckBox("Use remaining Slayer task count", draft.useSlayerRemaining);
+        JCheckBox useSlayerRemaining = new JCheckBox("", draft.useSlayerRemaining);
         count.setEnabled(!draft.useSlayerRemaining);
         useSlayerRemaining.addActionListener(event -> count.setEnabled(!useSlayerRemaining.isSelected()));
 
@@ -54,16 +54,12 @@ class KillStepEditor
         fields.add(new JLabel(draft.targetId > 0 ? String.valueOf(draft.targetId) : "—"));
         fields.add(new JLabel("Kill count"));
         fields.add(count);
+        fields.add(new JLabel("Manual Confirmation Required:"));
+        fields.add(manualResolution);
+        fields.add(new JLabel("Use remaining Slayer task count:"));
+        fields.add(useSlayerRemaining);
         JPanel panel = new JPanel(new BorderLayout(0, 6));
         panel.add(fields, BorderLayout.CENTER);
-        JPanel choices = new JPanel();
-        choices.setLayout(new javax.swing.BoxLayout(choices, javax.swing.BoxLayout.Y_AXIS));
-        JPanel manualConfirmation = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
-        manualConfirmation.add(new JLabel("Manual Confirmation Required:"));
-        manualConfirmation.add(manualResolution);
-        choices.add(manualConfirmation);
-        choices.add(useSlayerRemaining);
-        panel.add(choices, BorderLayout.SOUTH);
 
         String[] options = {"Select NPC", "Save", "Cancel"};
         int result = JOptionPane.showOptionDialog(parent, panel, "Kill NPC step",

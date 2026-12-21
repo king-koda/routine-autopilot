@@ -36,6 +36,10 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 public class RoutineOverlay extends Overlay
 {
     private static final Color ROUTE_COLOR = new Color(255, 190, 65, 220);
+    private static final Color[] CONDITION_COLORS = {
+        new Color(255, 190, 65), new Color(75, 210, 255), new Color(235, 110, 220),
+        new Color(100, 230, 145), new Color(170, 145, 255), new Color(255, 125, 95)
+    };
     private final Client client;
     private final RoutineAutopilotPlugin plugin;
     private final SceneRouteFinder routeFinder = new SceneRouteFinder();
@@ -407,31 +411,82 @@ public class RoutineOverlay extends Overlay
         }
     }
 
-    private void drawConditionLocations(Graphics2D graphics, RoutineCondition condition, int depth)
+    private int drawConditionLocations(Graphics2D graphics, RoutineCondition condition, int locationIndex)
     {
-        if (condition == null || depth > 5)
+        if (condition == null)
         {
-            return;
+            return locationIndex;
         }
-        if (condition.kind == RoutineCondition.Kind.LOCATION && condition.plane == client.getPlane())
+        if (condition.kind == RoutineCondition.Kind.LOCATION)
         {
-            WorldPoint location = new WorldPoint(condition.x, condition.y, condition.plane);
-            LocalPoint local = LocalPoint.fromWorld(client, location);
-            Polygon tile = local == null ? null : Perspective.getCanvasTilePoly(client, local);
-            if (tile != null)
+            Color color = CONDITION_COLORS[locationIndex % CONDITION_COLORS.length];
+            if (condition.plane == client.getPlane())
             {
-                graphics.setColor(ROUTE_COLOR);
-                graphics.setStroke(new BasicStroke(2));
-                graphics.draw(tile);
+                drawLocationRadius(graphics, condition, color, locationIndex + 1);
             }
+            return locationIndex + 1;
         }
         if (condition.isGroup() && condition.children != null)
         {
             for (RoutineCondition child : condition.children)
             {
-                drawConditionLocations(graphics, child, depth + 1);
+                locationIndex = drawConditionLocations(graphics, child, locationIndex);
             }
         }
+        return locationIndex;
+    }
+
+    private void drawLocationRadius(Graphics2D graphics, RoutineCondition condition, Color color, int number)
+    {
+        int radius = Math.max(0, Math.min(32, condition.radius));
+        Graphics2D locationGraphics = (Graphics2D) graphics.create();
+        try
+        {
+            locationGraphics.setStroke(new BasicStroke(2));
+            for (int x = -radius; x <= radius; x++)
+            {
+                for (int y = -radius; y <= radius; y++)
+                {
+                    // WorldPoint distance uses the square (Chebyshev) radius.
+                    if (!isConditionRadiusEdge(x, y, radius))
+                    {
+                        continue;
+                    }
+                    Polygon tile = conditionTile(condition.x + x, condition.y + y, condition.plane);
+                    if (tile != null)
+                    {
+                        locationGraphics.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 45));
+                        locationGraphics.fill(tile);
+                        locationGraphics.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 175));
+                        locationGraphics.draw(tile);
+                    }
+                }
+            }
+            Polygon center = conditionTile(condition.x, condition.y, condition.plane);
+            if (center != null)
+            {
+                locationGraphics.setColor(color);
+                locationGraphics.fill(center);
+                Rectangle bounds = center.getBounds();
+                SceneLabels.drawCentered(locationGraphics, number + " · r=" + radius,
+                    (int) bounds.getCenterX(), bounds.y - locationGraphics.getFontMetrics().getHeight() - 4, color);
+            }
+        }
+        finally
+        {
+            locationGraphics.dispose();
+        }
+    }
+
+    private Polygon conditionTile(int x, int y, int plane)
+    {
+        LocalPoint local = LocalPoint.fromWorld(client, new WorldPoint(x, y, plane));
+        return local == null ? null : Perspective.getCanvasTilePoly(client, local);
+    }
+
+    static boolean isConditionRadiusEdge(int offsetX, int offsetY, int radius)
+    {
+        return radius >= 0 && Math.max(Math.abs(offsetX), Math.abs(offsetY)) == radius;
     }
 
     private NPC findNpc(RoutineStep step)
