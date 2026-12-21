@@ -128,6 +128,37 @@ public class RoutineShareCodecTest
     }
 
     @Test
+    public void preservesNameOnlyAndIconOnlyCategories()
+    {
+        RoutineCategory named = new RoutineCategory();
+        named.id = "named";
+        named.name = "Daily";
+        RoutineCategory iconOnly = new RoutineCategory();
+        iconOnly.id = "icon";
+        iconOnly.name = "";
+        iconOnly.icon = "FOLDER";
+        Routine first = new Routine();
+        first.name = "First";
+        first.categoryId = named.id;
+        Routine second = new Routine();
+        second.name = "Second";
+        second.categoryId = iconOnly.id;
+        RoutineStep step = new RoutineStep();
+        step.type = StepType.OTHER;
+        first.steps.add(step);
+        second.steps.add(step);
+
+        String code = RoutineShareCodec.exportCollection(java.util.Arrays.asList(first, second),
+            java.util.Arrays.asList(named, iconOnly), gson);
+        java.util.List<RoutineCategory> categories = RoutineShareCodec.importCollection(code, gson).categories;
+
+        assertTrue(categories.get(0).hasName());
+        assertFalse(categories.get(0).hasIcon());
+        assertFalse(categories.get(1).hasName());
+        assertTrue(categories.get(1).hasIcon());
+    }
+
+    @Test
     public void preservesStructuredStepsWithoutSharingLocalLoopPreference()
     {
         Routine routine = new Routine();

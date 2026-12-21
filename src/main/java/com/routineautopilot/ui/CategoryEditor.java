@@ -33,8 +33,17 @@ class CategoryEditor
         fields.add(nameField, BorderLayout.NORTH);
         JPanel icons = new JPanel(new GridLayout(0, 5, 4, 4));
         ButtonGroup selection = new ButtonGroup();
-        SidebarIcon.Symbol[] selectedIcon = {category.iconSymbol()};
+        SidebarIcon.Symbol[] selectedIcon = {category.icon == null ? null : category.iconSymbol()};
         int[] selectedItem = {category.itemIconId};
+        JToggleButton noIcon = new JToggleButton("None");
+        noIcon.setSelected(selectedIcon[0] == null && selectedItem[0] <= 0);
+        noIcon.addActionListener(event ->
+        {
+            selectedIcon[0] = null;
+            selectedItem[0] = -1;
+        });
+        selection.add(noIcon);
+        icons.add(noIcon);
         JButton chooseItem = new JButton(selectedItem[0] > 0 ? "Change item icon" : "Choose item icon");
         for (SidebarIcon.Symbol symbol : ICONS)
         {
@@ -65,15 +74,23 @@ class CategoryEditor
         });
         iconField.add(chooseItem, BorderLayout.SOUTH);
         fields.add(iconField, BorderLayout.CENTER);
-        int result = JOptionPane.showConfirmDialog(parent, fields,
-            category.id == null ? "New category" : "Edit category", JOptionPane.OK_CANCEL_OPTION,
-            JOptionPane.PLAIN_MESSAGE);
-        if (result != JOptionPane.OK_OPTION)
+        while (true)
         {
-            return false;
+            int result = JOptionPane.showConfirmDialog(parent, fields,
+                category.id == null ? "New category" : "Edit category", JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE);
+            if (result != JOptionPane.OK_OPTION)
+            {
+                return false;
+            }
+            if (!name.getText().trim().isEmpty() || selectedIcon[0] != null || selectedItem[0] > 0)
+            {
+                break;
+            }
+            JOptionPane.showMessageDialog(parent, "Choose an icon or enter a category name.");
         }
         category.name = name.getText().trim();
-        category.icon = selectedIcon[0].name();
+        category.icon = selectedIcon[0] == null ? null : selectedIcon[0].name();
         category.itemIconId = selectedItem[0];
         return true;
     }

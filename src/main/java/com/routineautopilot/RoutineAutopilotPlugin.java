@@ -88,6 +88,7 @@ public class RoutineAutopilotPlugin extends Plugin
         () -> config.teleportDiagnostics());
     private final java.util.Map<String, SuggestedActionProgress> suggestedActionProgress = new java.util.HashMap<>();
     private RoutineStore store;
+    private volatile SavedImport previewImport;
     private RoutinePanel panel;
     private NavigationButton navigation;
     private Routine replacementRoutine;
@@ -110,9 +111,7 @@ public class RoutineAutopilotPlugin extends Plugin
     {
         keyManager.registerKeyListener(dialogueKeyboard);
         store = new RoutineStore(configManager, gson);
-        guide.setSubroutineLookup(id -> store.load().stream()
-            .filter(routine -> routine.isSubroutine && java.util.Objects.equals(routine.id, id))
-            .findFirst().orElse(null));
+        guide.setSubroutineLookup(this::findLinkedSubroutine);
         panel = new RoutinePanel(this);
         navigation = NavigationButton.builder().tooltip("Routine Autopilot")
             .icon(RoutineNavigationIcon.create()).priority(7).panel(panel).build();
@@ -475,6 +474,58 @@ public class RoutineAutopilotPlugin extends Plugin
         return store.loadImports();
     }
 
+    private Routine findLinkedSubroutine(String id)
+    {
+        SavedImport currentImport = previewImport;
+        List<Routine> routines = currentImport == null ? store.load() : currentImport.routines;
+        return routines.stream().filter(routine -> routine.isSubroutine && java.util.Objects.equals(routine.id, id))
+            .findFirst().orElse(null);
+    }
+
+    public boolean isImportPreview()
+    {
+        return previewImport != null;
+    }
+
+    public void startImportPreview(SavedImport saved, Routine routine)
+    {
+        clientThread.invokeLater(() ->
+        {
+            recorder.stop();
+            clearReplacement();
+            previewImport = saved;
+            guide.start(routine);
+            refreshPanel();
+        });
+    }
+
+    public void deleteImportedRoutine(String importId, String routineId)
+    {
+        clientThread.invokeLater(() ->
+        {
+            List<SavedImport> imports = store.loadImports();
+            SavedImport saved = imports.stream().filter(entry -> java.util.Objects.equals(entry.id, importId))
+                .findFirst().orElse(null);
+            if (saved == null)
+            {
+                return;
+            }
+            Routine referencingRoutine = saved.routines.stream()
+                .filter(routine -> !java.util.Objects.equals(routine.id, routineId))
+                .filter(routine -> routine.steps.stream().anyMatch(step -> step.type == StepType.SUBROUTINE_LINK
+                    && java.util.Objects.equals(step.linkedSubroutineId, routineId)))
+                .findFirst().orElse(null);
+            if (referencingRoutine != null)
+            {
+                showMessage("This entry is linked from " + referencingRoutine.name + ". Delete the referencing entry first.");
+                return;
+            }
+            saved.routines.removeIf(routine -> java.util.Objects.equals(routine.id, routineId));
+            store.saveImports(imports);
+            refreshPanel();
+        });
+    }
+
     public void updateImport(String id, boolean isFavourite, boolean isOpened, boolean isDeleted)
     {
         clientThread.invokeLater(() ->
@@ -559,7 +610,7 @@ public class RoutineAutopilotPlugin extends Plugin
                 categories.add(category);
             }
             category.name = name;
-            category.icon = icon.name();
+            category.icon = icon == null ? null : icon.name();
             category.itemIconId = itemIconId;
             store.saveCategories(categories);
             refreshPanel();
@@ -992,6 +1043,7 @@ public class RoutineAutopilotPlugin extends Plugin
     {
         clientThread.invokeLater(() ->
         {
+            previewImport = null;
             recorder.stop();
             clearReplacement();
             recordRoutineUse(routine);
@@ -1219,6 +1271,7 @@ public class RoutineAutopilotPlugin extends Plugin
     {
         clientThread.invokeLater(() ->
         {
+            previewImport = null;
             recorder.stop();
             clearReplacement();
             recordRoutineUse(routine);
@@ -1280,6 +1333,7 @@ public class RoutineAutopilotPlugin extends Plugin
         clientThread.invokeLater(() ->
         {
             guide.stop();
+            previewImport = null;
             refreshPanel();
         });
     }
@@ -1439,6 +1493,7 @@ public class RoutineAutopilotPlugin extends Plugin
         {
             RoutineGuide suggestedGuide = new RoutineGuide(() -> config.walkingClickTolerance(), conditionEvents,
                 () -> config.teleportDiagnostics());
+            suggestedGuide.setSubroutineLookup(this::findLinkedSubroutine);
             SuggestedActionProgress progress = SuggestedActionProgress.track(suggestedGuide, routine,
                 RoutineSuggestionMatches.firstRecordedAction(routine), client, event);
             if (progress != null)

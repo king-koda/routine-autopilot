@@ -103,7 +103,6 @@ public class RoutinePanel extends PluginPanel
     private int extractionEndIndex = -1;
     private int extractionSelectedIndex = -1;
     private boolean isChoosingExtractionEnd;
-    private javax.swing.JTextField extractionName;
     private javax.swing.JComboBox<RoutineCategory> extractionCategory;
     private SidebarButton extractionSaveButton;
     private int selectedPlaybackIndex = -1;
@@ -152,6 +151,10 @@ public class RoutinePanel extends PluginPanel
         else if (isExtractingSubroutine)
         {
             showExtractionPage();
+        }
+        else if (guide.getRoutine() != null && plugin.isImportPreview())
+        {
+            showImportPlayback(guide);
         }
         else if (guide.getRoutine() != null)
         {
@@ -322,6 +325,7 @@ public class RoutinePanel extends PluginPanel
     }
 
     private final java.util.Set<String> expandedImportSections = new java.util.HashSet<>();
+    private final java.util.Set<String> expandedImportItems = new java.util.HashSet<>();
 
     private void addImportSection(JPanel sections, String title, List<SavedImport> imports)
     {
@@ -352,33 +356,166 @@ public class RoutinePanel extends PluginPanel
         }
         for (SavedImport saved : imports)
         {
-            JPanel card = new SidebarCard(new BorderLayout(3, 5), CARD_BACKGROUND, CARD_BORDER);
-            card.add(heading(saved.name), BorderLayout.CENTER);
+            JPanel card = createVerticalPanel();
+            String importKey = "import:" + saved.id;
+            addImportBrowserToggle(card, importKey, saved.name, () ->
+                plugin.updateImport(saved.id, saved.isFavourite, true, false));
+            if (!expandedImportItems.contains(importKey))
+            {
+                sections.add(card);
+                sections.add(Box.createVerticalStrut(5));
+                continue;
+            }
             JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
             actions.setOpaque(false);
-            addIconButton(actions, SidebarIcon.Symbol.IMPORT, "Open import", GOLD, () -> openSavedImport(saved));
+            addIconButton(actions, SidebarIcon.Symbol.IMPORT, "Add to library", GOLD, () -> plugin.consumeImport(saved.id));
             addIconButton(actions, saved.isFavourite ? SidebarIcon.Symbol.STAR_FILLED : SidebarIcon.Symbol.STAR,
                 "Toggle favourite", GOLD, () -> plugin.updateImport(saved.id, !saved.isFavourite, false, false));
             addIconButton(actions, SidebarIcon.Symbol.DELETE, "Delete import", DANGER,
-                () -> plugin.updateImport(saved.id, false, false, true));
-            card.add(actions, BorderLayout.SOUTH);
+                () ->
+                {
+                    if (JOptionPane.showConfirmDialog(this, "Delete this saved import?", "Delete import",
+                        JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION)
+                    {
+                        plugin.updateImport(saved.id, false, false, true);
+                    }
+                });
+            card.add(actions);
+            JPanel contents = createVerticalPanel();
+            contents.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
+            addImportedFolder(contents, saved, false);
+            addImportedFolder(contents, saved, true);
+            card.add(contents);
             sections.add(card);
             sections.add(Box.createVerticalStrut(5));
         }
     }
 
-    private void openSavedImport(SavedImport saved)
+    private void addImportBrowserToggle(JPanel parent, String key, String name, Runnable onExpand)
     {
-        plugin.updateImport(saved.id, saved.isFavourite, true, false);
-        String contents = saved.routines.stream().map(routine ->
-            (routine.isSubroutine ? "Subroutine · " : "Routine · ") + routine.name)
-            .collect(java.util.stream.Collectors.joining("\n"));
-        int result = JOptionPane.showOptionDialog(this, new javax.swing.JScrollPane(new javax.swing.JTextArea(contents, 10, 28)),
-            saved.name, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null,
-            new String[]{"Add to Library", "Close"}, "Add to Library");
-        if (result == 0)
+        boolean isExpanded = expandedImportItems.contains(key);
+        SidebarButton button = new SidebarButton(name, isExpanded ? SidebarIcon.Symbol.COLLAPSE : SidebarIcon.Symbol.EXPAND,
+            BUTTON_BACKGROUND, TEXT);
+        button.setToolTipText(isExpanded ? "Collapse " + name : "Expand " + name);
+        button.setHorizontalAlignment(JButton.LEFT);
+        button.setAlignmentX(LEFT_ALIGNMENT);
+        button.setMaximumSize(new Dimension(Integer.MAX_VALUE, button.getPreferredSize().height));
+        button.addActionListener(event ->
         {
-            plugin.consumeImport(saved.id);
+            if (isExpanded)
+            {
+                expandedImportItems.remove(key);
+            }
+            else
+            {
+                expandedImportItems.add(key);
+                onExpand.run();
+            }
+            refresh(false, lastGuide, lastRoutines);
+        });
+        parent.add(button);
+        parent.add(Box.createVerticalStrut(4));
+    }
+
+    private void addImportedFolder(JPanel parent, SavedImport saved, boolean isSubroutine)
+    {
+        List<Routine> routines = saved.routines.stream().filter(routine -> routine.isSubroutine == isSubroutine)
+            .collect(java.util.stream.Collectors.toList());
+        String folderKey = saved.id + ":folder:" + isSubroutine;
+        addImportBrowserToggle(parent, folderKey, (isSubroutine ? "Subroutines" : "Routines") + " (" + routines.size() + ")",
+            () -> {});
+        if (!expandedImportItems.contains(folderKey))
+        {
+            return;
+        }
+        JPanel entries = createVerticalPanel();
+        entries.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
+        for (Routine routine : routines)
+        {
+            String routineKey = saved.id + ":routine:" + routine.id;
+            addImportBrowserToggle(entries, routineKey, routine.name + " (" + routine.steps.size() + " steps)", () -> {});
+            if (!expandedImportItems.contains(routineKey))
+            {
+                continue;
+            }
+            JPanel details = createVerticalPanel();
+            details.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
+            JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+            actions.setOpaque(false);
+            addIconButton(actions, SidebarIcon.Symbol.PLAY, "Play imported routine", GOLD,
+                () -> plugin.startImportPreview(saved, routine));
+            addIconButton(actions, SidebarIcon.Symbol.DELETE, "Delete imported routine", DANGER, () ->
+            {
+                if (JOptionPane.showConfirmDialog(this, "Remove this entry from the import?", "Delete entry",
+                    JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION)
+                {
+                    plugin.deleteImportedRoutine(saved.id, routine.id);
+                }
+            });
+            details.add(actions);
+            for (int index = 0; index < routine.steps.size(); index++)
+            {
+                details.add(createStepCard(routine.steps.get(index), index, false));
+                details.add(Box.createVerticalStrut(3));
+            }
+            entries.add(details);
+        }
+        parent.add(entries);
+    }
+
+    private void showImportPlayback(RoutineGuide guide)
+    {
+        Routine routine = guide.getRoutine();
+        JPanel header = createVerticalPanel();
+        JLabel title = heading(routine.name);
+        title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 20f));
+        title.setIcon(new SidebarIcon(routine.isSubroutine ? SidebarIcon.Symbol.SUBROUTINE : SidebarIcon.Symbol.INVENTORY, GOLD));
+        header.add(title);
+        header.add(subheading("Import preview · Read only"));
+        header.add(Box.createVerticalStrut(6));
+        JPanel controls = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+        controls.setOpaque(false);
+        addIconButton(controls, SidebarIcon.Symbol.PREVIOUS, "Previous step", TEXT, () -> plugin.changeStep(false));
+        addIconButton(controls, SidebarIcon.Symbol.NEXT, "Next step", TEXT, () -> plugin.changeStep(true));
+        addIconButton(controls, SidebarIcon.Symbol.STOP, "Stop preview", DANGER, plugin::stopGuide);
+        header.add(controls);
+        header.add(Box.createVerticalStrut(6));
+        add(header, BorderLayout.NORTH);
+
+        JPanel steps = createVerticalPanel();
+        JPanel currentRow = null;
+        for (int index = 0; index < routine.steps.size(); index++)
+        {
+            boolean isCurrent = index == guide.getStepIndex();
+            JPanel row = createStepCard(routine.steps.get(index), index, isCurrent);
+            int stepIndex = index;
+            java.awt.event.MouseAdapter jump = new java.awt.event.MouseAdapter()
+            {
+                @Override
+                public void mouseClicked(java.awt.event.MouseEvent event)
+                {
+                    plugin.jumpToStep(routine, stepIndex);
+                }
+            };
+            row.addMouseListener(jump);
+            for (java.awt.Component child : row.getComponents())
+            {
+                child.addMouseListener(jump);
+            }
+            steps.add(row);
+            steps.add(Box.createVerticalStrut(4));
+            if (isCurrent)
+            {
+                currentRow = row;
+            }
+        }
+        stepScroll.setViewportView(steps);
+        add(stepScroll, BorderLayout.CENTER);
+        JPanel selected = currentRow;
+        if (selected != null)
+        {
+            SwingUtilities.invokeLater(() -> selected.scrollRectToVisible(
+                new java.awt.Rectangle(0, 0, selected.getWidth(), selected.getHeight())));
         }
     }
 
@@ -414,7 +551,7 @@ public class RoutinePanel extends PluginPanel
         RoutineCategory category = new RoutineCategory();
         if (CategoryEditor.edit(this, category, plugin.getItemManager()))
         {
-            plugin.saveCategory(null, category.name, category.iconSymbol(), category.itemIconId, isSubroutine);
+            plugin.saveCategory(null, category.name, category.selectedIcon(), category.itemIconId, isSubroutine);
         }
     }
 
@@ -461,11 +598,6 @@ public class RoutinePanel extends PluginPanel
     {
         extractionSource = source;
         resetExtractionRange();
-        extractionName = new javax.swing.JTextField();
-        extractionName.setBackground(new Color(34, 33, 30));
-        extractionName.setForeground(TEXT);
-        extractionName.setCaretColor(CURRENT_ACCENT);
-        extractionName.setFont(extractionName.getFont().deriveFont(16f));
         extractionCategory = new javax.swing.JComboBox<>();
         extractionCategory.setFont(extractionCategory.getFont().deriveFont(16f));
         extractionCategory.setBackground(BUTTON_BACKGROUND);
@@ -480,16 +612,14 @@ public class RoutinePanel extends PluginPanel
         }
         extractionCategory.setRenderer((items, category, index, isSelected, hasFocus) ->
         {
-            java.awt.Component label = new javax.swing.DefaultListCellRenderer().getListCellRendererComponent(items,
-                category == null ? "Uncategorised" : category.displayName(), index, isSelected, hasFocus);
+            JLabel label = (JLabel) new javax.swing.DefaultListCellRenderer().getListCellRendererComponent(items,
+                category == null ? "Uncategorised" : category.hasName() ? category.name : "", index, isSelected, hasFocus);
+            if (category != null)
+            {
+                applyCategoryIcon(label, category);
+            }
             label.setFont(extractionCategory.getFont());
             return label;
-        });
-        extractionName.getDocument().addDocumentListener(new javax.swing.event.DocumentListener()
-        {
-            public void insertUpdate(javax.swing.event.DocumentEvent event) { updateExtractionSaveButton(); }
-            public void removeUpdate(javax.swing.event.DocumentEvent event) { updateExtractionSaveButton(); }
-            public void changedUpdate(javax.swing.event.DocumentEvent event) { updateExtractionSaveButton(); }
         });
         isExtractingSubroutine = true;
         displayedRoutineId = null;
@@ -509,13 +639,13 @@ public class RoutinePanel extends PluginPanel
         SidebarCard form = new SidebarCard(new BorderLayout(), CARD_BACKGROUND, CARD_BORDER);
         JPanel header = createVerticalPanel();
         header.setOpaque(false);
-        JLabel title = new JLabel("Extract subroutine",
-            new SidebarIcon(SidebarIcon.Symbol.SUBROUTINE, CURRENT_ACCENT), JLabel.LEFT);
+        JLabel title = new JLabel("Extract Subroutine",
+            new SidebarIcon(SidebarIcon.Symbol.EXTRACT, GOLD), JLabel.LEFT);
         title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 20f));
         title.setForeground(TEXT);
         header.add(title);
         JLabel help = new JLabel("Select the first and last steps to copy.");
-        help.setFont(help.getFont().deriveFont(14f));
+        help.setFont(help.getFont().deriveFont(16f));
         help.setForeground(MUTED);
         header.add(help);
         header.add(Box.createVerticalStrut(8));
@@ -547,16 +677,14 @@ public class RoutinePanel extends PluginPanel
         });
         header.add(extractionFieldLabel("Source routine"));
         header.add(source);
-        header.add(extractionFieldLabel("Subroutine name"));
-        header.add(extractionName);
         header.add(extractionFieldLabel("Category"));
         header.add(extractionCategory);
         header.add(Box.createVerticalStrut(9));
 
         JLabel range = new JLabel(extractionStartIndex < 0 ? "No steps selected"
             : isChoosingExtractionEnd ? "Select the last step, or save one step"
-            : "Steps " + (extractionStartIndex + 1) + "–" + (extractionEndIndex + 1)
-                + " · " + (extractionEndIndex - extractionStartIndex + 1) + " selected");
+            : "Steps " + (extractionStartIndex + 1) + " to " + (extractionEndIndex + 1)
+                + " (" + (extractionEndIndex - extractionStartIndex + 1) + " selected)");
         range.setForeground(CURRENT_ACCENT);
         range.setFont(range.getFont().deriveFont(java.awt.Font.BOLD, 15f));
         header.add(range);
@@ -564,7 +692,7 @@ public class RoutinePanel extends PluginPanel
 
         JPanel actions = new JPanel(new GridLayout(1, 2, 3, 0));
         actions.setOpaque(false);
-        extractionSaveButton = styledButton("Save copy", SidebarIcon.Symbol.SUBROUTINE,
+        extractionSaveButton = styledButton("Extract", SidebarIcon.Symbol.EXTRACT,
             BUTTON_BACKGROUND, GOLD, this::saveExtractedSubroutine);
         actions.add(extractionSaveButton);
         actions.add(styledButton("Cancel", SidebarIcon.Symbol.DELETE, BUTTON_BACKGROUND, TEXT, () ->
@@ -595,7 +723,7 @@ public class RoutinePanel extends PluginPanel
     {
         JLabel label = new JLabel(text);
         label.setForeground(TEXT);
-        label.setFont(label.getFont().deriveFont(java.awt.Font.BOLD, 14f));
+        label.setFont(label.getFont().deriveFont(java.awt.Font.BOLD, 16f));
         label.setBorder(BorderFactory.createEmptyBorder(7, 0, 3, 0));
         return label;
     }
@@ -626,7 +754,7 @@ public class RoutinePanel extends PluginPanel
         {
             boolean isCompleteRange = extractionStartIndex >= 0 && ConditionalBlocks.isBalanced(
                 extractionSource.steps.subList(extractionStartIndex, extractionEndIndex + 1));
-            extractionSaveButton.setEnabled(isCompleteRange && !extractionName.getText().trim().isEmpty());
+            extractionSaveButton.setEnabled(isCompleteRange);
             extractionSaveButton.setToolTipText(isCompleteRange || extractionStartIndex < 0
                 ? null : "Include both IF and End IF in the range");
         }
@@ -634,13 +762,19 @@ public class RoutinePanel extends PluginPanel
 
     private void saveExtractedSubroutine()
     {
-        if (extractionStartIndex < 0 || extractionName.getText().trim().isEmpty())
+        if (extractionStartIndex < 0)
+        {
+            return;
+        }
+        String name = (String) JOptionPane.showInputDialog(this, "Name:", "Extract Subroutine",
+            JOptionPane.PLAIN_MESSAGE, null, null, null);
+        if (name == null || name.trim().isEmpty())
         {
             return;
         }
         RoutineCategory category = (RoutineCategory) extractionCategory.getSelectedItem();
         plugin.extractSubroutine(extractionSource, extractionStartIndex, extractionEndIndex,
-            extractionName.getText().trim(), category == null ? null : category.id, routine ->
+            name.trim(), category == null ? null : category.id, routine ->
             {
                 isExtractingSubroutine = false;
                 extractionReturnRoutine = null;
@@ -714,7 +848,7 @@ public class RoutinePanel extends PluginPanel
         JPanel header = new JPanel(new BorderLayout(3, 0));
         header.setOpaque(false);
         RoutineCategory displayedCategory = categoriesById.get(categoryId);
-        String categoryLabel = plugin.shouldShowCategoryNames()
+        String categoryLabel = plugin.shouldShowCategoryNames() && (displayedCategory == null || displayedCategory.hasName())
             ? name + " (" + categoryRoutines.size() + ")" : String.valueOf(categoryRoutines.size());
         SidebarButton toggle = new SidebarButton(categoryLabel,
             isExpanded ? SidebarIcon.Symbol.COLLAPSE : SidebarIcon.Symbol.EXPAND, CARD_BACKGROUND, TEXT);
@@ -751,7 +885,7 @@ public class RoutinePanel extends PluginPanel
                     RoutineCategory category = categoriesById.get(categoryId);
                     if (category != null && CategoryEditor.edit(this, category, plugin.getItemManager()))
                     {
-                        plugin.saveCategory(categoryId, category.name, category.iconSymbol(), category.itemIconId);
+                        plugin.saveCategory(categoryId, category.name, category.selectedIcon(), category.itemIconId);
                     }
                 });
                 javax.swing.JMenuItem delete = new javax.swing.JMenuItem("Delete category");
@@ -833,18 +967,34 @@ public class RoutinePanel extends PluginPanel
 
     private JLabel createCategoryIcon(RoutineCategory category, String name)
     {
-        SidebarIcon.Symbol symbol = category == null ? SidebarIcon.Symbol.FOLDER : category.iconSymbol();
-        JLabel icon = new JLabel(new SidebarIcon(symbol, GOLD));
-        if (category != null && category.itemIconId > 0)
+        JLabel icon = new JLabel();
+        if (category == null)
+        {
+            icon.setIcon(new SidebarIcon(SidebarIcon.Symbol.FOLDER, GOLD));
+        }
+        else
+        {
+            applyCategoryIcon(icon, category);
+        }
+        icon.setToolTipText(name);
+        return icon;
+    }
+
+    private void applyCategoryIcon(JLabel label, RoutineCategory category)
+    {
+        if (category.itemIconId > 0)
         {
             net.runelite.client.util.AsyncBufferedImage image = plugin.getItemManager().getImage(category.itemIconId);
             if (image != null)
             {
-                image.addTo(icon);
+                image.addTo(label);
             }
+            return;
         }
-        icon.setToolTipText(name);
-        return icon;
+        if (category.selectedIcon() != null)
+        {
+            label.setIcon(new SidebarIcon(category.selectedIcon(), GOLD));
+        }
     }
 
     private JPanel createRoutineCard(Routine routine)
@@ -1399,7 +1549,7 @@ public class RoutinePanel extends PluginPanel
                 {
                     boundaries.add(createExtractionBadge("START"));
                 }
-                if (index == extractionEndIndex && !isChoosingExtractionEnd)
+                if (index == extractionEndIndex && (!isChoosingExtractionEnd || index == routine.steps.size() - 1))
                 {
                     boundaries.add(createExtractionBadge("END"));
                 }

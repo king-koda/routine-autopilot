@@ -36,11 +36,18 @@ class SubroutinePicker extends SidebarColumn
     {
         final String id;
         final String name;
+        final RoutineCategory category;
 
         CategoryOption(String id, String name)
         {
+            this(id, name, null);
+        }
+
+        CategoryOption(String id, String name, RoutineCategory category)
+        {
             this.id = id;
             this.name = name;
+            this.category = category;
         }
 
         @Override
@@ -70,9 +77,31 @@ class SubroutinePicker extends SidebarColumn
         {
             if (category.isAvailableFor(true))
             {
-                categories.addItem(new CategoryOption(category.id, category.displayName()));
+                categories.addItem(new CategoryOption(category.id, category.hasName() ? category.name : "", category));
             }
         }
+        categories.setRenderer((items, option, index, isSelected, hasFocus) ->
+        {
+            JLabel label = (JLabel) new DefaultListCellRenderer().getListCellRendererComponent(items,
+                option == null ? "" : option.name, index, isSelected, hasFocus);
+            if (option != null && option.category != null)
+            {
+                RoutineCategory category = option.category;
+                if (category.itemIconId > 0)
+                {
+                    net.runelite.client.util.AsyncBufferedImage image = plugin.getItemManager().getImage(category.itemIconId);
+                    if (image != null)
+                    {
+                        image.addTo(label);
+                    }
+                }
+                else if (category.selectedIcon() != null)
+                {
+                    label.setIcon(new SidebarIcon(category.selectedIcon(), GOLD));
+                }
+            }
+            return label;
+        });
         categories.setBackground(BUTTON);
         categories.setForeground(TEXT);
         JTextField search = new JTextField();

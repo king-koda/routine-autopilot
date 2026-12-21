@@ -43,7 +43,7 @@ Click play on a routine card to follow and edit it in the same view. Select a st
 
 After recording an **Attack** NPC step, select it and click the sword icon for **Convert attack to kill step**. Choose the kill count or use the remaining Slayer task count. The target and any step condition are retained. Edit a kill step with the pencil icon, or use **Select NPC** to choose its target in the game.
 
-Use the star to favourite routines. The landing page also groups recent and frequently used routines. Under **Saved Routines** or **Saved Subroutines**, you can create categories, choose icons and drag entries to organise them. New categories belong to the section where you create them. Existing categories remain available in both sections. Category names are optional.
+Use the star to favourite routines. The landing page also groups recent and frequently used routines. Under **Saved Routines** or **Saved Subroutines**, you can create categories, choose icons and drag entries to organise them. New categories belong to the section where you create them. Existing categories remain available in both sections. Category names and icons are individually optional. Choose at least one.
 
 
 ### Conditions, waits and reusable subroutines
@@ -68,7 +68,7 @@ Teleport confirmation accepts a detected landing within 20 tiles of the recorded
 Selecting or editing a step leaves playback on its current step. Use **Jump to step** to move playback there deliberately.
 If teleport playback gets stuck, enable **Teleport diagnostics** in the plugin settings and check the RuneLite log for the teleport click and landing checks. Disable it after troubleshooting.
 
-Drag steps in the playback view to reorder them. Browse favourite, recent, most used and saved subroutines under **Subroutines**. Use **Copy to subroutines** in playback to immediately create an uncategorised copy with the same name. The original remains in Saved Routines and can be edited independently. To copy only part of any routine or subroutine, open it in playback and select the **Extract steps as a subroutine** scissors button. You can also choose **Extract Subroutine from Routine** from the landing page and select a source. Click the first and last steps to copy and review the **START** and **END** badges and highlighted range. Click again to begin a new selection, or save after selecting one step. Enter a name and optionally choose a category before selecting **Save copy**. The original stays unchanged. Choose **Add Step(s) After → Insert Subroutine** to open the inline picker. Search names or filter by category, select a subroutine, and choose **Link Subroutine** to use its current saved steps whenever the link is entered. Choose **Copy Steps** for an independent copy, including any nested subroutines.
+Drag steps in the playback view to reorder them. Browse favourite, recent, most used and saved subroutines under **Subroutines**. Use **Copy to subroutines** in playback to immediately create an uncategorised copy with the same name. The original remains in Saved Routines and can be edited independently. To copy only part of any routine or subroutine, open it in playback and select the **Extract steps as a subroutine** scissors button. You can also choose **Extract Subroutine from Routine** from the landing page and select a source. Click the first and last steps to copy and review the **START** and **END** badges and highlighted range. Click again to begin a new selection, or save after selecting one step. Optionally choose a category, select **Extract**, then enter the subroutine name. The original stays unchanged. Choose **Add Step(s) After → Insert Subroutine** to open the inline picker. Search names or filter by category, select a subroutine, and choose **Link Subroutine** to use its current saved steps whenever the link is entered. Choose **Copy Steps** for an independent copy, including any nested subroutines.
 
 ### Looping
 
@@ -109,7 +109,7 @@ Use the import icon to paste a shared code. The export controls let you share in
 
 ## Sharing routines
 
-Use the export icon to copy a routine code. You can also export multiple routines or a whole category. Paste a received code into the import dialog and name the import. It appears under **Imports**. Open it and choose **Add to Library** to move its routines and subroutines into their saved sections. Linked subroutines are included automatically when exporting and their links are remapped on import. Names can be duplicated.
+Use the export icon to copy a routine code. You can also export multiple routines or a whole category. Paste a received code into the import dialog and name the import. It appears under **Imports**. Expand it to browse its Routines and Subroutines and their read-only steps. Play or delete individual entries, or use **Add to Library** to move the collection into its saved sections. Linked subroutines are included automatically when exporting and their links are remapped on import. Names can be duplicated.
 
 ### Routine Marketplace Browser
 

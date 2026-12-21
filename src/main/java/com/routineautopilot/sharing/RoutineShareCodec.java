@@ -148,7 +148,10 @@ public class RoutineShareCodec
                 String importedId = UUID.randomUUID().toString();
                 categoryIds.put(category.id, importedId);
                 category.id = importedId;
-                category.icon = category.iconSymbol().name();
+                if (category.selectedIcon() != null)
+                {
+                    category.icon = category.selectedIcon().name();
+                }
                 imported.categories.add(category);
             }
             Map<String, Routine> importedBySourceId = new HashMap<>();
