@@ -33,7 +33,7 @@ public class RoutineSuggestionPopup
         JPanel content = new JPanel(new BorderLayout(0, 8));
         content.setBackground(BACKGROUND);
         content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-        JLabel title = new JLabel("Matching routines");
+        JLabel title = new JLabel("Start a routine?");
         title.setForeground(GOLD);
         title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 18f));
         content.add(title, BorderLayout.NORTH);

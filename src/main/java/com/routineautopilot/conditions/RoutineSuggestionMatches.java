@@ -50,6 +50,17 @@ public class RoutineSuggestionMatches
         return null;
     }
 
+    public static boolean usesFirstAction(Routine routine)
+    {
+        if (routine == null || routine.isSubroutine || routine.isSuggestionSilenced || routine.suggestWhen != null
+            || routine.steps == null || routine.steps.isEmpty())
+        {
+            return false;
+        }
+        // An IF remains authoritative even if its condition is incomplete.
+        return routine.steps.get(0) != null && routine.steps.get(0).type != StepType.IF_CONDITION;
+    }
+
     public void reset()
     {
         previousMatches.clear();

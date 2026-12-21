@@ -11,6 +11,42 @@ import static org.junit.Assert.*;
 public class RoutineSuggestionMatchesTest
 {
     @Test
+    public void explicitAndLeadingConditionsTakePriorityOverTheFirstAction()
+    {
+        Routine routine = new Routine();
+        RoutineStep teleport = new RoutineStep();
+        teleport.type = StepType.WIDGET;
+        teleport.target = "Falador Teleport";
+        routine.steps.add(teleport);
+        assertTrue(RoutineSuggestionMatches.usesFirstAction(routine));
+
+        routine.suggestWhen = new RoutineCondition();
+        assertFalse(RoutineSuggestionMatches.usesFirstAction(routine));
+        routine.isSuggestionEnabled = false;
+        assertNull(RoutineSuggestionMatches.suggestionCondition(routine));
+        assertFalse(RoutineSuggestionMatches.usesFirstAction(routine));
+
+        routine.suggestWhen = null;
+        RoutineStep condition = new RoutineStep();
+        condition.type = StepType.IF_CONDITION;
+        routine.steps.add(0, condition);
+        assertFalse(RoutineSuggestionMatches.usesFirstAction(routine));
+        assertNull(RoutineSuggestionMatches.suggestionCondition(routine));
+    }
+
+    @Test
+    public void silencedAndReusableRoutinesNeverUseFirstActionSuggestions()
+    {
+        Routine routine = new Routine();
+        routine.steps.add(new RoutineStep());
+        routine.isSuggestionSilenced = true;
+        assertFalse(RoutineSuggestionMatches.usesFirstAction(routine));
+        routine.isSuggestionSilenced = false;
+        routine.isSubroutine = true;
+        assertFalse(RoutineSuggestionMatches.usesFirstAction(routine));
+    }
+
+    @Test
     public void usesTheFirstIfUnlessSuggestionsAreSilenced()
     {
         Routine routine = new Routine();

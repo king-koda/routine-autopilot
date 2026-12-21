@@ -88,6 +88,7 @@ For example, a herb run can require a particular seed, a herb sack and secateurs
 Use an **Any** group for alternative items.
 When you are idle, matching routines appear together in a selectable suggestion window.
 If a routine starts with an IF condition, that condition also suggests the routine when it becomes true. Choose **Never suggest** to silence the selected routine. Re-enable suggestions using the checkbox above its steps. Jumping to an IF shows its conditions beneath your character, including location coordinates and radius. Visible location tiles are outlined in the scene.
+Routines without a suggestion condition or leading IF can also be offered when you click their first recorded action. An explicit suggestion condition takes priority, followed by a leading IF. A first-action match never overrides either one. Repeated action prompts for the same routine are paused for 30 seconds.
 Dismiss it or start a selected routine. A rule can be disabled with its checkbox.
 Shared routines retain their conditions with suggestions disabled on import, so you can review
 and enable them yourself. The **Suggest matching routines** setting controls these prompts globally.

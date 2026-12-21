@@ -972,7 +972,7 @@ public class RoutinePanel extends PluginPanel
         controls.add(edit, BorderLayout.CENTER);
         boolean hasStartingCondition = routine.steps != null && !routine.steps.isEmpty()
             && routine.steps.get(0).type == StepType.IF_CONDITION;
-        if (routine.suggestWhen != null || hasStartingCondition)
+        if (routine.suggestWhen != null || hasStartingCondition || (routine.steps != null && !routine.steps.isEmpty()))
         {
             javax.swing.JCheckBox enabled = new javax.swing.JCheckBox();
             enabled.setOpaque(false);

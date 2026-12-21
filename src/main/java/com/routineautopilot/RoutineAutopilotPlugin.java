@@ -10,6 +10,7 @@ import com.routineautopilot.activities.SailingBountyAssignments;
 import com.routineautopilot.conditions.ConditionEvaluator;
 import com.routineautopilot.conditions.ConditionEvents;
 import com.routineautopilot.conditions.RoutineSuggestionMatches;
+import com.routineautopilot.conditions.RoutineStartActions;
 import com.routineautopilot.ui.RoutineSuggestionPopup;
 import com.routineautopilot.interaction.DialogueKeyboard;
 import com.routineautopilot.interaction.DialogueOutcomes;
@@ -87,6 +88,8 @@ public class RoutineAutopilotPlugin extends Plugin
     private volatile javax.swing.JDialog routineSuggestionPrompt;
     private volatile List<Routine> suggestionRoutines = java.util.Collections.emptyList();
     private final RoutineSuggestionMatches suggestionMatches = new RoutineSuggestionMatches();
+    private final java.util.Map<String, Long> lastActionSuggestions = new java.util.HashMap<>();
+    private static final long ACTION_SUGGESTION_COOLDOWN_MS = 30_000;
     private final java.util.Map<ActivityType, java.util.Set<String>> observedActivities =
         new java.util.EnumMap<>(ActivityType.class);
     private final java.util.Map<ActivityType, java.util.Set<String>> pendingActivities =
@@ -151,6 +154,7 @@ public class RoutineAutopilotPlugin extends Plugin
         clearActivitySuggestions();
         closeRoutineSuggestionPrompt();
         suggestionMatches.reset();
+        lastActionSuggestions.clear();
     }
 
     private BufferedImage createIcon()
@@ -1261,6 +1265,44 @@ public class RoutineAutopilotPlugin extends Plugin
         });
     }
 
+    private void checkActionSuggestions(MenuOptionClicked event)
+    {
+        if (!config.suggestMatchingRoutines() || client.getGameState() != GameState.LOGGED_IN
+            || recorder.isRecording() || guide.getRoutine() != null
+            || (slayerPrompt != null && slayerPrompt.isVisible())
+            || (activityPrompt != null && activityPrompt.isVisible())
+            || (routineSuggestionPrompt != null && routineSuggestionPrompt.isVisible()))
+        {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        List<Routine> matches = new java.util.ArrayList<>();
+        for (Routine routine : suggestionRoutines)
+        {
+            if (routine.id == null || !RoutineSuggestionMatches.usesFirstAction(routine)
+                || now - lastActionSuggestions.getOrDefault(routine.id, 0L) < ACTION_SUGGESTION_COOLDOWN_MS
+                || !RoutineStartActions.matches(routine.steps.get(0), client, event))
+            {
+                continue;
+            }
+            matches.add(routine);
+            lastActionSuggestions.put(routine.id, now);
+        }
+        if (matches.isEmpty())
+        {
+            return;
+        }
+        SwingUtilities.invokeLater(() ->
+        {
+            if (routineSuggestionPrompt != null && routineSuggestionPrompt.isVisible())
+            {
+                return;
+            }
+            routineSuggestionPrompt = RoutineSuggestionPopup.show(panel, matches,
+                routine -> startSuggestedRoutine(routine, true), this::silenceRoutineSuggestion);
+        });
+    }
+
     private void closeRoutineSuggestionPrompt()
     {
         if (routineSuggestionPrompt == null)
@@ -1279,6 +1321,11 @@ public class RoutineAutopilotPlugin extends Plugin
 
     private void startConditionSuggestedRoutine(Routine selected)
     {
+        startSuggestedRoutine(selected, false);
+    }
+
+    private void startSuggestedRoutine(Routine selected, boolean isActionSuggestion)
+    {
         clientThread.invokeLater(() ->
         {
             if (recorder.isRecording() || guide.getRoutine() != null || !config.suggestMatchingRoutines())
@@ -1287,9 +1334,14 @@ public class RoutineAutopilotPlugin extends Plugin
             }
             for (Routine routine : store.load())
             {
-                if (java.util.Objects.equals(routine.id, selected.id)
-                    && ConditionEvaluator.evaluate(RoutineSuggestionMatches.suggestionCondition(routine), client,
-                        conditionEvents) == ConditionEvaluator.Result.TRUE)
+                if (!java.util.Objects.equals(routine.id, selected.id))
+                {
+                    continue;
+                }
+                boolean isStillEligible = isActionSuggestion ? RoutineSuggestionMatches.usesFirstAction(routine)
+                    : ConditionEvaluator.evaluate(RoutineSuggestionMatches.suggestionCondition(routine), client,
+                        conditionEvents) == ConditionEvaluator.Result.TRUE;
+                if (isStillEligible)
                 {
                     recordRoutineUse(routine);
                     guide.start(routine);
@@ -1599,6 +1651,7 @@ public class RoutineAutopilotPlugin extends Plugin
         {
             return;
         }
+        checkActionSuggestions(event);
         recorder.recordClick(client, event);
         RoutineStep previousStep = guide.getCurrentStep();
         if (guide.prepareCurrentStep(client))
