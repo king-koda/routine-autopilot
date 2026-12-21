@@ -1134,10 +1134,19 @@ public class RoutinePanel extends PluginPanel
         RoutineStep step = routine.steps.get(index);
         boolean isCurrent = isEditingLeadingSuggestion(routine) ? index == 0
             : lastGuide != null && lastGuide.getCurrentStep() == step;
-        SidebarCard row = (SidebarCard) createStepCard(step, index, isCurrent);
-        row.setSelected(selectedPlaybackIndex == index, isCurrent ? CURRENT_ACCENT : GOLD);
+        boolean isInLoopRange = isInLoopRange(routine, index);
+        SidebarCard row = (SidebarCard) createStepCard(step, index, isCurrent, isInLoopRange);
+        row.setSelected(loopRangeRoutine != routine && selectedPlaybackIndex == index, isCurrent ? CURRENT_ACCENT : GOLD);
         visibleStepCards.put(index, row);
-        if (isCurrent && step.requiresManualResolution)
+        if (isInLoopRange)
+        {
+            addLoopRangeBoundaries(row, index);
+        }
+        if (loopRangeRoutine == routine)
+        {
+            // The trigger card participates in range selection like the other step cards.
+        }
+        else if (isCurrent && step.requiresManualResolution)
         {
             row.add(createManualStepControls(routine, index, selectedPlaybackIndex == index), BorderLayout.SOUTH);
         }
@@ -1150,25 +1159,33 @@ public class RoutinePanel extends PluginPanel
             @Override
             public void mouseClicked(java.awt.event.MouseEvent event)
             {
+                if (loopRangeRoutine == routine)
+                {
+                    selectLoopRangeEnd(routine, index);
+                    return;
+                }
                 selectPlaybackCard(routine, index);
             }
         };
         row.addMouseListener(selection);
-        StepDragHandler drag = new StepDragHandler(plugin, routine, index, row,
+        StepDragHandler drag = loopRangeRoutine == routine ? null : new StepDragHandler(plugin, routine, index, row,
             destination -> selectedPlaybackIndex = destination);
-        drag.attach(row);
+        if (drag != null)
+        {
+            drag.attach(row);
+        }
         for (java.awt.Component child : row.getComponents())
         {
             if (!(child instanceof java.awt.Container) || child instanceof JLabel)
             {
                 child.addMouseListener(selection);
             }
-            if (child instanceof javax.swing.JComponent)
+            if (drag != null && child instanceof javax.swing.JComponent)
             {
                 drag.attach((javax.swing.JComponent) child);
             }
         }
-        row.setToolTipText("Drag to reorder step");
+        row.setToolTipText(loopRangeRoutine == routine ? "Select the last step to loop" : "Drag to reorder step");
         return row;
     }
 
@@ -1277,24 +1294,26 @@ public class RoutinePanel extends PluginPanel
             }
             boolean isCurrent = isPlayback && index == currentIndex;
             boolean isSelected = isPlayback && index == selectedPlaybackIndex;
-            boolean isInLoopRange = loopRangeRoutine == routine && index >= loopRangeStart
-                && index <= (loopRangeEnd < 0 ? loopRangeStart : loopRangeEnd);
+            boolean isInLoopRange = isInLoopRange(routine, index);
             boolean isInExtractionRange = isExtractingSubroutine
                 && extractionStartIndex >= 0 && index >= extractionStartIndex && index <= extractionEndIndex;
             SidebarCard row = (SidebarCard) createStepCard(routine.steps.get(index), index, isCurrent,
                 isInExtractionRange || isInLoopRange);
             visibleStepCards.put(index, row);
-            row.setSelected(!isExtractingSubroutine && isSelected, isCurrent ? CURRENT_ACCENT : GOLD);
-            if ((isExtractingSubroutine && isInExtractionRange) || isInLoopRange)
+            row.setSelected(!isExtractingSubroutine && loopRangeRoutine != routine && isSelected, isCurrent ? CURRENT_ACCENT : GOLD);
+            if (isInLoopRange)
+            {
+                addLoopRangeBoundaries(row, index);
+            }
+            else if (isExtractingSubroutine && isInExtractionRange)
             {
                 JPanel boundaries = new JPanel(new java.awt.GridLayout(0, 1, 0, 2));
                 boundaries.setOpaque(false);
-                if (index == (isInLoopRange ? loopRangeStart : extractionStartIndex))
+                if (index == extractionStartIndex)
                 {
                     boundaries.add(createExtractionBadge("START"));
                 }
-                if ((isInLoopRange && index == loopRangeEnd)
-                    || (isExtractingSubroutine && index == extractionEndIndex && !isChoosingExtractionEnd))
+                if (index == extractionEndIndex && !isChoosingExtractionEnd)
                 {
                     boundaries.add(createExtractionBadge("END"));
                 }
@@ -1531,6 +1550,30 @@ public class RoutinePanel extends PluginPanel
         refresh(false, lastGuide, lastRoutines);
     }
 
+    private boolean isInLoopRange(Routine routine, int index)
+    {
+        return loopRangeRoutine == routine && index >= loopRangeStart
+            && index <= (loopRangeEnd < 0 ? loopRangeStart : loopRangeEnd);
+    }
+
+    private void addLoopRangeBoundaries(SidebarCard row, int index)
+    {
+        JPanel boundaries = new JPanel(new java.awt.GridLayout(0, 1, 0, 2));
+        boundaries.setOpaque(false);
+        if (index == loopRangeStart)
+        {
+            boundaries.add(createExtractionBadge("START"));
+        }
+        if (index == loopRangeEnd)
+        {
+            boundaries.add(createExtractionBadge("END"));
+        }
+        if (boundaries.getComponentCount() > 0)
+        {
+            row.add(boundaries, BorderLayout.EAST);
+        }
+    }
+
     private void selectLoopRangeEnd(Routine routine, int endIndex)
     {
         if (endIndex < loopRangeStart)
@@ -1547,7 +1590,7 @@ public class RoutinePanel extends PluginPanel
         JPanel controls = createVerticalPanel();
         controls.setBorder(BorderFactory.createEmptyBorder(6, 0, 4, 0));
         JLabel instruction = new JLabel(loopRangeEnd < 0 ? "Select the last step to loop"
-            : "Loop steps " + (loopRangeStart + 1) + "–" + (loopRangeEnd + 1));
+            : "Start: " + (loopRangeStart + 1) + "   End: " + (loopRangeEnd + 1));
         instruction.setForeground(CURRENT_ACCENT);
         instruction.setFont(instruction.getFont().deriveFont(java.awt.Font.BOLD, 15f));
         controls.add(instruction);
@@ -1557,11 +1600,16 @@ public class RoutinePanel extends PluginPanel
         {
             JPanel passes = new JPanel(new BorderLayout(5, 0));
             passes.setOpaque(false);
-            JLabel label = new JLabel("Passes (0 = forever)");
+            JLabel label = new JLabel("Times to run");
             label.setForeground(TEXT);
             passes.add(label, BorderLayout.CENTER);
+            loopRangePasses.setPreferredSize(new Dimension(65, loopRangePasses.getPreferredSize().height));
+            loopRangePasses.setToolTipText("Total times to run the selected steps. Zero repeats forever.");
             passes.add(loopRangePasses, BorderLayout.EAST);
             controls.add(passes);
+            JLabel countHelp = new JLabel("0 = repeat forever");
+            countHelp.setForeground(MUTED);
+            controls.add(countHelp);
             if (!isBalanced)
             {
                 controls.add(suggestionHelp("Include both IF and End IF in the range."));
