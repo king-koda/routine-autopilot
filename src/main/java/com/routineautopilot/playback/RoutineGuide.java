@@ -937,7 +937,7 @@ public class RoutineGuide
             return;
         }
         if (step.type == StepClassifier.classify(event.getMenuAction())
-            && step.menuAction.equals(event.getMenuAction().name())
+            && (step.menuAction == null || step.menuAction.equals(event.getMenuAction().name()))
             && matchesWidgetItem(step, event)
             && step.targetId == targetId
             && step.option.equals(Text.removeTags(event.getMenuOption())))

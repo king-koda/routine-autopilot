@@ -98,8 +98,9 @@ public class RoutineAutopilotPlugin extends Plugin
     private final DialogueKeyboard dialogueKeyboard = new DialogueKeyboard(
         selection -> clientThread.invokeLater(() -> handleDialogueKey(selection)));
     private final ConditionEvents conditionEvents = new ConditionEvents();
-    private final RoutineGuide guide = new RoutineGuide(() -> config.walkingClickTolerance(), conditionEvents,
+    private RoutineGuide guide = new RoutineGuide(() -> config.walkingClickTolerance(), conditionEvents,
         () -> config.teleportDiagnostics());
+    private final java.util.Map<String, SuggestedActionProgress> suggestedActionProgress = new java.util.HashMap<>();
     private RoutineStore store;
     private RoutinePanel panel;
     private NavigationButton navigation;
@@ -1178,7 +1179,10 @@ public class RoutineAutopilotPlugin extends Plugin
     {
         recorder.observeClientTeleportMovement(client);
         guide.observeClientTeleportMovement();
-        boolean shouldObserve = recorder.isRecording() || DialogueOutcomes.isDialogueChoice(guide.getCurrentStep());
+        observeSuggestedActions(RoutineGuide::observeClientTeleportMovement);
+        boolean shouldObserve = recorder.isRecording() || DialogueOutcomes.isDialogueChoice(guide.getCurrentStep())
+            || suggestedActionProgress.values().stream()
+                .anyMatch(progress -> DialogueOutcomes.isDialogueChoice(progress.getGuide().getCurrentStep()));
         dialogueKeyboard.update(client, shouldObserve);
     }
 
@@ -1186,6 +1190,15 @@ public class RoutineAutopilotPlugin extends Plugin
     {
         recorder.recordDialogueKey(selection);
         guide.onDialogueKey(client, selection);
+        observeSuggestedActions(suggested -> suggested.onDialogueKey(client, selection));
+    }
+
+    private void observeSuggestedActions(java.util.function.Consumer<RoutineGuide> observation)
+    {
+        for (SuggestedActionProgress progress : suggestedActionProgress.values())
+        {
+            progress.observe(observation);
+        }
     }
 
     private void linkCurrentActivities(Routine routine, List<RoutineStep> steps)
@@ -1366,6 +1379,18 @@ public class RoutineAutopilotPlugin extends Plugin
         {
             return;
         }
+        suggestedActionProgress.clear();
+        for (Routine routine : matches)
+        {
+            RoutineGuide suggestedGuide = new RoutineGuide(() -> config.walkingClickTolerance(), conditionEvents,
+                () -> config.teleportDiagnostics());
+            SuggestedActionProgress progress = SuggestedActionProgress.track(suggestedGuide, routine,
+                RoutineSuggestionMatches.firstRecordedAction(routine), client, event);
+            if (progress != null)
+            {
+                suggestedActionProgress.put(routine.id, progress);
+            }
+        }
         SwingUtilities.invokeLater(() ->
         {
             if (routineSuggestionPrompt != null && routineSuggestionPrompt.isVisible())
@@ -1418,7 +1443,16 @@ public class RoutineAutopilotPlugin extends Plugin
                 if (isStillEligible)
                 {
                     recordRoutineUse(routine);
-                    guide.start(routine);
+                    SuggestedActionProgress progress = isActionSuggestion ? suggestedActionProgress.get(routine.id) : null;
+                    if (progress != null)
+                    {
+                        guide = progress.getGuide();
+                    }
+                    else
+                    {
+                        guide.start(routine);
+                    }
+                    suggestedActionProgress.clear();
                     refreshPanel();
                     return;
                 }
@@ -1564,6 +1598,10 @@ public class RoutineAutopilotPlugin extends Plugin
     @Subscribe
     public void onGameTick(GameTick event)
     {
+        if (routineSuggestionPrompt != null && !routineSuggestionPrompt.isVisible())
+        {
+            suggestedActionProgress.clear();
+        }
         checkSlayerSuggestions();
         checkActivitySuggestions();
         checkRoutineSuggestions();
@@ -1575,6 +1613,10 @@ public class RoutineAutopilotPlugin extends Plugin
 
         if (client.getLocalPlayer() != null)
         {
+            for (SuggestedActionProgress progress : suggestedActionProgress.values())
+            {
+                progress.updatePosition(client);
+            }
             RoutineStep previousPreparedStep = guide.getCurrentStep();
             boolean isReady = guide.prepareCurrentStep(client);
             if (previousPreparedStep != guide.getCurrentStep())
@@ -1635,6 +1677,7 @@ public class RoutineAutopilotPlugin extends Plugin
         recorder.onChatMessage(event);
         boolean wasWaiting = guide.isWaitingForAction();
         guide.onChatMessage(event);
+        observeSuggestedActions(suggested -> suggested.onChatMessage(event));
         refreshAfterConfirmation(wasWaiting);
     }
 
@@ -1644,6 +1687,7 @@ public class RoutineAutopilotPlugin extends Plugin
         recorder.onHitsplat(event);
         boolean wasWaiting = guide.isWaitingForAction();
         guide.onHitsplat(event);
+        observeSuggestedActions(suggested -> suggested.onHitsplat(event));
         refreshAfterConfirmation(wasWaiting);
     }
 
@@ -1654,6 +1698,7 @@ public class RoutineAutopilotPlugin extends Plugin
         int previousKillCount = guide.getKillCount();
         RoutineStep previousStep = guide.getCurrentStep();
         guide.onActorDeath(event);
+        observeSuggestedActions(suggested -> suggested.onActorDeath(event));
         refreshAfterConfirmation(wasWaiting);
         if (previousKillCount != guide.getKillCount() || previousStep != guide.getCurrentStep())
         {
@@ -1667,6 +1712,7 @@ public class RoutineAutopilotPlugin extends Plugin
         recorder.recordInterfaceClosed(event);
         RoutineStep previousStep = guide.getCurrentStep();
         guide.onInterfaceClosed(event);
+        observeSuggestedActions(suggested -> suggested.onInterfaceClosed(event));
         if (previousStep != guide.getCurrentStep())
         {
             refreshPanel();
@@ -1679,6 +1725,7 @@ public class RoutineAutopilotPlugin extends Plugin
         recorder.recordInterfaceOpened(event);
         boolean wasWaiting = guide.isWaitingForAction();
         guide.onWidgetLoaded(event);
+        observeSuggestedActions(suggested -> suggested.onWidgetLoaded(event));
         refreshAfterConfirmation(wasWaiting);
     }
 
@@ -1687,6 +1734,7 @@ public class RoutineAutopilotPlugin extends Plugin
     {
         boolean wasWaiting = guide.isWaitingForAction();
         guide.onObjectDespawned(event.getGameObject());
+        observeSuggestedActions(suggested -> suggested.onObjectDespawned(event.getGameObject()));
         refreshAfterConfirmation(wasWaiting);
     }
 
@@ -1705,6 +1753,7 @@ public class RoutineAutopilotPlugin extends Plugin
         {
             boolean wasWaiting = guide.isWaitingForAction();
             guide.onEquipmentChanged(event.getItemContainer());
+            observeSuggestedActions(suggested -> suggested.onEquipmentChanged(event.getItemContainer()));
             refreshAfterConfirmation(wasWaiting);
         }
         if (event.getContainerId() == InventoryID.INV)
@@ -1712,6 +1761,7 @@ public class RoutineAutopilotPlugin extends Plugin
             recorder.onInventoryChanged(client, event.getItemContainer());
             boolean wasWaiting = guide.isWaitingForAction();
             guide.onInventoryChanged(event.getItemContainer());
+            observeSuggestedActions(suggested -> suggested.onInventoryChanged(event.getItemContainer()));
             refreshAfterConfirmation(wasWaiting);
         }
     }
