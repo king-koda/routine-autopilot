@@ -815,6 +815,10 @@ public class RoutinePanel extends PluginPanel
             {
                 return;
             }
+            if (isPaused && loopRangeRoutine == draft && !saveLoopRange(draft))
+            {
+                return;
+            }
             closeWaitEditor();
             closeLoopRangeSelection();
             plugin.toggleRecordingPause();
@@ -827,16 +831,28 @@ public class RoutinePanel extends PluginPanel
             }
             if (plugin.isReplacingRemainder() || plugin.isRecordingInsertedSteps())
             {
+                if (isPaused && loopRangeRoutine == draft && !saveLoopRange(draft))
+                {
+                    return;
+                }
                 plugin.finishRecording("");
                 return;
             }
             String name = JOptionPane.showInputDialog(this, plugin.isRecordingSubroutine() ? "Subroutine Name" : "Routine Name");
             if (name != null && !name.trim().isEmpty())
             {
+                if (isPaused && loopRangeRoutine == draft && !saveLoopRange(draft))
+                {
+                    return;
+                }
                 plugin.finishRecording(name.trim());
             }
         });
         addButton(content, "Discard recording", plugin::discardRecording);
+        if (isPaused && loopRangeRoutine == draft)
+        {
+            content.add(createLoopRangeControls(draft));
+        }
         add(content, BorderLayout.NORTH);
         if (isPaused && draft.steps.isEmpty())
         {
@@ -1497,6 +1513,11 @@ public class RoutinePanel extends PluginPanel
 
     private void beginLoopRangeSelection(Routine routine, int startIndex)
     {
+        if (startIndex < 0 || startIndex >= routine.steps.size() - 1
+            || routine.steps.get(startIndex).type == StepType.END_IF)
+        {
+            return;
+        }
         loopRangeRoutine = routine;
         loopRangeStart = startIndex;
         loopRangeEnd = -1;
@@ -1583,11 +1604,11 @@ public class RoutinePanel extends PluginPanel
         return controls;
     }
 
-    private void saveLoopRange(Routine routine)
+    private boolean saveLoopRange(Routine routine)
     {
         if (loopRangeRoutine != routine || loopRangeEnd < loopRangeStart)
         {
-            return;
+            return false;
         }
         try
         {
@@ -1595,12 +1616,12 @@ public class RoutinePanel extends PluginPanel
         }
         catch (java.text.ParseException exception)
         {
-            return;
+            return false;
         }
         int endIndex = loopRangeEnd;
         if (!ConditionalBlocks.isBalanced(routine.steps.subList(loopRangeStart, endIndex + 1)))
         {
-            return;
+            return false;
         }
         RoutineStep step = new RoutineStep();
         step.type = StepType.LOOP;
@@ -1608,6 +1629,7 @@ public class RoutinePanel extends PluginPanel
         step.loopIterations = (Integer) loopRangePasses.getValue();
         closeLoopRangeSelection();
         plugin.insertStepAfter(routine, endIndex, step);
+        return true;
     }
 
     private void closeLoopRangeSelection()
@@ -1747,8 +1769,11 @@ public class RoutinePanel extends PluginPanel
             menu.show(add, 0, add.getHeight());
         });
         actions.add(add);
-        addIconButton(actions, SidebarIcon.Symbol.LOOP_RANGE, "Loop from this step", GOLD,
-            () -> beginLoopRangeSelection(routine, index));
+        if (index < routine.steps.size() - 1)
+        {
+            addIconButton(actions, SidebarIcon.Symbol.LOOP_RANGE, "Loop from this step", GOLD,
+                () -> beginLoopRangeSelection(routine, index));
+        }
         addIconButton(actions, SidebarIcon.Symbol.DELETE, isConditionStep ? "Delete condition" : "Delete step", DANGER, () ->
         {
             if (Objects.equals(suggestionEditorRoutineId, routine.id) && conditionEditingStep == selectedStep)
