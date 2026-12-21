@@ -968,18 +968,22 @@ public class RoutinePanel extends PluginPanel
             });
             refresh(false, lastGuide, lastRoutines);
         });
-        edit.setToolTipText("Choose when this routine should be suggested");
+        edit.setToolTipText("Set conditions for offering this routine while you are idle");
         controls.add(edit, BorderLayout.CENTER);
         boolean hasStartingCondition = routine.steps != null && !routine.steps.isEmpty()
             && routine.steps.get(0).type == StepType.IF_CONDITION;
+        section.add(controls);
         if (routine.suggestWhen != null || hasStartingCondition || (routine.steps != null && !routine.steps.isEmpty()))
         {
-            javax.swing.JCheckBox enabled = new javax.swing.JCheckBox();
+            javax.swing.JCheckBox enabled = new javax.swing.JCheckBox("Suggest this routine automatically");
             enabled.setOpaque(false);
+            enabled.setForeground(TEXT);
             enabled.setSelected(!routine.isSuggestionSilenced
                 && (routine.suggestWhen == null || routine.isSuggestionEnabled));
-            enabled.setToolTipText("Enable automatic suggestions for this routine");
-            enabled.getAccessibleContext().setAccessibleName("Enable routine suggestions");
+            String trigger = routine.suggestWhen != null ? "its suggestion condition matches"
+                : hasStartingCondition ? "its first IF condition matches" : "you click its first recorded action";
+            enabled.setToolTipText("<html>Offer this routine while you are idle when " + trigger
+                + ".<br>You choose whether to start it.</html>");
             enabled.addActionListener(event ->
             {
                 routine.isSuggestionSilenced = !enabled.isSelected();
@@ -989,9 +993,8 @@ public class RoutinePanel extends PluginPanel
                 }
                 plugin.saveRoutineMetadata(routine);
             });
-            controls.add(enabled, BorderLayout.EAST);
+            section.add(enabled);
         }
-        section.add(controls);
         if (isOpen && suggestionEditor != null)
         {
             section.add(suggestionEditor);

@@ -12,6 +12,7 @@ import com.routineautopilot.conditions.ConditionEvents;
 import com.routineautopilot.conditions.RoutineSuggestionMatches;
 import com.routineautopilot.conditions.RoutineStartActions;
 import com.routineautopilot.ui.RoutineSuggestionPopup;
+import com.routineautopilot.ui.RoutineNavigationIcon;
 import com.routineautopilot.interaction.DialogueKeyboard;
 import com.routineautopilot.interaction.DialogueOutcomes;
 import com.routineautopilot.interaction.SceneTargetMatcher;
@@ -41,7 +42,6 @@ import com.routineautopilot.ui.StepOrder;
 
 import com.google.gson.Gson;
 import com.google.inject.Provides;
-import java.awt.image.BufferedImage;
 import java.util.List;
 import javax.inject.Inject;
 import javax.swing.JOptionPane;
@@ -125,7 +125,7 @@ public class RoutineAutopilotPlugin extends Plugin
         store = new RoutineStore(configManager, gson);
         panel = new RoutinePanel(this);
         navigation = NavigationButton.builder().tooltip("Routine Autopilot")
-            .icon(createIcon()).priority(7).panel(panel).build();
+            .icon(RoutineNavigationIcon.create()).priority(7).panel(panel).build();
         toolbar.addNavigation(navigation);
         overlayManager.add(overlay);
         overlayManager.add(itemOverlay);
@@ -155,19 +155,6 @@ public class RoutineAutopilotPlugin extends Plugin
         closeRoutineSuggestionPrompt();
         suggestionMatches.reset();
         lastActionSuggestions.clear();
-    }
-
-    private BufferedImage createIcon()
-    {
-        BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-        java.awt.Graphics2D graphics = image.createGraphics();
-        graphics.setColor(new java.awt.Color(255, 190, 65));
-        graphics.drawLine(2, 13, 7, 7);
-        graphics.drawLine(7, 7, 13, 3);
-        graphics.fillOval(0, 11, 4, 4);
-        graphics.fillOval(11, 1, 4, 4);
-        graphics.dispose();
-        return image;
     }
 
     public boolean shouldShowCategoryNames()
