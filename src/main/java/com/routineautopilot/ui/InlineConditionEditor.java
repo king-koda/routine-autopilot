@@ -46,7 +46,8 @@ class InlineConditionEditor extends SidebarColumn
         Consumer<RoutineCondition> onSave, Runnable onCancel, Runnable onClear)
     {
         this.plugin = plugin;
-        this.condition = existing == null ? new RoutineCondition() : convertNotEqualConditions(existing.copy());
+        this.condition = existing == null ? new RoutineCondition()
+            : normalizeLocationChecks(convertNotEqualConditions(existing.copy()));
         this.onSave = onSave;
         this.onCancel = onCancel;
         this.onClear = onClear;
@@ -224,6 +225,11 @@ class InlineConditionEditor extends SidebarColumn
             {
                 current.kind = selected;
                 current.id = -1;
+                if (selected == RoutineCondition.Kind.LOCATION)
+                {
+                    current.comparison = RoutineCondition.Comparison.AT_LEAST;
+                    current.value = 1;
+                }
                 selectedTargetNames.remove(current);
                 initialiseLocationSelection(current);
                 render();
@@ -459,6 +465,10 @@ class InlineConditionEditor extends SidebarColumn
         {
             addNumberField(panel, "Radius in tiles (0–32)", current.radius, value -> current.radius = value);
         }
+        if (kind == RoutineCondition.Kind.LOCATION && isStandardLocationCheck(current))
+        {
+            return;
+        }
         java.util.List<RoutineCondition.Comparison> comparisons = new java.util.ArrayList<>(List.of(
             RoutineCondition.Comparison.AT_LEAST, RoutineCondition.Comparison.AT_MOST, RoutineCondition.Comparison.EQUAL));
         JComboBox<RoutineCondition.Comparison> comparison = new JComboBox<>(
@@ -584,6 +594,45 @@ class InlineConditionEditor extends SidebarColumn
         panel.add(label("Search interfaces", TEXT));
         panel.add(query);
         panel.add(choices);
+    }
+
+    static boolean isStandardLocationCheck(RoutineCondition condition)
+    {
+        return condition.kind == RoutineCondition.Kind.LOCATION && condition.comparison != null
+            && !condition.comparison.matches(0, condition.value) && condition.comparison.matches(1, condition.value);
+    }
+
+    static RoutineCondition normalizeLocationChecks(RoutineCondition condition)
+    {
+        if (condition.isGroup())
+        {
+            for (int index = 0; index < condition.children.size(); index++)
+            {
+                condition.children.set(index, normalizeLocationChecks(condition.children.get(index)));
+            }
+            return condition;
+        }
+        if (condition.kind != RoutineCondition.Kind.LOCATION || condition.comparison == null)
+        {
+            return condition;
+        }
+        boolean matchesInside = condition.comparison.matches(1, condition.value);
+        boolean matchesOutside = condition.comparison.matches(0, condition.value);
+        if (matchesInside == matchesOutside)
+        {
+            // Preserve unusual legacy comparisons that always match or never match.
+            return condition;
+        }
+        condition.comparison = RoutineCondition.Comparison.AT_LEAST;
+        condition.value = 1;
+        if (matchesInside)
+        {
+            return condition;
+        }
+        RoutineCondition not = new RoutineCondition();
+        not.kind = RoutineCondition.Kind.NOT;
+        not.children.add(condition);
+        return not;
     }
 
     static RoutineCondition convertNotEqualConditions(RoutineCondition condition)

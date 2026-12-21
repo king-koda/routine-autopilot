@@ -10,6 +10,46 @@ import static org.junit.Assert.assertEquals;
 public class InlineConditionEditorTest
 {
     @Test
+    public void locationChecksUseTileAndRadiusWithoutAComparison()
+    {
+        RoutineCondition location = new RoutineCondition();
+        location.kind = RoutineCondition.Kind.LOCATION;
+        location.comparison = RoutineCondition.Comparison.EQUAL;
+        location.value = 1;
+        location.radius = 7;
+
+        RoutineCondition normalized = InlineConditionEditor.normalizeLocationChecks(location);
+        assertTrue(InlineConditionEditor.isStandardLocationCheck(normalized));
+        assertEquals(7, normalized.radius);
+    }
+
+    @Test
+    public void preservesAnOutsideLocationCheckAsNot()
+    {
+        RoutineCondition location = new RoutineCondition();
+        location.kind = RoutineCondition.Kind.LOCATION;
+        location.comparison = RoutineCondition.Comparison.EQUAL;
+        location.value = 0;
+
+        RoutineCondition normalized = InlineConditionEditor.normalizeLocationChecks(location);
+        assertEquals(RoutineCondition.Kind.NOT, normalized.kind);
+        assertTrue(InlineConditionEditor.isStandardLocationCheck(normalized.children.get(0)));
+    }
+
+    @Test
+    public void preservesUnusualLegacyLocationComparisons()
+    {
+        RoutineCondition location = new RoutineCondition();
+        location.kind = RoutineCondition.Kind.LOCATION;
+        location.comparison = RoutineCondition.Comparison.AT_LEAST;
+        location.value = 0;
+
+        RoutineCondition normalized = InlineConditionEditor.normalizeLocationChecks(location);
+        assertEquals(0, normalized.value);
+        assertFalse(InlineConditionEditor.isStandardLocationCheck(normalized));
+    }
+
+    @Test
     public void keepsSpecialisedChecksOutOfNewConditions()
     {
         assertFalse(InlineConditionEditor.CONDITION_TYPES.contains(RoutineCondition.Kind.SKILL_LEVEL));

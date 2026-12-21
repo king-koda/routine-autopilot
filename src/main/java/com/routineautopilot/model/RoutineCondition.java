@@ -98,6 +98,20 @@ public class RoutineCondition
         {
             return "Sound " + id + " within " + withinSeconds + "s";
         }
+        if (kind == Kind.LOCATION && comparison != null)
+        {
+            boolean matchesInside = comparison.matches(1, value);
+            boolean matchesOutside = comparison.matches(0, value);
+            String location = "within " + radius + " tiles of (" + x + ", " + y + ", plane " + plane + ")";
+            if (matchesInside && !matchesOutside)
+            {
+                return "Player " + location;
+            }
+            if (!matchesInside && matchesOutside)
+            {
+                return "Player not " + location;
+            }
+        }
         return kind + " " + (kind == Kind.LOCATION ? x + ", " + y + ", " + plane : kind == Kind.SKILL_LEVEL ? skill : id)
             + " " + comparison + " " + value;
     }

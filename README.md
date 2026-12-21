@@ -56,6 +56,7 @@ Use **Add step(s) after → Wait** to open the wait builder. Choose **Duration**
 Groups combine checks with **All** or **Any**. Use **Not** on an individual check to negate it. Available checks include inventory, equipment and bank quantities, location, nearby NPCs and objects, and open interfaces. Select a tile, NPC or object in game, or search the named interface list. Location and nearby checks support a radius in tiles. Existing skill and Slayer checks remain supported. Bank checks require an open bank. When a value is unavailable, guidance waits for it instead of guessing. Use Next to move on manually when necessary.
 
 On an IF step, each location check shows its selected tile and the edge of its radius in a distinct colour. The tile label includes the check number and radius.
+For a player location check, choose the tile and radius. Use **Not** to check that the player is outside the area.
 
 **Game message** checks look for text contained in a recent game message, ignoring case and formatting. **Sound played** checks match a sound ID from recent game sound events. Use **Capture next sound** to identify an ID, or enter it directly. Background sounds can also be captured. Set the time window to 1–300 seconds. Events are kept locally in memory while logged in, and checks can match the same event more than once until it expires. Player chat is excluded.
 
