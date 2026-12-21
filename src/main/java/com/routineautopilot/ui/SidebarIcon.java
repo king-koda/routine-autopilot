@@ -14,7 +14,7 @@ public final class SidebarIcon implements Icon
     public enum Symbol { RECORD, PLAY, EDIT, TAG, DELETE, STOP, PREVIOUS, NEXT, JUMP, ADD,
         CURSOR, FOOTSTEPS, NPC, OBJECT, INVENTORY, TELEPORT, MORE, STAR, STAR_FILLED, EXPAND, COLLAPSE,
         FOLDER, IMPORT, EXPORT, EXTRACT, SUBROUTINE, FOLDER_ADD, LOOP, BRANCH, END_IF, CHECK,
-        CONDITION_ADD, GROUP_ADD, SWORD, CLOCK }
+        CONDITION_ADD, GROUP_ADD, SWORD, CLOCK, LOOP_RANGE }
 
     private final Symbol symbol;
     private final Color color;
@@ -127,6 +127,14 @@ public final class SidebarIcon implements Icon
                 drawing.drawLine(5, 15, 15, 15);
                 drawing.drawLine(11, 12, 15, 15);
                 drawing.drawLine(15, 15, 11, 18);
+                break;
+            case LOOP_RANGE:
+                drawing.drawLine(4, 3, 4, 17);
+                drawing.drawLine(4, 3, 8, 3);
+                drawing.drawLine(4, 17, 8, 17);
+                drawing.drawLine(10, 6, 17, 6);
+                drawing.drawLine(10, 10, 17, 10);
+                drawing.drawLine(10, 14, 17, 14);
                 break;
             case LOOP:
                 drawing.drawLine(4, 8, 4, 6);

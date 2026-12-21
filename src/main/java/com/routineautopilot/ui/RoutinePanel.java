@@ -89,6 +89,10 @@ public class RoutinePanel extends PluginPanel
     private InventorySetupPicker inventorySetupPicker;
     private boolean isExtractingSubroutine;
     private boolean isCopyingWholeRoutine;
+    private Routine loopRangeRoutine;
+    private int loopRangeStart = -1;
+    private int loopRangeEnd = -1;
+    private javax.swing.JSpinner loopRangePasses;
     private Routine extractionSource;
     private Routine extractionReturnRoutine;
     private int extractionReturnIndex;
@@ -137,6 +141,7 @@ public class RoutinePanel extends PluginPanel
         }
         else
         {
+            closeLoopRangeSelection();
             displayedRoutineId = null;
             displayedStepIndex = -1;
             showLandingPage(routines);
@@ -870,21 +875,8 @@ public class RoutinePanel extends PluginPanel
         });
         header.add(controls);
         header.add(Box.createVerticalStrut(2));
-        JPanel routineOptions = new JPanel(new GridLayout(1, 4, 2, 0));
+        JPanel routineOptions = new JPanel(new GridLayout(1, 3, 2, 0));
         routineOptions.setOpaque(false);
-        addIconButton(routineOptions, SidebarIcon.Symbol.LOOP, "Loop step range", GOLD, () ->
-        {
-            LoopRangeEditor.Selection selection = LoopRangeEditor.choose(this, routine, selectedPlaybackIndex);
-            if (selection == null)
-            {
-                return;
-            }
-            RoutineStep step = new RoutineStep();
-            step.type = StepType.LOOP;
-            step.loopBackSteps = selection.endIndex - selection.startIndex + 1;
-            step.loopIterations = selection.iterations;
-            plugin.insertStepAfter(routine, selection.endIndex, step);
-        });
         boolean isTagEditorOpen = Objects.equals(tagEditorRoutineId, routine.id);
         addIconButton(routineOptions, SidebarIcon.Symbol.TAG, isTagEditorOpen ? "Close tag editor" : "Edit tags",
             isTagEditorOpen ? GOLD : TEXT, () ->
@@ -901,6 +893,10 @@ public class RoutinePanel extends PluginPanel
         addIconButton(routineOptions, SidebarIcon.Symbol.EXTRACT, "Extract steps as a subroutine", TEXT,
             () -> extractSubroutineFromPlayback(routine, currentIndex));
         header.add(routineOptions);
+        if (loopRangeRoutine == routine)
+        {
+            header.add(createLoopRangeControls(routine));
+        }
         if (isTagEditorOpen)
         {
             header.add(createInlineTagEditor(routine));
@@ -1281,20 +1277,24 @@ public class RoutinePanel extends PluginPanel
             }
             boolean isCurrent = isPlayback && index == currentIndex;
             boolean isSelected = isPlayback && index == selectedPlaybackIndex;
+            boolean isInLoopRange = loopRangeRoutine == routine && index >= loopRangeStart
+                && index <= (loopRangeEnd < 0 ? loopRangeStart : loopRangeEnd);
             boolean isInExtractionRange = isExtractingSubroutine
                 && extractionStartIndex >= 0 && index >= extractionStartIndex && index <= extractionEndIndex;
-            SidebarCard row = (SidebarCard) createStepCard(routine.steps.get(index), index, isCurrent, isInExtractionRange);
+            SidebarCard row = (SidebarCard) createStepCard(routine.steps.get(index), index, isCurrent,
+                isInExtractionRange || isInLoopRange);
             visibleStepCards.put(index, row);
             row.setSelected(!isExtractingSubroutine && isSelected, isCurrent ? CURRENT_ACCENT : GOLD);
-            if (isExtractingSubroutine && isInExtractionRange)
+            if ((isExtractingSubroutine && isInExtractionRange) || isInLoopRange)
             {
                 JPanel boundaries = new JPanel(new java.awt.GridLayout(0, 1, 0, 2));
                 boundaries.setOpaque(false);
-                if (index == extractionStartIndex)
+                if (index == (isInLoopRange ? loopRangeStart : extractionStartIndex))
                 {
                     boundaries.add(createExtractionBadge("START"));
                 }
-                if (index == extractionEndIndex && !isChoosingExtractionEnd)
+                if ((isInLoopRange && index == loopRangeEnd)
+                    || (isExtractingSubroutine && index == extractionEndIndex && !isChoosingExtractionEnd))
                 {
                     boundaries.add(createExtractionBadge("END"));
                 }
@@ -1310,6 +1310,11 @@ public class RoutinePanel extends PluginPanel
                 @Override
                 public void mouseClicked(java.awt.event.MouseEvent event)
                 {
+                    if (loopRangeRoutine == routine)
+                    {
+                        selectLoopRangeEnd(routine, stepIndex);
+                        return;
+                    }
                     if (isExtractingSubroutine)
                     {
                         selectExtractionStep(stepIndex);
@@ -1326,7 +1331,7 @@ public class RoutinePanel extends PluginPanel
             {
                 child.addMouseListener(selection);
             }
-            if (isPlayback && !isExtractingSubroutine)
+            if (isPlayback && !isExtractingSubroutine && loopRangeRoutine != routine)
             {
                 StepDragHandler drag = new StepDragHandler(plugin, routine, index, row,
                     destination -> selectedPlaybackIndex = destination);
@@ -1340,7 +1345,11 @@ public class RoutinePanel extends PluginPanel
                 }
                 row.setToolTipText("Drag to reorder step");
             }
-            if (isPlayback && isCurrent && step.requiresManualResolution)
+            if (loopRangeRoutine == routine)
+            {
+                // Range selection uses the step cards directly.
+            }
+            else if (isPlayback && isCurrent && step.requiresManualResolution)
             {
                 row.add(createManualStepControls(routine, index, isSelected), BorderLayout.SOUTH);
             }
@@ -1512,6 +1521,103 @@ public class RoutinePanel extends PluginPanel
         plugin.changeStep(isForward);
     }
 
+    private void beginLoopRangeSelection(Routine routine, int startIndex)
+    {
+        loopRangeRoutine = routine;
+        loopRangeStart = startIndex;
+        loopRangeEnd = -1;
+        loopRangePasses = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(0, 0, 9999, 1));
+        shouldPreserveScrollOnJump = true;
+        refresh(false, lastGuide, lastRoutines);
+    }
+
+    private void selectLoopRangeEnd(Routine routine, int endIndex)
+    {
+        if (endIndex < loopRangeStart)
+        {
+            return;
+        }
+        loopRangeEnd = endIndex;
+        shouldPreserveScrollOnJump = true;
+        refresh(false, lastGuide, lastRoutines);
+    }
+
+    private JPanel createLoopRangeControls(Routine routine)
+    {
+        JPanel controls = createVerticalPanel();
+        controls.setBorder(BorderFactory.createEmptyBorder(6, 0, 4, 0));
+        JLabel instruction = new JLabel(loopRangeEnd < 0 ? "Select the last step to loop"
+            : "Loop steps " + (loopRangeStart + 1) + "–" + (loopRangeEnd + 1));
+        instruction.setForeground(CURRENT_ACCENT);
+        instruction.setFont(instruction.getFont().deriveFont(java.awt.Font.BOLD, 15f));
+        controls.add(instruction);
+        boolean isBalanced = loopRangeEnd >= loopRangeStart && ConditionalBlocks.isBalanced(
+            routine.steps.subList(loopRangeStart, loopRangeEnd + 1));
+        if (loopRangeEnd >= 0)
+        {
+            JPanel passes = new JPanel(new BorderLayout(5, 0));
+            passes.setOpaque(false);
+            JLabel label = new JLabel("Passes (0 = forever)");
+            label.setForeground(TEXT);
+            passes.add(label, BorderLayout.CENTER);
+            passes.add(loopRangePasses, BorderLayout.EAST);
+            controls.add(passes);
+            if (!isBalanced)
+            {
+                controls.add(suggestionHelp("Include both IF and End IF in the range."));
+            }
+        }
+        JPanel actions = new JPanel(new GridLayout(1, 2, 3, 0));
+        actions.setOpaque(false);
+        SidebarButton save = styledButton("Add loop", SidebarIcon.Symbol.LOOP_RANGE,
+            BUTTON_BACKGROUND, GOLD, () -> saveLoopRange(routine));
+        save.setEnabled(isBalanced);
+        actions.add(save);
+        actions.add(styledButton("Cancel", SidebarIcon.Symbol.DELETE, BUTTON_BACKGROUND, TEXT, () ->
+        {
+            closeLoopRangeSelection();
+            shouldPreserveScrollOnJump = true;
+            refresh(false, lastGuide, lastRoutines);
+        }));
+        controls.add(actions);
+        return controls;
+    }
+
+    private void saveLoopRange(Routine routine)
+    {
+        if (loopRangeRoutine != routine || loopRangeEnd < loopRangeStart)
+        {
+            return;
+        }
+        try
+        {
+            loopRangePasses.commitEdit();
+        }
+        catch (java.text.ParseException exception)
+        {
+            return;
+        }
+        int endIndex = loopRangeEnd;
+        if (!ConditionalBlocks.isBalanced(routine.steps.subList(loopRangeStart, endIndex + 1)))
+        {
+            return;
+        }
+        RoutineStep step = new RoutineStep();
+        step.type = StepType.LOOP;
+        step.loopBackSteps = endIndex - loopRangeStart + 1;
+        step.loopIterations = (Integer) loopRangePasses.getValue();
+        closeLoopRangeSelection();
+        plugin.insertStepAfter(routine, endIndex, step);
+    }
+
+    private void closeLoopRangeSelection()
+    {
+        loopRangeRoutine = null;
+        loopRangeStart = -1;
+        loopRangeEnd = -1;
+        loopRangePasses = null;
+    }
+
     private JPanel createVerticalPanel()
     {
         return new SidebarColumn();
@@ -1529,6 +1635,8 @@ public class RoutinePanel extends PluginPanel
         actions.setBorder(BorderFactory.createEmptyBorder(5, 0, 0, 0));
         RoutineStep selectedStep = routine.steps.get(index);
         boolean isConditionStep = selectedStep.type == StepType.IF_CONDITION || selectedStep.type == StepType.BRANCH_CONDITION;
+        addIconButton(actions, SidebarIcon.Symbol.LOOP_RANGE, "Loop from this step", GOLD,
+            () -> beginLoopRangeSelection(routine, index));
         if (isPlayback && !isCurrent)
         {
             addIconButton(actions, SidebarIcon.Symbol.JUMP, isConditionStep ? "Jump to condition" : "Jump to step", GOLD, () ->

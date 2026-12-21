@@ -79,7 +79,7 @@ public class RoutineStepIcons
             case END_IF:
                 return SidebarIcon.Symbol.END_IF;
             case LOOP:
-                return SidebarIcon.Symbol.LOOP;
+                return SidebarIcon.Symbol.LOOP_RANGE;
             case KILL_NPCS:
                 return SidebarIcon.Symbol.NPC;
             case WAIT_SECONDS:
