@@ -32,7 +32,10 @@ import net.runelite.client.util.Text;
 
 public class RoutineRecorder
 {
-    private Routine recording;
+    private static final long STEP_SEQUENCE_INTERVAL = 1_000_000L;
+    private volatile Routine recording;
+    private volatile boolean isPaused;
+    private volatile List<RoutineStep> previewSteps = java.util.Collections.emptyList();
     private final List<PendingNpcRecording> pendingNpcs = new ArrayList<>();
     private final Map<RoutineStep, Long> stepOrder = new HashMap<>();
     private long nextSequence;
@@ -53,6 +56,95 @@ public class RoutineRecorder
         return recording != null;
     }
 
+    public boolean isPaused()
+    {
+        return isPaused;
+    }
+
+    private boolean isCapturing()
+    {
+        return isRecording() && !isPaused;
+    }
+
+    public Routine getDraft()
+    {
+        return isPaused ? recording : null;
+    }
+
+    public List<RoutineStep> getPreviewSteps()
+    {
+        return previewSteps;
+    }
+
+    public Routine getPreview()
+    {
+        Routine current = recording;
+        if (current == null || isPaused)
+        {
+            return current;
+        }
+        Routine preview = new Routine();
+        preview.id = current.id;
+        preview.name = "Recording";
+        preview.steps = new ArrayList<>(previewSteps);
+        return preview;
+    }
+
+    public void pause()
+    {
+        if (!isCapturing())
+        {
+            return;
+        }
+        isPaused = true;
+        clearPendingCapture();
+        publishPreview();
+    }
+
+    public void resume()
+    {
+        if (recording != null)
+        {
+            resumeAt(recording.steps.size());
+        }
+    }
+
+    public void resumeAt(int insertionIndex)
+    {
+        if (!isRecording() || !isPaused || insertionIndex < 0 || insertionIndex > recording.steps.size())
+        {
+            return;
+        }
+        stepOrder.clear();
+        long sequence = 0;
+        for (RoutineStep step : recording.steps)
+        {
+            stepOrder.put(step, sequence);
+            sequence += STEP_SEQUENCE_INTERVAL;
+        }
+        nextSequence = insertionIndex * STEP_SEQUENCE_INTERVAL - STEP_SEQUENCE_INTERVAL / 2;
+        publishPreview();
+        isPaused = false;
+    }
+
+    private void clearPendingCapture()
+    {
+        clearPendingDialogue();
+        pendingNpcs.clear();
+        pendingWalk = null;
+        lastClickedStep = null;
+        lastClickLocation = null;
+        teleportOrigin = null;
+        teleportJumpTime = 0;
+        teleportMovement.reset();
+        observedInterfaces.clear();
+    }
+
+    private void publishPreview()
+    {
+        previewSteps = new ArrayList<>(recording.steps);
+    }
+
     public void start(Client client)
     {
         observedInterfaces.clear();
@@ -60,6 +152,8 @@ public class RoutineRecorder
         clearPendingDialogue();
         stepOrder.clear();
         nextSequence = 0;
+        isPaused = false;
+        previewSteps = java.util.Collections.emptyList();
         recording = new Routine();
         recording.id = UUID.randomUUID().toString();
         recording.startingInventory = InventorySnapshots.capture(client.getItemContainer(InventoryID.INV));
@@ -68,7 +162,7 @@ public class RoutineRecorder
 
     public void resolveWalkDestination(Client client)
     {
-        if (!isRecording() || pendingWalk == null)
+        if (!isCapturing() || pendingWalk == null)
         {
             return;
         }
@@ -82,7 +176,7 @@ public class RoutineRecorder
 
     void recordInventoryChange(Client client)
     {
-        if (!isRecording())
+        if (!isCapturing())
         {
             return;
         }
@@ -94,12 +188,12 @@ public class RoutineRecorder
 
     public void recordClick(Client client, MenuOptionClicked event)
     {
-        if (isRecording() && pendingDialogue != null)
+        if (isCapturing() && pendingDialogue != null)
         {
             observeDialogue(client);
             clearPendingDialogue();
         }
-        if (!isRecording() || !StepClassifier.shouldRecord(event.getMenuAction()))
+        if (!isCapturing() || !StepClassifier.shouldRecord(event.getMenuAction()))
         {
             return;
         }
@@ -215,7 +309,7 @@ public class RoutineRecorder
 
     public void recordDialogueKey(DialogueKeyboard.Selection selection)
     {
-        if (!isRecording() || selection.previousDialogue == null || selection.previousDialogue.isEmpty())
+        if (!isCapturing() || selection.previousDialogue == null || selection.previousDialogue.isEmpty())
         {
             return;
         }
@@ -240,7 +334,7 @@ public class RoutineRecorder
 
     public void observeDialogue(Client client)
     {
-        if (!isRecording() || pendingDialogue == null)
+        if (!isCapturing() || pendingDialogue == null)
         {
             return;
         }
@@ -276,7 +370,7 @@ public class RoutineRecorder
 
     public void onInventoryChanged(Client client, net.runelite.api.ItemContainer inventory)
     {
-        if (!isRecording())
+        if (!isCapturing())
         {
             return;
         }
@@ -285,7 +379,7 @@ public class RoutineRecorder
 
     public void observeNpcTravel(Client client)
     {
-        if (!isRecording() || client.getLocalPlayer() == null)
+        if (!isCapturing() || client.getLocalPlayer() == null)
         {
             return;
         }
@@ -310,7 +404,7 @@ public class RoutineRecorder
 
     private void confirmPendingNpcs(java.util.function.Predicate<PendingNpcRecording> isConfirmed, int widgetGroup)
     {
-        if (!isRecording())
+        if (!isCapturing())
         {
             return;
         }
@@ -350,11 +444,12 @@ public class RoutineRecorder
             index++;
         }
         recording.steps.add(index, step);
+        publishPreview();
     }
 
     public void observeClientTeleportMovement(Client client)
     {
-        if (!isRecording() || !SpellWidgets.isTeleportStep(lastClickedStep) || lastClickedStep.resultLocation != null
+        if (!isCapturing() || !SpellWidgets.isTeleportStep(lastClickedStep) || lastClickedStep.resultLocation != null
             || teleportOrigin == null || System.currentTimeMillis() - lastClickTime > 15000)
         {
             return;
@@ -378,7 +473,7 @@ public class RoutineRecorder
 
     public void recordTransitionDestination(Client client)
     {
-        if (!isRecording() || lastClickedStep == null || (!MovementActions.isObjectTransition(lastClickedStep) && !SpellWidgets.isTeleportStep(lastClickedStep))
+        if (!isCapturing() || lastClickedStep == null || (!MovementActions.isObjectTransition(lastClickedStep) && !SpellWidgets.isTeleportStep(lastClickedStep))
             || lastClickedStep.resultLocation != null || lastClickLocation == null || client.getLocalPlayer() == null
             || System.currentTimeMillis() - lastClickTime > 15000)
         {
@@ -399,7 +494,7 @@ public class RoutineRecorder
     public void recordInterfaceOpened(net.runelite.api.events.WidgetLoaded event)
     {
         confirmPendingNpcs(pending -> pending.confirmsInterface(event), event.getGroupId());
-        if (!isRecording() || lastClickedStep == null || lastClickedStep.type == StepType.NPC
+        if (!isCapturing() || lastClickedStep == null || lastClickedStep.type == StepType.NPC
             || System.currentTimeMillis() - lastClickTime > 3000 || lastClickedStep.resultWidgetGroup != -1)
         {
             return;
@@ -409,7 +504,7 @@ public class RoutineRecorder
 
     public void recordInterfaceClosed(net.runelite.api.events.WidgetClosed event)
     {
-        if (!isRecording() || !event.isUnload() || !InterfaceClosures.shouldRecord(event.getGroupId(), event.getModalMode()))
+        if (!isCapturing() || !event.isUnload() || !InterfaceClosures.shouldRecord(event.getGroupId(), event.getModalMode()))
         {
             return;
         }
@@ -418,7 +513,7 @@ public class RoutineRecorder
 
     public void observeInterfaces(Client client)
     {
-        if (!isRecording())
+        if (!isCapturing())
         {
             return;
         }
@@ -462,6 +557,8 @@ public class RoutineRecorder
         pendingNpcs.clear();
         stepOrder.clear();
         recording = null;
+        isPaused = false;
+        previewSteps = java.util.Collections.emptyList();
         pendingWalk = null;
         lastClickedStep = null;
         observedInterfaces.clear();

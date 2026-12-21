@@ -28,7 +28,7 @@ Quest Helper provides guided instructions for curated quests and does not offer 
 ### Record and follow a routine
 
 1. Prepare for your activity and click the red **Record New Routine** button under Routines. Use **Record New Subroutine** under Reusable Subroutines to record a reusable sequence.
-2. Complete the activity yourself, then select **Save recording** and name the routine.
+2. Complete the activity yourself and watch confirmed steps appear in the sidebar. Select **Pause recording** to edit, reorder, delete or add steps. Resume to continue capturing, or use **Record steps** on a selected step to insert there. Select **Save recording** and name the routine when finished.
 3. Expand **Saved Routines**, find your routine and click its play icon.
 4. Follow the highlighted instruction in the sidebar and the visual cues in game. The guide advances when it can verify the action.
 5. Use the playback controls to move between steps or stop the routine.

@@ -68,6 +68,9 @@ public class RoutinePanel extends PluginPanel
     }
 
     private String displayedRoutineId;
+    private Routine recordingPreviewRoutine;
+    private boolean wasRecordingPaused;
+    private int displayedRecordingSize = -1;
     private int displayedStepIndex = -1;
     private boolean shouldPreserveScrollOnJump;
     private int refreshVersion;
@@ -120,10 +123,25 @@ public class RoutinePanel extends PluginPanel
 
     public void refresh(boolean isRecording, RoutineGuide guide, List<Routine> routines)
     {
+        isRecording = isRecording || plugin.isRecordingActive();
         lastGuide = guide;
         lastRoutines = routines;
         refreshVersion++;
         removeAll();
+        if (!isRecording)
+        {
+            if (recordingPreviewRoutine != null && conditionEditingStep != null)
+            {
+                closeConditionEditor();
+            }
+            if (recordingPreviewRoutine != null && waitEditor != null)
+            {
+                closeWaitEditor();
+            }
+            recordingPreviewRoutine = null;
+            wasRecordingPaused = false;
+            displayedRecordingSize = -1;
+        }
         if (isRecording)
         {
             showRecordingPage();
@@ -766,14 +784,47 @@ public class RoutinePanel extends PluginPanel
 
     private void showRecordingPage()
     {
+        Routine draft = plugin.getRecordingPreview();
+        if (draft == null)
+        {
+            return;
+        }
+        recordingPreviewRoutine = draft;
+        boolean isPaused = plugin.isRecordingPaused();
+        if (isPaused && !wasRecordingPaused)
+        {
+            selectedPlaybackIndex = Math.max(0, draft.steps.size() - 1);
+            displayedRoutineId = draft.id;
+            displayedStepIndex = -1;
+        }
+        wasRecordingPaused = isPaused;
         JPanel content = createVerticalPanel();
-        content.add(heading("Recording"));
-        content.add(subheading(plugin.isRecordingInsertedSteps() ? "Recording steps to insert"
+        content.add(heading(isPaused ? "Recording paused" : "Recording"));
+        content.add(subheading(isPaused ? "Edit steps, then resume recording."
+            : plugin.isRecordingInsertedSteps() ? "Recording steps to insert"
             : plugin.isReplacingRemainder() ? "Recording replacement steps"
             : plugin.isRecordingSubroutine() ? "Recording subroutine" : "Recording routine"));
         content.add(Box.createVerticalStrut(8));
+        addButton(content, isPaused ? "Resume recording" : "Pause recording", () ->
+        {
+            if (conditionEditingStep != null)
+            {
+                return;
+            }
+            if (waitEditor != null && !waitEditor.finishConditionIfValid())
+            {
+                return;
+            }
+            closeWaitEditor();
+            closeLoopRangeSelection();
+            plugin.toggleRecordingPause();
+        });
         addButton(content, "Save recording", () ->
         {
+            if (conditionEditingStep != null || (waitEditor != null && !waitEditor.finishConditionIfValid()))
+            {
+                return;
+            }
             if (plugin.isReplacingRemainder() || plugin.isRecordingInsertedSteps())
             {
                 plugin.finishRecording("");
@@ -787,6 +838,29 @@ public class RoutinePanel extends PluginPanel
         });
         addButton(content, "Discard recording", plugin::discardRecording);
         add(content, BorderLayout.NORTH);
+        if (isPaused && draft.steps.isEmpty())
+        {
+            addButton(content, "Record first step", () -> plugin.recordInsertedStepsInPlayback(draft, 0));
+            addButton(content, "Wait for", () -> addWaitAfter(draft, null));
+            addButton(content, "Add condition / IF block", () ->
+            {
+                RoutineStep condition = new RoutineStep();
+                condition.type = StepType.IF_CONDITION;
+                selectedPlaybackIndex = 0;
+                plugin.insertConditionalBlockAfter(draft, -1, condition,
+                    () -> openConditionEditor(draft, condition, true));
+            });
+            addButton(content, "Insert subroutine", () -> openSubroutinePicker(draft, null));
+        }
+        visibleStepCards.clear();
+        addStepList(draft, -1, isPaused);
+        add(stepScroll, BorderLayout.CENTER);
+        if (!isPaused && draft.steps.size() > displayedRecordingSize)
+        {
+            SwingUtilities.invokeLater(() -> stepScroll.getVerticalScrollBar().setValue(
+                stepScroll.getVerticalScrollBar().getMaximum()));
+        }
+        displayedRecordingSize = draft.steps.size();
     }
 
     private void showPlaybackPage(RoutineGuide guide)
@@ -985,6 +1059,10 @@ public class RoutinePanel extends PluginPanel
 
     private int displayedTriggerIndex(Routine routine)
     {
+        if (routine == recordingPreviewRoutine)
+        {
+            return -1;
+        }
         if (Objects.equals(suggestionEditorRoutineId, routine.id) && conditionEditingStep != null
             && routine.steps != null && !routine.steps.isEmpty() && routine.steps.get(0) == conditionEditingStep)
         {
@@ -1169,7 +1247,7 @@ public class RoutinePanel extends PluginPanel
             {
                 blockDepth = Math.max(0, blockDepth - 1);
             }
-            boolean isCurrent = isPlayback && index == currentIndex;
+            boolean isCurrent = isPlayback && !plugin.isRecordingDraft(routine) && index == currentIndex;
             boolean isSelected = isPlayback && index == selectedPlaybackIndex;
             boolean isInLoopRange = isInLoopRange(routine, index);
             boolean isInExtractionRange = isExtractingSubroutine
@@ -1557,7 +1635,7 @@ public class RoutinePanel extends PluginPanel
         actions.setBorder(BorderFactory.createEmptyBorder(5, 0, 0, 0));
         RoutineStep selectedStep = routine.steps.get(index);
         boolean isConditionStep = selectedStep.type == StepType.IF_CONDITION || selectedStep.type == StepType.BRANCH_CONDITION;
-        if (isPlayback && (!isCurrent || selectedStep.type == StepType.END_IF))
+        if (isPlayback && !plugin.isRecordingDraft(routine) && (!isCurrent || selectedStep.type == StepType.END_IF))
         {
             addIconButton(actions, SidebarIcon.Symbol.JUMP, isConditionStep ? "Jump to condition" : "Jump to step", GOLD, () ->
             {

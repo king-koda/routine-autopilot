@@ -73,6 +73,7 @@ public class RoutineAutopilotPlugin extends Plugin
     @Inject private net.runelite.client.game.ItemManager itemManager;
 
     private final RoutineRecorder recorder = new RoutineRecorder();
+    private int lastRecordingPreviewSize = -1;
     private volatile javax.swing.JDialog routineSuggestionPrompt;
     private volatile List<Routine> suggestionRoutines = java.util.Collections.emptyList();
     private final RoutineSuggestionMatches suggestionMatches = new RoutineSuggestionMatches();
@@ -555,6 +556,51 @@ public class RoutineAutopilotPlugin extends Plugin
         return isRecordingSubroutine;
     }
 
+    public boolean isRecordingPaused()
+    {
+        return recorder.isPaused();
+    }
+
+    public boolean isRecordingActive()
+    {
+        return recorder.isRecording();
+    }
+
+    public Routine getRecordingPreview()
+    {
+        return recorder.getPreview();
+    }
+
+    public boolean isRecordingDraft(Routine routine)
+    {
+        return routine != null && recorder.getDraft() == routine;
+    }
+
+    public void toggleRecordingPause()
+    {
+        clientThread.invokeLater(() ->
+        {
+            if (!recorder.isRecording())
+            {
+                return;
+            }
+            if (recorder.isPaused())
+            {
+                if (!ConditionalBlocks.hasValidConditions(recorder.getDraft().steps))
+                {
+                    showMessage("Add at least one valid condition to each IF block before resuming.");
+                    return;
+                }
+                recorder.resume();
+            }
+            else
+            {
+                recorder.pause();
+            }
+            refreshPanel();
+        });
+    }
+
     public boolean isRecordingInsertedSteps()
     {
         return isInsertingSteps;
@@ -564,6 +610,18 @@ public class RoutineAutopilotPlugin extends Plugin
     {
         clientThread.invokeLater(() ->
         {
+            if (isRecordingDraft(routine) && client.getGameState() == GameState.LOGGED_IN
+                && index >= 0 && index < routine.steps.size())
+            {
+                if (!ConditionalBlocks.hasValidConditions(routine.steps))
+                {
+                    showMessage("Add at least one valid condition to each IF block before resuming.");
+                    return;
+                }
+                recorder.resumeAt(index + 1);
+                refreshPanel();
+                return;
+            }
             if (client.getGameState() != GameState.LOGGED_IN || guide.getRoutine() != routine
                 || index < 0 || index >= routine.steps.size())
             {
@@ -583,6 +641,17 @@ public class RoutineAutopilotPlugin extends Plugin
     {
         clientThread.invokeLater(() ->
         {
+            if (isRecordingDraft(routine) && client.getGameState() == GameState.LOGGED_IN)
+            {
+                if (!ConditionalBlocks.hasValidConditions(routine.steps))
+                {
+                    showMessage("Add at least one valid condition to each IF block before resuming.");
+                    return;
+                }
+                recorder.resumeAt(insertionIndex);
+                refreshPanel();
+                return;
+            }
             if (client.getGameState() != GameState.LOGGED_IN || guide.getRoutine() != routine || insertionIndex < 0
                 || insertionIndex > routine.steps.size())
             {
@@ -910,6 +979,10 @@ public class RoutineAutopilotPlugin extends Plugin
 
     private void replaceSavedRoutine(Routine routine)
     {
+        if (isRecordingDraft(routine))
+        {
+            return;
+        }
         if (!ConditionalBlocks.hasValidConditions(routine.steps))
         {
             showMessage("Add at least one valid condition to each IF block before saving.");
@@ -940,6 +1013,12 @@ public class RoutineAutopilotPlugin extends Plugin
         clientThread.invokeLater(() ->
         {
             recorder.observeDialogue(client);
+            Routine draft = recorder.getDraft();
+            if (draft != null && !ConditionalBlocks.hasValidConditions(draft.steps))
+            {
+                showMessage("Add at least one valid condition to each IF block before saving.");
+                return;
+            }
             Routine routine = recorder.stop();
             if (routine == null)
             {
@@ -1335,6 +1414,12 @@ public class RoutineAutopilotPlugin extends Plugin
     @Subscribe
     public void onGameTick(GameTick event)
     {
+        int previewSize = recorder.isRecording() ? recorder.getPreviewSteps().size() : -1;
+        if (previewSize != lastRecordingPreviewSize)
+        {
+            lastRecordingPreviewSize = previewSize;
+            refreshPanel();
+        }
         if (routineSuggestionPrompt != null && !routineSuggestionPrompt.isVisible())
         {
             suggestedActionProgress.clear();
