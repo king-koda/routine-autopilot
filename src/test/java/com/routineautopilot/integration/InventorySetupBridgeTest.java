@@ -3,12 +3,31 @@ package com.routineautopilot.integration;
 import com.google.gson.Gson;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Set;
 import org.junit.Test;
 
 import static org.junit.Assert.*;
 
 public class InventorySetupBridgeTest
 {
+    @Test
+    public void completesWhenAllRequiredItemsAreOwnedEvenWithExtraItems()
+    {
+        Map<Integer, Integer> expectedInventory = Map.of(100, 2);
+        Map<Integer, Integer> expectedEquipment = Map.of(200, 1);
+        Map<Integer, Integer> inventory = Map.of(100, 2, 200, 1, 300, 1);
+
+        assertTrue(InventorySetupBridge.findMissingItemIds(expectedInventory, expectedEquipment,
+            inventory, Map.of()).isEmpty());
+    }
+
+    @Test
+    public void waitsUntilEveryRequiredCopyIsOwned()
+    {
+        assertEquals(Set.of(100), InventorySetupBridge.findMissingItemIds(Map.of(100, 2), Map.of(100, 1),
+            Map.of(100, 1), Map.of(100, 1)));
+    }
+
     @Test
     public void readsSavedSlotsWhenBankFilteringIsDisabled()
     {

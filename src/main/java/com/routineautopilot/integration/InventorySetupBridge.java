@@ -102,6 +102,14 @@ public class InventorySetupBridge
         Map<Integer, Integer> expectedInventory = quantities(inventory);
         Map<Integer, Integer> expectedEquipment = quantities(equipment);
         missingItemIds.clear();
+        missingItemIds.addAll(findMissingItemIds(expectedInventory, expectedEquipment, currentInventory, currentEquipment));
+        return missingItemIds.isEmpty();
+    }
+
+    static Set<Integer> findMissingItemIds(Map<Integer, Integer> expectedInventory, Map<Integer, Integer> expectedEquipment,
+        Map<Integer, Integer> currentInventory, Map<Integer, Integer> currentEquipment)
+    {
+        Set<Integer> missingItemIds = new HashSet<>();
         Map<Integer, Integer> owned = new HashMap<>(currentInventory);
         currentEquipment.forEach((id, count) -> owned.merge(id, count, Integer::sum));
         Map<Integer, Integer> required = new HashMap<>(expectedInventory);
@@ -113,7 +121,7 @@ public class InventorySetupBridge
                 missingItemIds.add(id);
             }
         });
-        return expectedInventory.equals(currentInventory) && expectedEquipment.equals(currentEquipment);
+        return missingItemIds;
     }
 
     public Set<Integer> getMissingItemIds()

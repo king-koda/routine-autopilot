@@ -81,6 +81,8 @@ To repeat part of a routine, select its first step and choose **Loop from this s
 
 Use **Load inventory setup** to choose a setup directly in the step list. Search by name or filter by Inventory Setups section, then select **Use setup** or press Enter. You can also edit an existing setup step in place. Setups without a section appear as uncategorised. If section data is unavailable, all setups remain searchable.
 
+Playback advances once all required setup items are in your inventory or equipment. Extra items do not block the next step.
+
 ### Activity suggestions
 
 In playback, use the **Auto-trigger** section to choose **Never**,

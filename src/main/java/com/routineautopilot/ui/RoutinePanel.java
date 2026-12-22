@@ -1226,7 +1226,7 @@ public class RoutinePanel extends PluginPanel
         }
         if (guide.getCurrentStep() != null && guide.getCurrentStep().type == StepType.LOAD_SETUP)
         {
-            JLabel status = subheading("Match inventory and equipment");
+            JLabel status = subheading("Withdraw required setup items");
             status.setToolTipText("Enable Inventory Setups and allow its bank filtering.");
             header.add(status);
         }
