@@ -100,6 +100,9 @@ public class RoutineRecorder
         Routine preview = new Routine();
         preview.id = current.id;
         preview.name = "Recording";
+        preview.isSubroutine = current.isSubroutine;
+        preview.startingInventory = current.startingInventory;
+        preview.startingEquipment = current.startingEquipment;
         preview.steps = new ArrayList<>(previewSteps);
         return preview;
     }
@@ -161,6 +164,11 @@ public class RoutineRecorder
 
     public void start(Client client)
     {
+        start(client, false);
+    }
+
+    public void start(Client client, boolean isSubroutine)
+    {
         observedInterfaces.clear();
         pendingNpcs.clear();
         clearPendingDialogue();
@@ -170,6 +178,7 @@ public class RoutineRecorder
         previewSteps = java.util.Collections.emptyList();
         recording = new Routine();
         recording.id = UUID.randomUUID().toString();
+        recording.isSubroutine = isSubroutine;
         recording.startingInventory = InventorySnapshots.capture(client.getItemContainer(InventoryID.INV));
         recording.startingEquipment = InventorySnapshots.capture(client.getItemContainer(InventoryID.WORN));
     }

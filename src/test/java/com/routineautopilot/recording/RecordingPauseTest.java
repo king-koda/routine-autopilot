@@ -18,6 +18,44 @@ import static org.junit.Assert.*;
 public class RecordingPauseTest
 {
     @Test
+    public void routineRecordingPreservesItsTypeThroughPauseEditResumeAndSave()
+    {
+        verifyRecordingLifecycle(false);
+    }
+
+    @Test
+    public void subroutineRecordingPreservesItsTypeThroughPauseEditResumeAndSave()
+    {
+        verifyRecordingLifecycle(true);
+    }
+
+    private void verifyRecordingLifecycle(boolean isSubroutine)
+    {
+        RoutineRecorder recorder = new RoutineRecorder();
+        recorder.start(client(), isSubroutine);
+        recorder.recordInventorySetup("First setup");
+
+        Routine preview = recorder.getPreview();
+        assertEquals(isSubroutine, preview.isSubroutine);
+        assertEquals(1, preview.steps.size());
+        assertNull(recorder.getDraft());
+
+        recorder.pause();
+        Routine draft = recorder.getDraft();
+        assertEquals(isSubroutine, draft.isSubroutine);
+        assertEquals(preview.id, draft.id);
+        draft.steps.get(0).customName = "Edited step";
+        recorder.resume();
+        recorder.recordInventorySetup("Second setup");
+
+        Routine saved = recorder.stop();
+        assertEquals(isSubroutine, saved.isSubroutine);
+        assertEquals("Edited step", saved.steps.get(0).customName);
+        assertEquals("Second setup", saved.steps.get(1).inventorySetupName);
+        assertFalse(recorder.isRecording());
+    }
+
+    @Test
     public void recordingFeedbackDistinguishesPendingAndConfirmedClicks()
     {
         Client client = client();

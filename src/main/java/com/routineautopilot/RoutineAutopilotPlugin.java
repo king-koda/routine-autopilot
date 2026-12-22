@@ -682,7 +682,7 @@ public class RoutineAutopilotPlugin extends Plugin
             guide.stop();
             clearReplacement();
             isRecordingSubroutine = isSubroutine;
-            recorder.start(client);
+            recorder.start(client, isSubroutine);
             refreshPanel();
         });
     }
