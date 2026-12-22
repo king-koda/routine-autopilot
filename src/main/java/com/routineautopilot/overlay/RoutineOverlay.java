@@ -122,8 +122,17 @@ public class RoutineOverlay extends Overlay
         }
         if (currentStep != null && currentStep.type == StepType.GROUND_ITEM)
         {
-            // Ground drops can appear anywhere. Guide the action without routing to an old tile.
-            drawPlayerLabel(graphics, currentStep);
+            graphics.setColor(ROUTE_COLOR);
+            graphics.setStroke(new BasicStroke(3));
+            List<WorldPoint> locations = plugin.getGroundItemLocations(currentStep.targetId);
+            for (WorldPoint location : locations)
+            {
+                drawClickTile(graphics, location, SceneLabels.actionText(currentStep));
+            }
+            if (locations.isEmpty())
+            {
+                drawPlayerLabel(graphics, currentStep);
+            }
             return null;
         }
         NPC npc = route.interaction != null && route.interaction.type == StepType.NPC

@@ -23,6 +23,7 @@ import com.routineautopilot.model.SavedImport;
 import com.routineautopilot.model.SelectedNpc;
 import com.routineautopilot.model.StepType;
 import com.routineautopilot.overlay.ItemHighlightOverlay;
+import com.routineautopilot.overlay.GroundItemHighlights;
 import com.routineautopilot.overlay.RoutineOverlay;
 import com.routineautopilot.playback.RoutineGuide;
 import com.routineautopilot.recording.RoutineRecorder;
@@ -61,6 +62,12 @@ import net.runelite.client.ui.overlay.OverlayManager;
 @PluginDescriptor(name = "Routine Autopilot", description = "Record routines and follow visual guidance", tags = {"routine", "guide", "farming"})
 public class RoutineAutopilotPlugin extends Plugin
 {
+    private final GroundItemHighlights groundItemHighlights = new GroundItemHighlights();
+
+    public List<net.runelite.api.coords.WorldPoint> getGroundItemLocations(int itemId)
+    {
+        return groundItemHighlights.getLocations(itemId);
+    }
     @Inject private Client client;
     @Inject private ClientThread clientThread;
     @Inject private net.runelite.client.input.KeyManager keyManager;
@@ -138,6 +145,7 @@ public class RoutineAutopilotPlugin extends Plugin
     @Override
     protected void shutDown()
     {
+        groundItemHighlights.clear();
         keyManager.unregisterKeyListener(dialogueKeyboard);
         dialogueKeyboard.update(client, false);
         npcSelection = null;
@@ -1615,6 +1623,7 @@ public class RoutineAutopilotPlugin extends Plugin
         observeSuggestedActions(suggested -> suggested.observeSceneState(event.getGameState()));
         if (event.getGameState() != GameState.LOGGED_IN)
         {
+            groundItemHighlights.clear();
             conditionEvents.clear();
             soundSelection = null;
             guide.pauseWait();
@@ -1648,8 +1657,21 @@ public class RoutineAutopilotPlugin extends Plugin
         }
         finally
         {
+            groundItemHighlights.update(client, recorder.isRecording() ? null : guide.getCurrentStep());
             performanceDiagnostics.finish("Game tick", startTime, 10);
         }
+    }
+
+    @Subscribe
+    public void onItemSpawned(net.runelite.api.events.ItemSpawned event)
+    {
+        groundItemHighlights.onSpawn(event);
+    }
+
+    @Subscribe
+    public void onItemDespawned(net.runelite.api.events.ItemDespawned event)
+    {
+        groundItemHighlights.onDespawn(event);
     }
 
     private void processGameTick(GameTick event)
