@@ -12,11 +12,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import javax.swing.BorderFactory;
 
 class LoopRangeColumn extends SidebarColumn
 {
-    private static final int LANE_SPACING = 29;
+    private static final int LANE_SPACING = 4;
     private static final Color[] LINE_COLORS = {
         new Color(240, 190, 80), new Color(109, 190, 205), new Color(177, 145, 218)
     };
@@ -24,16 +23,19 @@ class LoopRangeColumn extends SidebarColumn
 
     private final List<LoopRange> ranges;
     private final Map<Integer, Component> rows = new HashMap<>();
-    private final int railPadding;
     private final LoopRange preview;
+    private int selectedStart = -1;
 
     LoopRangeColumn(List<RoutineStep> steps, LoopRange preview)
     {
         this.preview = preview;
         ranges = findRanges(steps, preview);
-        int lanes = ranges.stream().mapToInt(range -> range.lane + 1).max().orElse(0);
-        railPadding = lanes == 0 ? 0 : lanes * LANE_SPACING + 2;
-        setBorder(BorderFactory.createEmptyBorder(0, railPadding, 0, 0));
+    }
+
+    void setSelectedStart(int index)
+    {
+        selectedStart = index;
+        repaint();
     }
 
     void updatePreviewIterations(int iterations)
@@ -109,7 +111,7 @@ class LoopRangeColumn extends SidebarColumn
     protected void paintChildren(Graphics graphics)
     {
         super.paintChildren(graphics);
-        if (railPadding == 0)
+        if (ranges.isEmpty())
         {
             return;
         }
@@ -117,7 +119,10 @@ class LoopRangeColumn extends SidebarColumn
         drawing.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         for (LoopRange range : ranges)
         {
-            drawRange(drawing, range);
+            if (range == preview || range.start == selectedStart)
+            {
+                drawRange(drawing, range);
+            }
         }
         drawing.dispose();
     }
@@ -142,31 +147,34 @@ class LoopRangeColumn extends SidebarColumn
         {
             return;
         }
-        int top = first.getY() + 7;
-        int bottom = last.getY() + last.getHeight() - 7;
+        int top = Math.max(1, first.getY() - 2);
+        int bottom = Math.min(getHeight() - 2, last.getY() + last.getHeight() + 2);
         if (bottom <= top)
         {
             return;
         }
-        int railX = railPadding - 15 - range.lane * LANE_SPACING;
+        int inset = 1 + range.lane * LANE_SPACING;
+        int right = getWidth() - inset - 1;
+        if (right <= inset)
+        {
+            return;
+        }
         Color lineColor = LINE_COLORS[range.lane % LINE_COLORS.length];
         drawing.setColor(lineColor);
         drawing.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        drawing.drawLine(railX, top, railX, bottom);
-        drawing.drawLine(railX, bottom, railX + 5, bottom);
-        // The arrow points back toward the start of the loop.
-        drawing.drawLine(railX, top, railX - 4, top + 5);
-        drawing.drawLine(railX, top, railX + 4, top + 5);
+        drawing.drawRoundRect(inset, top, right - inset, bottom - top, 10, 10);
+        drawing.drawLine(inset, top + 8, inset + 4, top + 12);
+        drawing.drawLine(inset, top + 8, inset + 4, top + 4);
 
         String count = range.displayIterations == 0 ? "∞" : "×" + range.displayIterations;
-        int width = Math.min(LANE_SPACING - 2, drawing.getFontMetrics().stringWidth(count) + 6);
+        int width = drawing.getFontMetrics().stringWidth(count) + 8;
         int height = drawing.getFontMetrics().getHeight() + 2;
-        int badgeX = railX - width / 2;
-        int badgeY = (top + bottom - height) / 2;
+        int badgeX = (inset + right - width) / 2;
+        int badgeY = Math.max(0, top - height / 2);
         drawing.setColor(BADGE_BACKGROUND);
         drawing.fillRoundRect(badgeX, badgeY, width, height, 8, 8);
         drawing.setColor(lineColor);
-        drawing.drawString(count, railX - drawing.getFontMetrics().stringWidth(count) / 2,
+        drawing.drawString(count, badgeX + 4,
             badgeY + drawing.getFontMetrics().getAscent() + 1);
     }
 }

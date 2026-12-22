@@ -1411,6 +1411,7 @@ public class RoutinePanel extends PluginPanel
             : lastGuide != null && lastGuide.getCurrentStep() == step;
         boolean isInLoopRange = isInLoopRange(routine, index);
         SidebarCard row = (SidebarCard) createStepCard(step, index, isCurrent, isInLoopRange);
+        addLoopStartIndicator(row, routine, index);
         row.setSelected(loopRangeRoutine != routine && selectedPlaybackIndex == index, isCurrent ? CURRENT_ACCENT : GOLD);
         visibleStepCards.put(index, row);
         if (isInLoopRange)
@@ -1598,6 +1599,7 @@ public class RoutinePanel extends PluginPanel
                 }
             }
         };
+        rows.setSelectedStart(isPlayback && !isExtractingSubroutine ? selectedPlaybackIndex : -1);
         JPanel currentRow = null;
         int blockDepth = 0;
         for (int index = 0; index < routine.steps.size(); index++)
@@ -1645,6 +1647,10 @@ public class RoutinePanel extends PluginPanel
                 && extractionStartIndex >= 0 && index >= extractionStartIndex && index <= extractionEndIndex;
             SidebarCard row = (SidebarCard) createStepCard(routine.steps.get(index), index, isCurrent,
                 isInExtractionRange || isInLoopRange);
+            if (isPlayback && !isExtractingSubroutine)
+            {
+                addLoopStartIndicator(row, routine, index);
+            }
             visibleStepCards.put(index, row);
             row.setSelected(!isExtractingSubroutine && loopRangeRoutine != routine && isSelected, isCurrent ? CURRENT_ACCENT : GOLD);
             if (isInLoopRange)
@@ -1859,6 +1865,11 @@ public class RoutinePanel extends PluginPanel
         int previousIndex = selectedPlaybackIndex;
         canReusePlaybackRows = false;
         selectedPlaybackIndex = index;
+        java.awt.Container loopColumn = SwingUtilities.getAncestorOfClass(LoopRangeColumn.class, next);
+        if (loopColumn instanceof LoopRangeColumn)
+        {
+            ((LoopRangeColumn) loopColumn).setSelectedStart(index);
+        }
         SidebarCard previous = visibleStepCards.get(previousIndex);
         if (previous != null && previousIndex >= 0 && previousIndex < routine.steps.size())
         {
@@ -1980,6 +1991,33 @@ public class RoutinePanel extends PluginPanel
     {
         return loopRangeRoutine == routine && index >= loopRangeStart
             && index <= (loopRangeEnd < 0 ? loopRangeStart : loopRangeEnd);
+    }
+
+    private void addLoopStartIndicator(SidebarCard row, Routine routine, int index)
+    {
+        boolean isLoopStart = false;
+        for (int markerIndex = index + 1; markerIndex < routine.steps.size(); markerIndex++)
+        {
+            RoutineStep marker = routine.steps.get(markerIndex);
+            if (marker.type == StepType.LOOP && markerIndex - marker.loopBackSteps == index)
+            {
+                isLoopStart = true;
+                break;
+            }
+        }
+        if (!isLoopStart)
+        {
+            return;
+        }
+        java.awt.Component existing = ((BorderLayout) row.getLayout()).getLayoutComponent(BorderLayout.EAST);
+        JLabel indicator = existing instanceof JLabel ? (JLabel) existing : new JLabel();
+        indicator.setIcon(new SidebarIcon(SidebarIcon.Symbol.LOOP, GOLD));
+        indicator.setToolTipText("Select step to see loop steps");
+        indicator.getAccessibleContext().setAccessibleName("Loop starts here");
+        if (existing == null)
+        {
+            row.add(indicator, BorderLayout.EAST);
+        }
     }
 
     private void addLoopRangeBoundaries(SidebarCard row, int index)
