@@ -243,9 +243,56 @@ public class RoutinePanel extends PluginPanel
         title.add(name, BorderLayout.CENTER);
         JPanel heading = createVerticalPanel();
         heading.add(title);
+        heading.add(createSharingToolbar());
         heading.add(createLibraryNavigation());
         add(heading, BorderLayout.NORTH);
         add(page, BorderLayout.CENTER);
+    }
+
+    private JPanel createSharingToolbar()
+    {
+        JPanel toolbar = new JPanel(new BorderLayout(3, 0));
+        toolbar.setOpaque(false);
+        toolbar.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
+        JPanel sharingActions = new JPanel(new GridLayout(1, 2, 3, 0));
+        sharingActions.setOpaque(false);
+        boolean canUseLibraryActions = !plugin.isRecordingActive() && !isExtractingSubroutine
+            && (lastGuide == null || lastGuide.getRoutine() == null);
+        SidebarButton importButton = styledButton("Import", SidebarIcon.Symbol.IMPORT, BUTTON_BACKGROUND, TEXT, () ->
+        {
+            String share = RoutineShareDialog.promptImport(this);
+            if (share != null && !share.isEmpty())
+            {
+                plugin.importRoutine(share);
+            }
+        });
+        importButton.setToolTipText("Import routines or subroutines to Imports");
+        importButton.setEnabled(canUseLibraryActions);
+        sharingActions.add(importButton);
+        SidebarButton exportButton = styledButton("Export", SidebarIcon.Symbol.EXPORT, BUTTON_BACKGROUND, TEXT, () ->
+        {
+            if (lastRoutines == null || lastRoutines.isEmpty())
+            {
+                return;
+            }
+            List<Routine> selected = RoutineShareDialog.chooseRoutines(this, RoutineCollections.recorded(lastRoutines));
+            exportCollection(selected);
+        });
+        exportButton.setToolTipText("Export routines or subroutines");
+        exportButton.setEnabled(canUseLibraryActions);
+        sharingActions.add(exportButton);
+        toolbar.add(sharingActions, BorderLayout.CENTER);
+        SidebarButton deleteButton = styledButton("", SidebarIcon.Symbol.DELETE, BUTTON_BACKGROUND, DANGER, () ->
+        {
+            isSelectingRoutines = true;
+            refresh(false, lastGuide, lastRoutines);
+        });
+        deleteButton.setToolTipText("Select multiple entries to delete");
+        deleteButton.getAccessibleContext().setAccessibleName("Select multiple entries to delete");
+        deleteButton.setEnabled(canUseLibraryActions
+            && (libraryPage == LibraryPage.ROUTINES || libraryPage == LibraryPage.SUBROUTINES));
+        toolbar.add(deleteButton, BorderLayout.EAST);
+        return toolbar;
     }
 
     private JPanel createLibraryNavigation()
@@ -327,42 +374,6 @@ public class RoutinePanel extends PluginPanel
 
     private void showLandingPage(List<Routine> routines)
     {
-        JPanel header = createVerticalPanel();
-        header.add(Box.createVerticalStrut(6));
-        JPanel recordingControls = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
-        recordingControls.setOpaque(false);
-        if (libraryPage == LibraryPage.IMPORTS)
-        {
-            addIconButton(recordingControls, SidebarIcon.Symbol.IMPORT, "Import routine or collection", TEXT, () ->
-            {
-                String share = RoutineShareDialog.promptImport(this);
-                if (share != null && !share.isEmpty())
-                {
-                    plugin.importRoutine(share);
-                }
-            });
-        }
-        if (libraryPage == LibraryPage.ROUTINES || libraryPage == LibraryPage.SUBROUTINES)
-        {
-            addIconButton(recordingControls, SidebarIcon.Symbol.EXPORT, "Export multiple routines", TEXT, () ->
-            {
-                if (lastRoutines == null || lastRoutines.isEmpty())
-                {
-                    return;
-                }
-                List<Routine> selected = RoutineShareDialog.chooseRoutines(this, RoutineCollections.recorded(lastRoutines));
-                exportCollection(selected);
-            });
-            addIconButton(recordingControls, SidebarIcon.Symbol.DELETE, "Select multiple entries to delete", DANGER, () ->
-            {
-                isSelectingRoutines = true;
-                refresh(false, lastGuide, lastRoutines);
-            });
-        }
-        header.add(recordingControls);
-        header.add(Box.createVerticalStrut(8));
-        add(header, BorderLayout.NORTH);
-
         Point previousPosition = displayedLibraryPage == libraryPage ? landingScroll.getViewport().getViewPosition()
             : libraryScrollPositions.getOrDefault(libraryPage, new Point());
         JPanel sections = createVerticalPanel();

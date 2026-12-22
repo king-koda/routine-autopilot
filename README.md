@@ -27,7 +27,7 @@ Feature requests are welcome. Routine Autopilot will continue to grow as players
 
 1. Enable **Routine Autopilot** in RuneLite's plugin list.
 2. Open the **Routine Autopilot** sidebar tab.
-3. Use the four buttons below the title to switch between **Routines**, **Subroutines**, **Imports** and **Marketplace**. Hover over icons to see their actions.
+3. Use the four section buttons below the title to switch between **Routines**, **Subroutines**, **Imports** and **Marketplace**. The **Import** and **Export** controls above them work with both routines and subroutines. Hover over icons to see their actions.
 
 ### Record and follow a routine
 
