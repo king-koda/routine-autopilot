@@ -1950,6 +1950,20 @@ public class RoutinePanel extends PluginPanel
         addIconButton(routineOptions, SidebarIcon.Symbol.EXTRACT, "Extract steps as a subroutine", TEXT,
             () -> extractSubroutineFromPlayback(routine, currentIndex));
         header.add(routineOptions);
+        if (routine.isLooping)
+        {
+            JLabel routineLoopStatus = subheading("Routine loop · pass " + guide.getRoutinePass());
+            routineLoopStatus.setForeground(GOLD);
+            header.add(routineLoopStatus);
+        }
+        for (com.routineautopilot.playback.LoopProgress loop : guide.getActiveLoopProgress())
+        {
+            JLabel loopStatus = subheading("Loop " + loop.currentPass + "/"
+                + (loop.totalPasses == 0 ? "∞" : loop.totalPasses));
+            loopStatus.setForeground(GOLD);
+            loopStatus.setToolTipText("Loop from step " + (loop.startIndex + 1) + " to " + (loop.endIndex + 1));
+            header.add(loopStatus);
+        }
         if (loopRangeRoutine == routine)
         {
             header.add(createLoopRangeControls(routine));

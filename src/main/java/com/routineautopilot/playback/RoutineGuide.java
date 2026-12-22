@@ -99,6 +99,34 @@ public class RoutineGuide
     private String conditionStatus;
     private String lastBranchDecision;
     private final java.util.Map<RoutineStep, Integer> completedLoopPasses = new java.util.IdentityHashMap<>();
+    private int routinePass = 1;
+
+    public int getRoutinePass()
+    {
+        return routinePass;
+    }
+
+    public java.util.List<LoopProgress> getActiveLoopProgress()
+    {
+        java.util.List<LoopProgress> loops = new java.util.ArrayList<>();
+        if (routine == null || stepIndex < 0)
+        {
+            return loops;
+        }
+        for (int endIndex = stepIndex; endIndex < routine.steps.size(); endIndex++)
+        {
+            RoutineStep marker = routine.steps.get(endIndex);
+            int startIndex = endIndex - marker.loopBackSteps;
+            if (marker.type != StepType.LOOP || marker.loopBackSteps < 1
+                || startIndex < 0 || startIndex > stepIndex)
+            {
+                continue;
+            }
+            loops.add(new LoopProgress(startIndex, endIndex,
+                completedLoopPasses.getOrDefault(marker, 0) + 1, marker.loopIterations));
+        }
+        return loops;
+    }
 
     public void start(Routine routine)
     {
@@ -106,6 +134,7 @@ public class RoutineGuide
         isHoldingNavigatedControlStep = false;
         lastBranchDecision = null;
         completedLoopPasses.clear();
+        routinePass = 1;
         this.routine = routine;
         stepIndex = 0;
         lastLocation = null;
@@ -196,7 +225,9 @@ public class RoutineGuide
         returnFromCompletedSubroutines();
         if (routine != null && getCurrentStep() == null && routine.isLooping && !routine.steps.isEmpty())
         {
+            int nextPass = routinePass + 1;
             startFrom(routine, 0);
+            routinePass = nextPass;
         }
         int remainingTransitions = routine == null ? 0 : 10000;
         while (remainingTransitions-- > 0)
@@ -378,10 +409,7 @@ public class RoutineGuide
             next();
             return;
         }
-        if (step.loopIterations > 0)
-        {
-            completedLoopPasses.put(step, completedPasses);
-        }
+        completedLoopPasses.put(step, completedPasses);
         int destinationIndex = stepIndex - step.loopBackSteps;
         clearConfirmation();
         stepIndex = destinationIndex;

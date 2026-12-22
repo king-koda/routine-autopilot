@@ -81,7 +81,26 @@ public class RoutineLoopTest
             guide.next();
             assertTrue(guide.prepareCurrentStep(null));
             assertSame(first, guide.getCurrentStep());
+            assertEquals(pass + 2, guide.getActiveLoopProgress().get(0).currentPass);
+            assertEquals(0, guide.getActiveLoopProgress().get(0).totalPasses);
         }
+    }
+
+    @Test
+    public void reportsCurrentPassForEachEnclosingLoop()
+    {
+        RoutineGuide guide = new RoutineGuide();
+        guide.start(routine(action(), action(), loop(1, 2), action(), loop(4, 24), action()));
+        assertEquals(1, guide.getActiveLoopProgress().size());
+        assertEquals(1, guide.getActiveLoopProgress().get(0).currentPass);
+        assertEquals(24, guide.getActiveLoopProgress().get(0).totalPasses);
+
+        guide.next();
+        guide.next();
+        assertTrue(guide.prepareCurrentStep(null));
+        assertEquals(2, guide.getActiveLoopProgress().size());
+        assertEquals(2, guide.getActiveLoopProgress().get(0).currentPass);
+        assertEquals(1, guide.getActiveLoopProgress().get(1).currentPass);
     }
 
     @Test
@@ -97,6 +116,7 @@ public class RoutineLoopTest
 
         assertTrue(guide.prepareCurrentStep(null));
         assertSame(first, guide.getCurrentStep());
+        assertEquals(2, guide.getRoutinePass());
 
         routine.isLooping = false;
         guide.next();

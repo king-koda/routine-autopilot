@@ -63,7 +63,7 @@ Click play on a routine card to follow and edit it in the same view. Select a st
 
 After recording an **Attack** NPC step, select it and click the sword icon for **Convert attack to kill step**. Choose the kill count or use the remaining Slayer task count. The target and any step condition are retained. Edit a kill step with the pencil icon, or use **Select NPC** to choose its target in the game.
 
-Ground-item **Take** steps match the recorded item across tiles and menu positions. Playback advances when that item increases in your inventory, which helps when drops appear in different places on successive loop passes.
+Ground-item **Take** steps show the item instruction beneath your character without routing to a recorded drop tile. They match the recorded item across tiles and menu positions. Playback advances when that item increases in your inventory, which helps when drops appear in different places on successive loop passes.
 
 Use the star to favourite routines. **Recent** includes newly saved entries and recently played routines. **Most Used** counts playback starts. Under **Saved Routines** or **Saved Subroutines**, you can create categories, choose icons and drag entries to organise them. New categories belong to the section where you create them. Existing categories remain available in both sections. Category names and icons are individually optional. Choose at least one.
 
@@ -103,7 +103,7 @@ Drag steps in the playback view to reorder them. Browse favourite, recent, most 
 
 Use the loop icon on a saved routine or during playback to repeat the entire routine. This preference is saved locally. Turn it off or stop playback to end repetition.
 
-To repeat part of a routine, select its first step and choose **Loop from this step**. Click the last step, set the total number of passes and select **Add loop**. Zero repeats indefinitely. A small loop icon marks the starting step. Select it to reveal the outline, return arrow and pass count. An infinity symbol means the loop repeats indefinitely. Use **Manage loop** on the starting step to change the count or remove the loop. Loops can be nested. The editor prevents crossing ranges and keeps loop boundaries aligned when you insert, delete or move steps.
+To repeat part of a routine, select its first step and choose **Loop from this step**. Click the last step, set the total number of passes and select **Add loop**. Zero repeats indefinitely. During playback, the header shows the current pass and total, such as **Loop 3/24**. An infinity symbol means the loop repeats indefinitely. A small loop icon marks the starting step. Select it to reveal the outline and return arrow. Use **Manage loop** on the starting step to change the count or remove the loop. Loops can be nested. The editor prevents crossing ranges and keeps loop boundaries aligned when you insert, delete or move steps.
 
 While recording, selecting a different active setup in Inventory Setups adds a **Load setup** step automatically. Editing the same active setup does not add another step.
 
