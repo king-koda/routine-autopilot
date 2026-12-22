@@ -306,6 +306,10 @@ public class RoutinePanel extends PluginPanel
     {
         JPanel navigation = new JPanel(new GridLayout(2, 2, 3, 3));
         navigation.setOpaque(false);
+        navigation.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createEmptyBorder(0, 0, 6, 0),
+            BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, CARD_BORDER),
+                BorderFactory.createEmptyBorder(0, 0, 6, 0))));
         addLibraryNavigationButton(navigation, "Routines", SidebarIcon.Symbol.INVENTORY, LibraryPage.ROUTINES);
         addLibraryNavigationButton(navigation, "Subroutines", SidebarIcon.Symbol.SUBROUTINE, LibraryPage.SUBROUTINES);
         addLibraryNavigationButton(navigation, "Imports", SidebarIcon.Symbol.IMPORT, LibraryPage.IMPORTS);
