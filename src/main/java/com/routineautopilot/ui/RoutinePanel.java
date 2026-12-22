@@ -1228,6 +1228,13 @@ public class RoutinePanel extends PluginPanel
 
     private void addCategorySection(JPanel sections, List<Routine> routines, String categoryId, String name, RoutineSection section)
     {
+        JPanel categoryView = createVerticalPanel();
+        renderCategorySection(categoryView, routines, categoryId, name, section);
+        sections.add(categoryView);
+    }
+
+    private void renderCategorySection(JPanel sections, List<Routine> routines, String categoryId, String name, RoutineSection section)
+    {
         String expansionKey = section.name() + ":" + (categoryId == null ? UNCATEGORISED : categoryId);
         boolean isExpanded = expandedCategories.contains(expansionKey);
         List<Routine> categoryRoutines = RoutineCollections.inCategory(routines, categoryId);
@@ -1252,7 +1259,10 @@ public class RoutinePanel extends PluginPanel
             {
                 expandedCategories.add(expansionKey);
             }
-            refresh(false, lastGuide, lastRoutines);
+            sections.removeAll();
+            renderCategorySection(sections, routines, categoryId, name, section);
+            sections.revalidate();
+            sections.repaint();
         });
         new RoutineDragHandler(plugin, null, categoryId, null, toggle,
             section == RoutineSection.SUBROUTINE_RECORDED).attach(toggle, false);
