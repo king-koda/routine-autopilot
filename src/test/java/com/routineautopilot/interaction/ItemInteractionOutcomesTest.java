@@ -58,4 +58,17 @@ public class ItemInteractionOutcomesTest
         step.option = "Use";
         assertFalse(ItemInteractionOutcomes.isGroundPickup(step));
     }
+
+    @Test
+    public void groundPickupMatchesTheItemRegardlessOfItsTileOrMenuPosition()
+    {
+        RoutineStep step = new RoutineStep();
+        step.type = StepType.GROUND_ITEM;
+        step.option = "Take";
+        step.targetId = 123;
+
+        assertTrue(ItemInteractionOutcomes.matchesGroundPickup(step, 123, "Take"));
+        assertFalse(ItemInteractionOutcomes.matchesGroundPickup(step, 456, "Take"));
+        assertFalse(ItemInteractionOutcomes.matchesGroundPickup(step, 123, "Use"));
+    }
 }

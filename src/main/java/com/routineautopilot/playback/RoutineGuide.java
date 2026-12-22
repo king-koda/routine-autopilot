@@ -1030,6 +1030,17 @@ public class RoutineGuide
         {
             return;
         }
+        if (ItemInteractionOutcomes.isGroundPickup(step))
+        {
+            if (StepClassifier.classify(event.getMenuAction()) != StepType.GROUND_ITEM
+                || !ItemInteractionOutcomes.matchesGroundPickup(step, targetId, Text.removeTags(event.getMenuOption())))
+            {
+                return;
+            }
+            pendingStepIndex = routine.steps.indexOf(step);
+            confirmation.start(step, client, null);
+            return;
+        }
         if (step.type == StepType.GROUND_ITEM && !SceneTargetMatcher.matchesObject(
             step, targetId, SceneTargetMatcher.objectClickLocation(client, event)))
         {

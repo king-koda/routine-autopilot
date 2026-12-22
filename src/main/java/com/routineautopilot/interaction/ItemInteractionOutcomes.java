@@ -43,6 +43,12 @@ public class ItemInteractionOutcomes
         return step != null && step.type == StepType.GROUND_ITEM && "Take".equalsIgnoreCase(step.option);
     }
 
+    public static boolean matchesGroundPickup(RoutineStep step, int itemId, String option)
+    {
+        return isGroundPickup(step) && step.targetId > 0 && step.targetId == itemId
+            && "Take".equalsIgnoreCase(option);
+    }
+
     public static int itemId(RoutineStep step)
     {
         if (step == null)
