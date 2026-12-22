@@ -85,7 +85,8 @@ class GitHubRoutineCatalog
     public static final String REPOSITORY = "king-koda/routine-autopilot";
     private static final long CACHE_DURATION_MS = 5 * 60 * 1000;
     private static final int MAX_RESPONSE_BYTES = 8_000_000;
-    private static final Pattern SHARE_CODE = Pattern.compile("(?m)^\\s*(RA[123]:[A-Za-z0-9+/=]+)\\s*$");
+    private static final Pattern SHARE_CODE = Pattern.compile(
+        "(?m)^[\\t ]*(RA[123]:[A-Za-z0-9+/]+={0,2})[\\t ]*(?:`{3,})?[\\t ]*\\r?$");
 
     private final OkHttpClient http;
     private final Gson gson;
