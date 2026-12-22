@@ -34,6 +34,7 @@ Feature requests are welcome. Routine Autopilot will continue to grow as players
 
 ### Share (Export/Import with Friends, or View Marketplace)
 <img width="1215" height="653" alt="image" src="https://github.com/user-attachments/assets/d6aefdd1-a300-4f6e-a16f-e770d18a7fe3" />
+<img width="260" height="632" alt="image" src="https://github.com/user-attachments/assets/b5a6ef37-295b-4a0e-b71d-73210faad0fa" />
 
 ## Using Routine Autopilot in game
 
