@@ -25,3 +25,11 @@
 - Apply macOS JVM launch options conditionally and keep other platforms supported.
 - Verify the Gradle build and tests using a compatible JDK. Document the launch command and JDK requirements.
 - After making requested changes, rerun `./gradlew run` so the updated plugin is available in RuneLite.
+
+
+## Commit messages
+
+- Use a concise conventional commit subject such as `fix:`, `feat:`, `perf:` or `docs:`.
+- Add a commit body with bullet points describing the main changes.
+- Indent related changes beneath their parent bullet so the relationship is clear.
+- Keep the summary accurate and specific to the changes in the commit.
