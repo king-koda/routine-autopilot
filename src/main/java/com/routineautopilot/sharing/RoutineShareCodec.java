@@ -8,6 +8,9 @@ import com.routineautopilot.model.StepType;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -15,25 +18,35 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 
 public class RoutineShareCodec
 {
     private static final String PREFIX = "RA1:";
     private static final String COLLECTION_PREFIX = "RA2:";
+    private static final String COMPRESSED_PREFIX = "RA3:";
     private static final int MAX_ROUTINES = 500;
     private static final int MAX_SHARE_LENGTH = 2_000_000;
     private static final int MAX_STEPS = 5000;
+    private static final int MAX_EXPANDED_BYTES = 32_000_000;
 
     public static String exportRoutine(Routine routine, Gson gson)
     {
-        Routine shared = gson.fromJson(gson.toJson(routine), Routine.class);
-        clearPersonalMetadata(shared);
-        String json = gson.toJson(shared);
-        return PREFIX + Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8));
+        return exportCollection(java.util.Collections.singletonList(routine), java.util.Collections.emptyList(), gson);
     }
 
     static Routine importRoutine(String share, Gson gson)
     {
+        if (share != null && share.trim().startsWith(COMPRESSED_PREFIX))
+        {
+            ImportedCollection imported = importCollection(share, gson);
+            if (imported.routines.size() != 1)
+            {
+                throw new IllegalArgumentException("Expected one routine.");
+            }
+            return imported.routines.get(0);
+        }
         if (share == null || share.length() > MAX_SHARE_LENGTH || !share.trim().startsWith(PREFIX))
         {
             throw new IllegalArgumentException("Invalid or unsupported routine share code.");
@@ -68,6 +81,7 @@ public class RoutineShareCodec
     static class SharedRoutine
     {
         String code;
+        Routine routine;
         String categoryId;
         String sourceId;
     }
@@ -95,13 +109,13 @@ public class RoutineShareCodec
         for (Routine routine : routines)
         {
             SharedRoutine shared = new SharedRoutine();
-            shared.code = exportRoutine(routine, gson);
+            shared.routine = gson.fromJson(gson.toJson(routine), Routine.class);
+            clearPersonalMetadata(shared.routine);
             shared.categoryId = routine.categoryId;
             shared.sourceId = routine.id;
             collection.routines.add(shared);
         }
-        String code = COLLECTION_PREFIX + Base64.getEncoder().encodeToString(
-            gson.toJson(collection).getBytes(StandardCharsets.UTF_8));
+        String code = COMPRESSED_PREFIX + compress(gson.toJson(collection));
         if (code.length() > MAX_SHARE_LENGTH)
         {
             throw new IllegalArgumentException("This collection is too large to share in one code.");
@@ -122,14 +136,18 @@ public class RoutineShareCodec
             imported.routines.add(routine);
             return imported;
         }
-        if (share == null || share.length() > MAX_SHARE_LENGTH || !share.trim().startsWith(COLLECTION_PREFIX))
+        if (share == null || share.length() > MAX_SHARE_LENGTH
+            || (!share.trim().startsWith(COLLECTION_PREFIX) && !share.trim().startsWith(COMPRESSED_PREFIX)))
         {
             throw new IllegalArgumentException("Invalid or unsupported collection code.");
         }
         try
         {
-            String encoded = share.trim().substring(COLLECTION_PREFIX.length());
-            String json = new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8);
+            String trimmed = share.trim();
+            boolean isCompressed = trimmed.startsWith(COMPRESSED_PREFIX);
+            String encoded = trimmed.substring(COLLECTION_PREFIX.length());
+            String json = isCompressed ? decompress(encoded)
+                : new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8);
             SharedCollection collection = gson.fromJson(json, SharedCollection.class);
             if (collection == null || collection.routines == null || collection.categories == null
                 || collection.routines.isEmpty() || collection.routines.size() > MAX_ROUTINES
@@ -161,7 +179,11 @@ public class RoutineShareCodec
                 {
                     throw new IllegalArgumentException("Invalid routine in collection.");
                 }
-                Routine routine = importRoutine(shared.code, gson);
+                if (!isCompressed && (shared.code == null || !shared.code.startsWith(PREFIX)))
+                {
+                    throw new IllegalArgumentException("Invalid legacy routine in collection.");
+                }
+                Routine routine = isCompressed ? prepareImportedRoutine(shared.routine) : importRoutine(shared.code, gson);
                 if (shared.sourceId != null && importedBySourceId.put(shared.sourceId, routine) != null)
                 {
                     throw new IllegalArgumentException("Duplicate routine identity in collection.");
@@ -193,6 +215,65 @@ public class RoutineShareCodec
         catch (JsonParseException | IllegalStateException exception)
         {
             throw new IllegalArgumentException("Invalid routine collection.", exception);
+        }
+    }
+
+    private static Routine prepareImportedRoutine(Routine routine)
+    {
+        validateRoutine(routine);
+        clearPersonalMetadata(routine);
+        routine.id = UUID.randomUUID().toString();
+        RoutineNormalizer.normalize(routine);
+        if (routine.steps.isEmpty())
+        {
+            throw new IllegalArgumentException("The routine has no usable steps.");
+        }
+        return routine;
+    }
+
+    private static String compress(String json)
+    {
+        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > MAX_EXPANDED_BYTES)
+        {
+            throw new IllegalArgumentException("This collection is too large to share in one code.");
+        }
+        try
+        {
+            ByteArrayOutputStream compressed = new ByteArrayOutputStream();
+            try (GZIPOutputStream gzip = new GZIPOutputStream(compressed))
+            {
+                gzip.write(bytes);
+            }
+            return Base64.getEncoder().encodeToString(compressed.toByteArray());
+        }
+        catch (IOException exception)
+        {
+            throw new IllegalStateException("Could not compress the routine collection.", exception);
+        }
+    }
+
+    private static String decompress(String encoded)
+    {
+        byte[] compressed = Base64.getDecoder().decode(encoded);
+        try (GZIPInputStream gzip = new GZIPInputStream(new ByteArrayInputStream(compressed)))
+        {
+            ByteArrayOutputStream expanded = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = gzip.read(buffer)) != -1)
+            {
+                if (expanded.size() + read > MAX_EXPANDED_BYTES)
+                {
+                    throw new IllegalArgumentException("This routine collection is too large to import.");
+                }
+                expanded.write(buffer, 0, read);
+            }
+            return expanded.toString(StandardCharsets.UTF_8.name());
+        }
+        catch (IOException exception)
+        {
+            throw new IllegalArgumentException("Invalid compressed routine collection.", exception);
         }
     }
 

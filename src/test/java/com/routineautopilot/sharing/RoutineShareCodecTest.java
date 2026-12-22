@@ -1,6 +1,7 @@
 package com.routineautopilot.sharing;
 
 import com.routineautopilot.model.RoutePoint;
+import com.routineautopilot.model.RecordedItem;
 import com.routineautopilot.model.Routine;
 import com.routineautopilot.model.RoutineCategory;
 import com.routineautopilot.model.RoutineCondition;
@@ -16,6 +17,59 @@ import static org.junit.Assert.*;
 public class RoutineShareCodecTest
 {
     private final Gson gson = new Gson();
+
+    @Test
+    public void compressesRepeatedInventorySnapshotsWithoutLosingThem()
+    {
+        Routine routine = new Routine();
+        routine.name = "Repeated inventory";
+        for (int index = 0; index < 21; index++)
+        {
+            RoutineStep step = new RoutineStep();
+            step.type = StepType.OTHER;
+            for (int item = 0; item < 28; item++)
+            {
+                step.inventory.add(new RecordedItem(1000 + item, item + 1));
+            }
+            routine.steps.add(step);
+        }
+        String code = RoutineShareCodec.exportRoutine(routine, gson);
+        Routine imported = RoutineShareCodec.importRoutine(code, gson);
+
+        assertTrue(code.startsWith("RA3:"));
+        assertTrue(code.length() < gson.toJson(routine).length() / 4);
+        assertEquals(21, imported.steps.size());
+        assertEquals(28, imported.steps.get(20).inventory.size());
+        assertEquals(1027, imported.steps.get(20).inventory.get(27).itemId);
+        assertEquals(28, imported.steps.get(20).inventory.get(27).quantity);
+    }
+
+    @Test
+    public void importsLegacySingleAndCollectionCodes()
+    {
+        Routine routine = new Routine();
+        routine.name = "Legacy";
+        RoutineStep step = new RoutineStep();
+        step.type = StepType.OTHER;
+        routine.steps.add(step);
+        String single = "RA1:" + java.util.Base64.getEncoder().encodeToString(
+            gson.toJson(routine).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        RoutineShareCodec.SharedRoutine entry = new RoutineShareCodec.SharedRoutine();
+        entry.code = single;
+        RoutineShareCodec.SharedCollection collection = new RoutineShareCodec.SharedCollection();
+        collection.routines.add(entry);
+        String multiple = "RA2:" + java.util.Base64.getEncoder().encodeToString(
+            gson.toJson(collection).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        assertEquals("Legacy", RoutineShareCodec.importCollection(single, gson).routines.get(0).name);
+        assertEquals("Legacy", RoutineShareCodec.importCollection(multiple, gson).routines.get(0).name);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsInvalidCompressedCodes()
+    {
+        RoutineShareCodec.importCollection("RA3:YWJjZA==", gson);
+    }
 
     @Test
     public void sharesSuggestionConditionsWithSuggestionsDisabled()

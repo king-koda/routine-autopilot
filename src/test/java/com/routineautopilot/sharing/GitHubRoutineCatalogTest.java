@@ -22,6 +22,7 @@ public class GitHubRoutineCatalogTest
     {
         String body = "## Sharing code\n\n```text\nRA1:YWJjZA==\n```\n";
         assertEquals("RA1:YWJjZA==", GitHubRoutineCatalog.extractShareCode(body));
+        assertEquals("RA3:YWJjZA==", GitHubRoutineCatalog.extractShareCode("## Sharing code\n\nRA3:YWJjZA==\n"));
         assertNull(GitHubRoutineCatalog.extractShareCode("No sharing code here"));
     }
 
