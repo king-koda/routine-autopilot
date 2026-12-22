@@ -82,6 +82,54 @@ public class GroundItemHighlightsTest
         return stub(TileItem.class, method -> "getId".equals(method) ? id : null);
     }
 
+    @Test
+    public void prefersMatchingItemsNearRecentNpcDeaths()
+    {
+        WorldPoint deathLocation = new WorldPoint(3200, 3200, 0);
+        WorldPoint otherLocation = new WorldPoint(3210, 3200, 0);
+        Tile dropTile = tileAt(deathLocation, new ArrayList<>(List.of(item(123))));
+        Tile otherTile = tileAt(otherLocation, new ArrayList<>(List.of(item(123))));
+        Scene scene = stub(Scene.class, method -> "getTiles".equals(method)
+            ? new Tile[][][]{{{dropTile, otherTile}}} : null);
+        WorldView view = stub(WorldView.class, method ->
+        {
+            if ("getScene".equals(method)) return scene;
+            if ("getBaseX".equals(method) || "getBaseY".equals(method) || "getPlane".equals(method)) return 0;
+            return null;
+        });
+        Client client = stub(Client.class, method ->
+        {
+            if ("getGameState".equals(method)) return GameState.LOGGED_IN;
+            if ("getTopLevelWorldView".equals(method)) return view;
+            return null;
+        });
+        RoutineStep step = new RoutineStep();
+        step.type = StepType.GROUND_ITEM;
+        step.option = "Take";
+        step.targetId = 123;
+
+        GroundItemHighlights highlights = new GroundItemHighlights();
+        highlights.onNpcDeath(deathLocation);
+        highlights.update(client, step);
+        assertEquals(List.of(deathLocation), highlights.getLocations(123));
+        for (int tick = 0; tick < 31; tick++)
+        {
+            highlights.update(client, step);
+        }
+        assertEquals(2, highlights.getLocations(123).size());
+    }
+
+    private Tile tileAt(WorldPoint location, List<TileItem> items)
+    {
+        return stub(Tile.class, method ->
+        {
+            if ("getPlane".equals(method)) return location.getPlane();
+            if ("getWorldLocation".equals(method)) return location;
+            if ("getGroundItems".equals(method)) return items;
+            return null;
+        });
+    }
+
     private <T> T stub(Class<T> type, Function<String, Object> answer)
     {
         return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type},

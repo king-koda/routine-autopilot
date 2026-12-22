@@ -63,7 +63,7 @@ Click play on a routine card to follow and edit it in the same view. Select a st
 
 After recording an **Attack** NPC step, select it and click the sword icon for **Convert attack to kill step**. Choose the kill count or use the remaining Slayer task count. The target and any step condition are retained. Edit a kill step with the pencil icon, or use **Select NPC** to choose its target in the game.
 
-Ground-item **Take** steps highlight matching items in the loaded scene when they appear. The guide shows the item instruction beneath your character when no matching drop is visible. It does not route to a recorded drop tile. Playback advances when the item increases in your inventory, even when its tile or menu position changes between loop passes.
+Ground-item **Take** steps highlight matching items nearby. When a matching item is within three tiles of a recent NPC death, the guide prioritizes those drops. Otherwise it highlights matching items within 20 tiles of your character. The guide shows the item instruction beneath your character when no matching item is nearby. It does not route to a recorded drop tile. Playback advances when the item increases in your inventory, even when its tile or menu position changes between loop passes.
 
 Use the star to favourite routines. **Recent** includes newly saved entries and recently played routines. **Most Used** counts playback starts. Under **Saved Routines** or **Saved Subroutines**, you can create categories, choose icons and drag entries to organise them. New categories belong to the section where you create them. Existing categories remain available in both sections. Category names and icons are individually optional. Choose at least one.
 

@@ -1766,6 +1766,10 @@ public class RoutineAutopilotPlugin extends Plugin
     @Subscribe
     public void onActorDeath(net.runelite.api.events.ActorDeath event)
     {
+        if (event.getActor() instanceof net.runelite.api.NPC)
+        {
+            groundItemHighlights.onNpcDeath(event.getActor().getWorldLocation());
+        }
         boolean wasWaiting = guide.isWaitingForAction();
         int previousKillCount = guide.getKillCount();
         RoutineStep previousStep = guide.getCurrentStep();
