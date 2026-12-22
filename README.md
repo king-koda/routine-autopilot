@@ -93,7 +93,7 @@ In playback, use the **Auto-trigger** section to choose **Never**,
 **On first recorded action** or **On condition**. On first recorded action is the default for new routines.
 Selecting On condition opens the starting IF editor. Save valid checks to place the IF around the routine,
 or cancel to keep the previous setting and steps. An existing starting IF is reused.
-The **Default auto-suggest action** setting controls new routines. Choosing Condition there opens
+The **Default auto-trigger** setting controls new routines. Choosing Condition there opens
 the editor when you first play a new routine.
 Suggestions offer a choice to start or dismiss the routine. They pause during recording and playback.
 When the first recorded action triggered the suggestion, playback retains its confirmation state and
@@ -108,7 +108,7 @@ Jumping to an IF shows its conditions beneath your character, including location
 Visible location tiles are outlined in the scene.
 
 Shared routines retain their conditions with suggestions disabled on import, so you can review
-and enable them yourself. The **Suggest matching routines** setting controls these prompts globally.
+and enable them yourself. The **Enable auto-trigger suggestions** setting controls these prompts globally.
 
 ### Import and share
 

@@ -1533,6 +1533,16 @@ public class RoutinePanel extends PluginPanel
         }
     }
 
+    static void retainTriggerCard(java.util.Map<Integer, SidebarCard> cards, int triggerIndex)
+    {
+        SidebarCard triggerCard = cards.get(triggerIndex);
+        cards.clear();
+        if (triggerIndex >= 0 && triggerCard != null)
+        {
+            cards.put(triggerIndex, triggerCard);
+        }
+    }
+
     private void buildStepList(Routine routine, int currentIndex, boolean isPlayback)
     {
         Point previousPosition = stepScroll.getViewport().getViewPosition();
@@ -1565,7 +1575,8 @@ public class RoutinePanel extends PluginPanel
         if (isPlayback)
         {
             playbackRowComponents.clear();
-            visibleStepCards.clear();
+            // The auto-trigger card lives in the header and remains interactive.
+            retainTriggerCard(visibleStepCards, displayedTriggerIndex(routine));
         }
         JPanel rows = new SidebarColumn()
         {

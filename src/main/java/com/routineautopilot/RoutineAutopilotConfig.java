@@ -24,9 +24,9 @@ public interface RoutineAutopilotConfig extends Config
 
     enum DefaultSuggestionAction
     {
-        FIRST_ACTION("First recorded action"),
-        NEVER("Never auto suggest"),
-        CONDITION("Condition");
+        FIRST_ACTION("On first recorded action"),
+        NEVER("Never"),
+        CONDITION("On condition");
 
         private final String label;
 
@@ -42,22 +42,22 @@ public interface RoutineAutopilotConfig extends Config
         }
     }
 
-    @ConfigItem(keyName = "defaultSuggestionAction", name = "Default auto-suggest action",
-        description = "Initial setting for new routines. Condition opens the IF editor when you play the routine.")
+    @ConfigItem(keyName = "defaultSuggestionAction", name = "Default auto-trigger",
+        description = "Initial Auto-trigger setting for new routines. On condition requires an IF condition.")
     default DefaultSuggestionAction defaultSuggestionAction()
     {
         return DefaultSuggestionAction.FIRST_ACTION;
     }
 
-    @ConfigItem(keyName = "suggestMatchingRoutines", name = "Suggest matching routines",
-        description = "Show optional prompts when a routine's conditions or starting action match")
+    @ConfigItem(keyName = "suggestMatchingRoutines", name = "Enable auto-trigger suggestions",
+        description = "Offer routines when their Auto-trigger matches")
     default boolean suggestMatchingRoutines()
     {
         return true;
     }
 
     @ConfigItem(keyName = "showCategoryNames", name = "Show category names",
-        description = "Show names beside category icons in Recorded routines")
+        description = "Show names beside category icons in Saved routines")
     default boolean showCategoryNames()
     {
         return false;

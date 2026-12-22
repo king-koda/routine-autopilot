@@ -33,3 +33,9 @@
 - Add a commit body with bullet points describing the main changes.
 - Indent related changes beneath their parent bullet so the relationship is clear.
 - Keep the summary accurate and specific to the changes in the commit.
+
+
+## Keeping references consistent
+
+- When changing existing behavior, names or terminology, search the codebase for related references and update them where appropriate.
+- Check configuration labels, descriptions, tooltips, documentation and tests for consistency. Preserve persisted keys where changing them would break existing settings.
