@@ -656,7 +656,7 @@ public class RoutinePanel extends PluginPanel
     private void addMarketplacePage(JPanel sections)
     {
         addSectionTitle(sections, "Marketplace", SidebarIcon.Symbol.FOLDER);
-        sections.add(subheading("<html>Browse public collections<br>shared in this repository.</html>"));
+        sections.add(subheading("<html>Browse collections shared on<br>this plugin's GitHub repository.</html>"));
         sections.add(Box.createVerticalStrut(6));
         JPanel controls = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 5, 0));
         controls.setOpaque(false);
