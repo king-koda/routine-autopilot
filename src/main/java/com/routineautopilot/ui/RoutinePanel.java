@@ -658,10 +658,8 @@ public class RoutinePanel extends PluginPanel
         addSectionTitle(sections, "Marketplace", SidebarIcon.Symbol.FOLDER);
         sections.add(subheading("Browse public collections shared in this repository."));
         sections.add(Box.createVerticalStrut(6));
-        addMarketplaceField(sections, "Search", marketplaceSearchField, "Search issue titles and text, including activities and requirements");
         JPanel controls = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 5, 0));
         controls.setOpaque(false);
-        controls.add(marketplaceAction(SidebarIcon.Symbol.SEARCH, "Search now", TEXT, () -> searchMarketplace(false)));
         controls.add(marketplaceAction(SidebarIcon.Symbol.SORT, "Switch between popular and recent", TEXT, () ->
             {
                 isMarketplacePopular = !isMarketplacePopular;
@@ -670,6 +668,7 @@ public class RoutinePanel extends PluginPanel
         controls.add(marketplaceAction(SidebarIcon.Symbol.REFRESH, "Refresh from GitHub", TEXT, () -> searchMarketplace(true)));
         sections.add(controls);
         sections.add(Box.createVerticalStrut(6));
+        addMarketplaceField(sections, "Search", marketplaceSearchField, "Search issue titles and text, including activities and requirements");
         marketplaceStatusLabel = subheading(marketplaceStatus);
         sections.add(marketplaceStatusLabel);
         sections.add(Box.createVerticalStrut(6));
