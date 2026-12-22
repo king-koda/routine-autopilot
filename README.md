@@ -128,6 +128,8 @@ Use the export icon to copy a routine code. You can also export multiple routine
 
 To delete several saved routines or subroutines, open their section and choose **Select for deletion**. Click cards to mark them with a red dotted outline, then select **Delete**. **Select all** includes every entry in that section, including collapsed categories. Linked subroutines cannot be deleted while an unselected routine still references them.
 
+Use the search field beneath **Routines**, **Subroutines** or **Imports** to filter all their sections. Search matches names and categories. Import searches also match the names of routines inside a collection. Large result lists load in batches with **Show more**.
+
 ### Routine Marketplace Browser
 
 The marketplace brings player-created guides together in one place. Discover how other players approach an activity, borrow a route that suits your account, and personalise it after importing. Sharing your own routines helps the community learn from practical experience and refine approaches over time. The library uses GitHub Issues to host submissions and votes, so it needs no separate marketplace server.

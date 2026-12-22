@@ -64,6 +64,11 @@ public class RoutinePanel extends PluginPanel
     private final java.util.Map<String, List<SidebarCard>> selectableRoutineCards = new java.util.HashMap<>();
     private SidebarButton deleteSelectedButton;
     private final java.util.Map<LibraryPage, Point> libraryScrollPositions = new java.util.EnumMap<>(LibraryPage.class);
+    private final java.util.Map<LibraryPage, String> librarySearchQueries = new java.util.EnumMap<>(LibraryPage.class);
+    private final java.util.Set<RoutineSection> searchCollapsedRoutineSections = java.util.EnumSet.noneOf(RoutineSection.class);
+    private final java.util.Set<String> searchCollapsedImportSections = new java.util.HashSet<>();
+    private final java.util.Map<String, Integer> visibleListLimits = new java.util.HashMap<>();
+    private static final int LIBRARY_PAGE_SIZE = 50;
     private List<GitHubRoutineCatalog.MarketplaceEntry> marketplaceEntries = java.util.Collections.emptyList();
     private final java.util.Set<String> expandedMarketplaceEntries = new java.util.HashSet<>();
     private final java.util.Set<String> loadingMarketplacePreviews = new java.util.HashSet<>();
@@ -363,7 +368,7 @@ public class RoutinePanel extends PluginPanel
         else if (libraryPage == LibraryPage.IMPORTS)
         {
             addSectionTitle(sections, "Imports", SidebarIcon.Symbol.IMPORT);
-            addImportSections(sections, plugin.getSavedImports());
+            addImportLibrary(sections, plugin.getSavedImports());
         }
         else
         {
@@ -408,6 +413,9 @@ public class RoutinePanel extends PluginPanel
         selectedRoutineIds.retainAll(entries.stream().map(routine -> routine.id).collect(java.util.stream.Collectors.toSet()));
         addSectionTitle(sections, isSubroutine ? "Subroutines" : "Routines",
             isSubroutine ? SidebarIcon.Symbol.SUBROUTINE : SidebarIcon.Symbol.INVENTORY);
+        LibraryPage page = isSubroutine ? LibraryPage.SUBROUTINES : LibraryPage.ROUTINES;
+        JPanel results = createVerticalPanel();
+        addLibrarySearch(sections, page, query -> renderRoutineSearchResults(results, entries, isSubroutine, query));
         addRoutineSelectionControls(sections, entries);
         addRecordButton(sections, "Record New", isSubroutine);
         if (isSubroutine)
@@ -415,14 +423,130 @@ public class RoutinePanel extends PluginPanel
             addSectionButton(sections, styledButton("Extract Subroutine from Routine", SidebarIcon.Symbol.EXTRACT,
                 new Color(94, 79, 48), new Color(237, 216, 166), () -> extractSubroutine(routines)));
         }
-        addRoutineSection(sections, isSubroutine ? RoutineSection.SUBROUTINE_FAVOURITES : RoutineSection.FAVOURITES,
-            RoutineCollections.favourites(entries));
-        addRoutineSection(sections, isSubroutine ? RoutineSection.SUBROUTINE_RECENT : RoutineSection.RECENT,
-            RoutineCollections.recent(entries));
-        addRoutineSection(sections, isSubroutine ? RoutineSection.SUBROUTINE_MOST_USED : RoutineSection.MOST_USED,
-            RoutineCollections.mostUsed(entries));
-        addRoutineSection(sections, isSubroutine ? RoutineSection.SUBROUTINE_RECORDED : RoutineSection.RECORDED,
-            RoutineCollections.recorded(entries));
+        renderRoutineSearchResults(results, entries, isSubroutine, librarySearchQueries.getOrDefault(page, ""));
+        sections.add(results);
+    }
+
+    private void renderRoutineSearchResults(JPanel results, List<Routine> routines, boolean isSubroutine, String query)
+    {
+        results.removeAll();
+        selectableRoutineCards.clear();
+        List<Routine> matches = routines.stream().filter(routine ->
+        {
+            RoutineCategory category = categoriesById.get(routine.categoryId);
+            String searchableText = routine.name + " " + (category == null ? "" : category.displayName());
+            return LibrarySearch.matches(searchableText, query);
+        }).collect(java.util.stream.Collectors.toList());
+        if (matches.isEmpty() && !LibrarySearch.normalize(query).isEmpty())
+        {
+            results.add(subheading("No matching entries."));
+        }
+        addRoutineSection(results, isSubroutine ? RoutineSection.SUBROUTINE_FAVOURITES : RoutineSection.FAVOURITES,
+            RoutineCollections.favourites(matches));
+        addRoutineSection(results, isSubroutine ? RoutineSection.SUBROUTINE_RECENT : RoutineSection.RECENT,
+            RoutineCollections.recent(matches));
+        addRoutineSection(results, isSubroutine ? RoutineSection.SUBROUTINE_MOST_USED : RoutineSection.MOST_USED,
+            RoutineCollections.mostUsed(matches));
+        addRoutineSection(results, isSubroutine ? RoutineSection.SUBROUTINE_RECORDED : RoutineSection.RECORDED,
+            RoutineCollections.recorded(matches));
+        results.revalidate();
+        results.repaint();
+    }
+
+    private void addImportLibrary(JPanel sections, List<SavedImport> imports)
+    {
+        java.util.Map<String, String> searchableImports = new java.util.HashMap<>();
+        for (SavedImport saved : imports)
+        {
+            StringBuilder searchableText = new StringBuilder(saved.name == null ? "" : saved.name);
+            for (Routine routine : saved.routines)
+            {
+                searchableText.append(' ').append(routine.name);
+            }
+            for (RoutineCategory category : saved.categories)
+            {
+                searchableText.append(' ').append(category.displayName());
+            }
+            searchableImports.put(saved.id, searchableText.toString());
+        }
+        JPanel results = createVerticalPanel();
+        java.util.function.Consumer<String> renderResults = query ->
+        {
+            results.removeAll();
+            List<SavedImport> matches = imports.stream()
+                .filter(saved -> LibrarySearch.matches(searchableImports.get(saved.id), query))
+                .collect(java.util.stream.Collectors.toList());
+            if (matches.isEmpty() && !LibrarySearch.normalize(query).isEmpty())
+            {
+                results.add(subheading("No matching imports."));
+            }
+            addImportSections(results, matches);
+            results.revalidate();
+            results.repaint();
+        };
+        addLibrarySearch(sections, LibraryPage.IMPORTS, renderResults);
+        renderResults.accept(librarySearchQueries.getOrDefault(LibraryPage.IMPORTS, ""));
+        sections.add(results);
+    }
+
+    private void addLibrarySearch(JPanel sections, LibraryPage page, java.util.function.Consumer<String> renderResults)
+    {
+        javax.swing.JTextField search = new javax.swing.JTextField(librarySearchQueries.getOrDefault(page, ""));
+        search.setFont(search.getFont().deriveFont(16f));
+        search.setForeground(TEXT);
+        search.setBackground(CARD_BACKGROUND);
+        search.setCaretColor(GOLD);
+        search.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(CARD_BORDER),
+            BorderFactory.createEmptyBorder(5, 7, 5, 7)));
+        search.setToolTipText("Search all " + page.name().toLowerCase(java.util.Locale.ROOT) + " sections");
+        search.getAccessibleContext().setAccessibleName(search.getToolTipText());
+        search.setAlignmentX(LEFT_ALIGNMENT);
+        search.setMaximumSize(new Dimension(Integer.MAX_VALUE, search.getPreferredSize().height));
+        javax.swing.Timer debounce = new javax.swing.Timer(250, event ->
+        {
+            if (libraryPage == page && SwingUtilities.isDescendingFrom(search, this))
+            {
+                renderResults.accept(search.getText());
+            }
+        });
+        debounce.setRepeats(false);
+        search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener()
+        {
+            private void searchChanged()
+            {
+                librarySearchQueries.put(page, search.getText());
+                searchCollapsedRoutineSections.clear();
+                searchCollapsedImportSections.clear();
+                visibleListLimits.clear();
+                debounce.restart();
+            }
+
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent event)
+            {
+                searchChanged();
+            }
+
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent event)
+            {
+                searchChanged();
+            }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent event)
+            {
+                searchChanged();
+            }
+        });
+        sections.add(subheading("Search " + page.name().toLowerCase(java.util.Locale.ROOT)));
+        sections.add(search);
+        sections.add(Box.createVerticalStrut(8));
+    }
+
+    private boolean isLibrarySearchActive()
+    {
+        return !LibrarySearch.normalize(librarySearchQueries.get(libraryPage)).isEmpty();
     }
 
     private void addRoutineSelectionControls(JPanel sections, List<Routine> routines)
@@ -696,7 +820,8 @@ public class RoutinePanel extends PluginPanel
             sections.revalidate();
             sections.repaint();
         };
-        boolean isExpanded = expandedImportSections.contains(title);
+        boolean isSearching = isLibrarySearchActive();
+        boolean isExpanded = isSearching ? !searchCollapsedImportSections.contains(title) : expandedImportSections.contains(title);
         SidebarButton heading = new SidebarButton(title + " (" + imports.size() + ")",
             isExpanded ? SidebarIcon.Symbol.COLLAPSE : SidebarIcon.Symbol.EXPAND, BUTTON_BACKGROUND, TEXT);
         heading.setHorizontalAlignment(JButton.LEFT);
@@ -705,7 +830,18 @@ public class RoutinePanel extends PluginPanel
         heading.setMaximumSize(new Dimension(Integer.MAX_VALUE, heading.getPreferredSize().height));
         heading.addActionListener(event ->
         {
-            if (isExpanded)
+            if (isSearching)
+            {
+                if (isExpanded)
+                {
+                    searchCollapsedImportSections.add(title);
+                }
+                else
+                {
+                    searchCollapsedImportSections.remove(title);
+                }
+            }
+            else if (isExpanded)
             {
                 expandedImportSections.remove(title);
             }
@@ -721,7 +857,9 @@ public class RoutinePanel extends PluginPanel
         {
             return;
         }
-        for (SavedImport saved : imports)
+        String limitKey = "imports:" + title;
+        int limit = visibleListLimits.getOrDefault(limitKey, LIBRARY_PAGE_SIZE);
+        for (SavedImport saved : imports.subList(0, Math.min(limit, imports.size())))
         {
             JPanel card = createExpandableImportCard();
             JPanel cardContents = createVerticalPanel();
@@ -759,6 +897,14 @@ public class RoutinePanel extends PluginPanel
             cardContents.add(contents);
             sections.add(card);
             sections.add(Box.createVerticalStrut(5));
+        }
+        if (limit < imports.size())
+        {
+            addSectionButton(sections, styledButton("Show more", SidebarIcon.Symbol.EXPAND, BUTTON_BACKGROUND, TEXT, () ->
+            {
+                visibleListLimits.put(limitKey, limit + LIBRARY_PAGE_SIZE);
+                refreshView.run();
+            }));
         }
     }
 
@@ -1265,7 +1411,15 @@ public class RoutinePanel extends PluginPanel
 
     private void renderRoutineSection(JPanel sections, RoutineSection section, List<Routine> routines)
     {
-        boolean isExpanded = expandedSections.contains(section);
+        boolean isSearching = isLibrarySearchActive();
+        boolean isExpanded = isSearching ? !searchCollapsedRoutineSections.contains(section) : expandedSections.contains(section);
+        Runnable refreshView = () ->
+        {
+            sections.removeAll();
+            renderRoutineSection(sections, section, routines);
+            sections.revalidate();
+            sections.repaint();
+        };
         SidebarButton heading = new SidebarButton(section.title + " (" + routines.size() + ")",
             isExpanded ? SidebarIcon.Symbol.COLLAPSE : SidebarIcon.Symbol.EXPAND, BUTTON_BACKGROUND, TEXT);
         heading.setHorizontalAlignment(JButton.LEFT);
@@ -1275,7 +1429,18 @@ public class RoutinePanel extends PluginPanel
         heading.setMaximumSize(new Dimension(Integer.MAX_VALUE, heading.getPreferredSize().height));
         heading.addActionListener(event ->
         {
-            if (isExpanded)
+            if (isSearching)
+            {
+                if (isExpanded)
+                {
+                    searchCollapsedRoutineSections.add(section);
+                }
+                else
+                {
+                    searchCollapsedRoutineSections.remove(section);
+                }
+            }
+            else if (isExpanded)
             {
                 expandedSections.remove(section);
             }
@@ -1283,10 +1448,7 @@ public class RoutinePanel extends PluginPanel
             {
                 expandedSections.add(section);
             }
-            sections.removeAll();
-            renderRoutineSection(sections, section, routines);
-            sections.revalidate();
-            sections.repaint();
+            refreshView.run();
         });
         sections.add(heading);
         sections.add(Box.createVerticalStrut(5));
@@ -1294,7 +1456,7 @@ public class RoutinePanel extends PluginPanel
         {
             return;
         }
-        if (section == RoutineSection.RECORDED || section == RoutineSection.SUBROUTINE_RECORDED)
+        if (!isSearching && (section == RoutineSection.RECORDED || section == RoutineSection.SUBROUTINE_RECORDED))
         {
             boolean isSubroutine = section == RoutineSection.SUBROUTINE_RECORDED;
             addSectionButton(sections, styledButton("New Category", SidebarIcon.Symbol.FOLDER_ADD,
@@ -1302,10 +1464,20 @@ public class RoutinePanel extends PluginPanel
             addRecordedCategories(sections, routines, section);
             return;
         }
-        for (Routine routine : routines)
+        String limitKey = section.name();
+        int limit = visibleListLimits.getOrDefault(limitKey, LIBRARY_PAGE_SIZE);
+        for (Routine routine : routines.subList(0, Math.min(limit, routines.size())))
         {
             sections.add(createRoutineCard(routine));
             sections.add(Box.createVerticalStrut(5));
+        }
+        if (limit < routines.size())
+        {
+            addSectionButton(sections, styledButton("Show more", SidebarIcon.Symbol.EXPAND, BUTTON_BACKGROUND, TEXT, () ->
+            {
+                visibleListLimits.put(limitKey, limit + LIBRARY_PAGE_SIZE);
+                refreshView.run();
+            }));
         }
     }
 
@@ -1412,7 +1584,9 @@ public class RoutinePanel extends PluginPanel
         {
             sections.add(subheading("Drop a routine here."));
         }
-        for (Routine routine : categoryRoutines)
+        String limitKey = "category:" + expansionKey;
+        int limit = visibleListLimits.getOrDefault(limitKey, LIBRARY_PAGE_SIZE);
+        for (Routine routine : categoryRoutines.subList(0, Math.min(limit, categoryRoutines.size())))
         {
             JPanel card = createRoutineCard(routine);
             if (!isSelectingRoutines)
@@ -1421,6 +1595,17 @@ public class RoutinePanel extends PluginPanel
             }
             sections.add(card);
             sections.add(Box.createVerticalStrut(5));
+        }
+        if (limit < categoryRoutines.size())
+        {
+            addSectionButton(sections, styledButton("Show more", SidebarIcon.Symbol.EXPAND, BUTTON_BACKGROUND, TEXT, () ->
+            {
+                visibleListLimits.put(limitKey, limit + LIBRARY_PAGE_SIZE);
+                sections.removeAll();
+                renderCategorySection(sections, routines, categoryId, name, section);
+                sections.revalidate();
+                sections.repaint();
+            }));
         }
     }
 
