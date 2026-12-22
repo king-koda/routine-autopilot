@@ -10,6 +10,16 @@ import static org.junit.Assert.*;
 public class LoopRangeColumnTest
 {
     @Test
+    public void identifiesOnlyTheStartingStepOfEachLoop()
+    {
+        List<RoutineStep> steps = Arrays.asList(action(), action(), loop(2, 3), action(), loop(4, 2));
+
+        assertTrue(LoopRangeColumn.hasLoopStartingAt(steps, 0));
+        assertFalse(LoopRangeColumn.hasLoopStartingAt(steps, 1));
+        assertFalse(LoopRangeColumn.hasLoopStartingAt(steps, -1));
+    }
+
+    @Test
     public void mapsLoopMarkersToTheirStartingStepsAndCounts()
     {
         List<LoopRangeColumn.LoopRange> ranges = LoopRangeColumn.findRanges(Arrays.asList(

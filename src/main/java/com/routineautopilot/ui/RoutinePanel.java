@@ -1968,7 +1968,8 @@ public class RoutinePanel extends PluginPanel
     private void beginLoopRangeSelection(Routine routine, int startIndex)
     {
         if (startIndex < 0 || startIndex >= routine.steps.size() - 1
-            || routine.steps.get(startIndex).type == StepType.END_IF)
+            || routine.steps.get(startIndex).type == StepType.END_IF
+            || LoopRangeColumn.hasLoopStartingAt(routine.steps, startIndex))
         {
             return;
         }
@@ -1995,17 +1996,7 @@ public class RoutinePanel extends PluginPanel
 
     private void addLoopStartIndicator(SidebarCard row, Routine routine, int index)
     {
-        boolean isLoopStart = false;
-        for (int markerIndex = index + 1; markerIndex < routine.steps.size(); markerIndex++)
-        {
-            RoutineStep marker = routine.steps.get(markerIndex);
-            if (marker.type == StepType.LOOP && markerIndex - marker.loopBackSteps == index)
-            {
-                isLoopStart = true;
-                break;
-            }
-        }
-        if (!isLoopStart)
+        if (!LoopRangeColumn.hasLoopStartingAt(routine.steps, index))
         {
             return;
         }
@@ -2094,7 +2085,8 @@ public class RoutinePanel extends PluginPanel
 
     private boolean saveLoopRange(Routine routine)
     {
-        if (loopRangeRoutine != routine || loopRangeEnd < loopRangeStart)
+        if (loopRangeRoutine != routine || loopRangeEnd < loopRangeStart
+            || LoopRangeColumn.hasLoopStartingAt(routine.steps, loopRangeStart))
         {
             return false;
         }
@@ -2274,9 +2266,9 @@ public class RoutinePanel extends PluginPanel
             manageLoop.addActionListener(event -> showLoopMenu(manageLoop, routine, loopMarkers));
             actions.add(manageLoop);
         }
-        if (index < routine.steps.size() - 1)
+        if (index < routine.steps.size() - 1 && loopMarkers.isEmpty())
         {
-            addIconButton(actions, SidebarIcon.Symbol.LOOP_RANGE, "Loop from this step", GOLD,
+            addIconButton(actions, SidebarIcon.Symbol.LOOP, "Loop from this step", GOLD,
                 () -> beginLoopRangeSelection(routine, index));
         }
         addIconButton(actions, SidebarIcon.Symbol.DELETE, isConditionStep ? "Delete condition" : "Delete step", DANGER, () ->

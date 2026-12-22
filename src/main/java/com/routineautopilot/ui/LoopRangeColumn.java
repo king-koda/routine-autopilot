@@ -88,6 +88,24 @@ class LoopRangeColumn extends SidebarColumn
         return ranges;
     }
 
+    static boolean hasLoopStartingAt(List<RoutineStep> steps, int startIndex)
+    {
+        if (startIndex < 0 || startIndex >= steps.size())
+        {
+            return false;
+        }
+        for (int markerIndex = startIndex + 1; markerIndex < steps.size(); markerIndex++)
+        {
+            RoutineStep marker = steps.get(markerIndex);
+            if (marker.type == StepType.LOOP && marker.loopBackSteps > 0
+                && markerIndex - marker.loopBackSteps == startIndex)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void addRange(List<LoopRange> ranges, List<Integer> laneEnds, LoopRange range)
     {
         int lane = 0;
