@@ -198,10 +198,6 @@ public class RoutineOverlay extends Overlay
         else if (step.type == StepType.WALK && step.location != null)
         {
             drawClickTile(graphics, step.location.toWorldPoint(), label);
-            if (client.getLocalPlayer() != null && client.getLocalPlayer().getWorldLocation() != null)
-            {
-                drawSegment(graphics, client.getLocalPlayer().getWorldLocation(), step.location.toWorldPoint());
-            }
         }
         drawPlayerText(graphics, label);
     }
