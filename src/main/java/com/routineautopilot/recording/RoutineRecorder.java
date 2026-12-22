@@ -444,6 +444,18 @@ public class RoutineRecorder
         }
     }
 
+    public void recordInventorySetup(String setupName)
+    {
+        if (!isCapturing() || setupName == null || setupName.trim().isEmpty())
+        {
+            return;
+        }
+        RoutineStep step = new RoutineStep();
+        step.type = StepType.LOAD_SETUP;
+        step.inventorySetupName = setupName;
+        addRecordedStep(step);
+    }
+
     private void addRecordedStep(RoutineStep step)
     {
         insertRecordedStep(step, nextSequence++);

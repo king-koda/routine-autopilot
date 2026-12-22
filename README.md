@@ -85,6 +85,8 @@ Use the loop icon on a saved routine or during playback to repeat the entire rou
 
 To repeat part of a routine, select its first step and choose **Loop from this step**. Click the last step, set the total number of passes and select **Add loop**. Zero repeats indefinitely. The loop entry is inserted after the selected range. Review the loop range after moving or deleting steps because it refers to the preceding steps by count.
 
+While recording, selecting a different active setup in Inventory Setups adds a **Load setup** step automatically. Editing the same active setup does not add another step.
+
 Use **Load inventory setup** to choose a setup directly in the step list. Search by name or filter by Inventory Setups section, then select **Use setup** or press Enter. You can also edit an existing setup step in place. Setups without a section appear as uncategorised. If section data is unavailable, all setups remain searchable.
 
 Playback advances once all required setup items are in your inventory or equipment. Extra items do not block the next step.

@@ -3,6 +3,7 @@ package com.routineautopilot;
 import com.routineautopilot.diagnostics.PerformanceDiagnostics;
 import com.routineautopilot.interaction.SceneSelection;
 import com.routineautopilot.integration.InventorySetupBridge;
+import com.routineautopilot.integration.ActiveSetupChanges;
 import com.routineautopilot.integration.InventorySetupSections;
 import com.routineautopilot.conditions.ConditionEvaluator;
 import com.routineautopilot.conditions.ConditionEvents;
@@ -85,6 +86,7 @@ public class RoutineAutopilotPlugin extends Plugin
     }
 
     private final RoutineRecorder recorder = new RoutineRecorder();
+    private final ActiveSetupChanges activeSetupChanges = new ActiveSetupChanges();
     private int lastRecordingPreviewSize = -1;
     private volatile javax.swing.JDialog routineSuggestionPrompt;
     private volatile List<Routine> suggestionRoutines = java.util.Collections.emptyList();
@@ -1604,6 +1606,23 @@ public class RoutineAutopilotPlugin extends Plugin
             soundSelection = null;
             guide.pauseWait();
         }
+    }
+
+    @Subscribe
+    public void onPluginMessage(net.runelite.client.events.PluginMessage message)
+    {
+        if (!"inventory-setups".equals(message.getNamespace())
+            || !"active-setup-changed".equals(message.getName()))
+        {
+            return;
+        }
+        String setupName = activeSetupChanges.observe(message.getData().get("activeSetup"));
+        if (setupName == null || !recorder.isRecording() || recorder.isPaused())
+        {
+            return;
+        }
+        recorder.recordInventorySetup(setupName);
+        refreshPanel();
     }
 
     @Subscribe
