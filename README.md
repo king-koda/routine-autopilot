@@ -141,7 +141,17 @@ Use the import icon to paste a shared code. The export controls let you share in
 
 ## Sharing routines
 
-Use the export icon to copy a routine code. You can also export multiple routines or a whole category. Paste a received code into the import dialog and name the import. It appears under **Imports**. Expand it to browse its Routines and Subroutines and their read-only steps. Play or delete individual entries, or use **Add to Library** to move the collection into its saved sections. Linked subroutines are included automatically when exporting and their links are remapped on import. Names can be duplicated.
+### Export a collection
+
+1. Open **Routines** or **Subroutines** and click the export icon above the section buttons.
+2. Select the routines or subroutines you want to share, then export and copy the code. You can also use a routine's export action or right-click a category and choose **Export category**.
+3. Keep the complete code together when sending it. Linked subroutines are included automatically and their links are remapped on import. Names can be duplicated.
+
+### Import a collection
+
+1. Click the import icon above the section buttons and paste the complete shared code.
+2. Choose a name for the import. It appears under **Imports**.
+3. Expand the import's **Routines** and **Subroutines** folders to browse their read-only steps. Play or delete individual entries, or choose **Add to Library** to move the collection into your saved sections.
 
 New exports use compact, compressed **RA3** codes. Existing **RA1** and **RA2** codes can still be imported.
 
@@ -157,7 +167,15 @@ Open **Marketplace** below the plugin title. On first use, accept the GitHub con
 
 Use **View on GitHub** to read the discussion or vote. GitHub receives your connection IP address when the browser connects. Searches run locally. Routine Autopilot does not collect or publish IP addresses or require GitHub credentials.
 
-To contribute, export a routine, selected routines or a category from the plugin. Open the community repository on GitHub and choose **Share a routine** when creating an issue. Describe the activity, requirements and useful notes, then paste the exported code into the template. Submissions labelled `routine-share` appear in the browser. Players can react with 👍 to help useful guides rise in the popular list. You can also use the issue discussion to suggest improvements or explain variations.
+### Share a collection on the Marketplace
+
+1. Export your selection using the steps above. Review the routine and its recorded information before sharing publicly.
+2. Open [Share a routine](https://github.com/king-koda/routine-autopilot/issues/new?template=routine-share.md) on GitHub. Sign in if prompted.
+3. Give the issue a descriptive title. Fill in **Purpose**, **Activity**, **Requirements** and **Notes** so other players know what to expect.
+4. Paste the entire export code on its own line between the fences under **Sharing code**. Keep the closing fence on a separate line.
+5. Submit the issue and check that it has the `routine-share` label. Open **Marketplace** in the plugin and click refresh to find it.
+
+Players can react with 👍 on the GitHub issue to raise its position in the upvote sort. Issue discussions can also be used to explain variations or suggest improvements.
 
 The Marketplace search checks downloaded issue titles and descriptions, including partial words, activities and requirements. Results update shortly after you stop typing. Hover over the action icons for their names, and switch between upvotes and newest submissions with the sort button.
 
