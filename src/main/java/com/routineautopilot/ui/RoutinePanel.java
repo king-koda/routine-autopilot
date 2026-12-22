@@ -443,7 +443,6 @@ public class RoutinePanel extends PluginPanel
             isSubroutine ? SidebarIcon.Symbol.SUBROUTINE : SidebarIcon.Symbol.INVENTORY);
         LibraryPage page = isSubroutine ? LibraryPage.SUBROUTINES : LibraryPage.ROUTINES;
         JPanel results = createVerticalPanel();
-        addLibrarySearch(sections, page, query -> renderRoutineSearchResults(results, entries, isSubroutine, query));
         addRoutineSelectionControls(sections, entries);
         addRecordButton(sections, "Record New", isSubroutine);
         if (isSubroutine)
@@ -451,6 +450,7 @@ public class RoutinePanel extends PluginPanel
             addSectionButton(sections, styledButton("Extract Subroutine from Routine", SidebarIcon.Symbol.EXTRACT,
                 new Color(94, 79, 48), new Color(237, 216, 166), () -> extractSubroutine(routines)));
         }
+        addLibrarySearch(sections, page, query -> renderRoutineSearchResults(results, entries, isSubroutine, query));
         renderRoutineSearchResults(results, entries, isSubroutine, librarySearchQueries.getOrDefault(page, ""));
         sections.add(results);
     }
