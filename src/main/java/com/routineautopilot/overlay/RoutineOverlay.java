@@ -1,6 +1,7 @@
 package com.routineautopilot.overlay;
 
 import com.routineautopilot.RoutineAutopilotPlugin;
+import com.routineautopilot.RoutineAutopilotConfig;
 import com.routineautopilot.interaction.KillTargetMatcher;
 import com.routineautopilot.interaction.SceneTargetMatcher;
 import com.routineautopilot.interaction.SceneTargets;
@@ -42,6 +43,7 @@ public class RoutineOverlay extends Overlay
     };
     private final Client client;
     private final RoutineAutopilotPlugin plugin;
+    private final RoutineAutopilotConfig config;
     private final SceneRouteFinder routeFinder = new SceneRouteFinder();
     private WorldPoint cachedStart;
     private WorldArea cachedTarget;
@@ -52,10 +54,11 @@ public class RoutineOverlay extends Overlay
     private List<WorldPoint> cachedPath = new ArrayList<>();
 
     @Inject
-    RoutineOverlay(Client client, RoutineAutopilotPlugin plugin)
+    RoutineOverlay(Client client, RoutineAutopilotPlugin plugin, RoutineAutopilotConfig config)
     {
         this.client = client;
         this.plugin = plugin;
+        this.config = config;
         setPosition(OverlayPosition.DYNAMIC);
         setLayer(OverlayLayer.ABOVE_SCENE);
     }
@@ -83,14 +86,20 @@ public class RoutineOverlay extends Overlay
         if (plugin.isRecordingActive())
         {
             RoutineStep recent = plugin.getRecentRecordingClick();
-            drawRecordingHistory(graphics, recent);
+            if (config.showRecordedSceneHistory())
+            {
+                drawRecordingHistory(graphics, recent);
+            }
             drawRecordingFeedback(graphics, recent);
             return null;
         }
         RoutineStep currentStep = plugin.getGuide().getCurrentStep();
         if (currentStep != null && currentStep.type == StepType.IF_CONDITION)
         {
-            drawConditionLocations(graphics, currentStep.condition, 0);
+            if (config.showConditionAreas())
+            {
+                drawConditionLocations(graphics, currentStep.condition, 0);
+            }
             drawPlayerLines(graphics, ConditionInstructions.lines(currentStep.condition, this::conditionName));
             return null;
         }
@@ -380,6 +389,10 @@ public class RoutineOverlay extends Overlay
 
     private void drawSegment(Graphics2D graphics, WorldPoint start, WorldPoint end)
     {
+        if (!config.showRouteLines())
+        {
+            return;
+        }
         LocalPoint startLocal = LocalPoint.fromWorld(client, start);
         LocalPoint endLocal = LocalPoint.fromWorld(client, end);
         if (startLocal == null || endLocal == null)

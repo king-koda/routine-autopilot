@@ -22,8 +22,33 @@ public interface RoutineAutopilotConfig extends Config
     String walkingSection = "walking";
 
     @ConfigSection(name = "Diagnostics", description = "Optional troubleshooting logs",
-        position = 3, closedByDefault = true)
+        position = 4, closedByDefault = true)
     String diagnosticsSection = "diagnostics";
+
+    @ConfigSection(name = "Overlays", description = "Control visual guidance in the game scene",
+        position = 3, closedByDefault = true)
+    String overlaysSection = "overlays";
+
+    @ConfigItem(keyName = "showRouteLines", name = "Show route lines", section = overlaysSection, position = 0,
+        description = "Draw connecting lines during playback and between recorded scene clicks")
+    default boolean showRouteLines()
+    {
+        return true;
+    }
+
+    @ConfigItem(keyName = "showRecordedSceneHistory", name = "Show recorded scene history", section = overlaysSection, position = 1,
+        description = "Keep earlier nearby scene clicks and their labels visible while recording")
+    default boolean showRecordedSceneHistory()
+    {
+        return true;
+    }
+
+    @ConfigItem(keyName = "showConditionAreas", name = "Show condition areas", section = overlaysSection, position = 2,
+        description = "Draw tile areas and radii for location conditions. Condition text remains visible.")
+    default boolean showConditionAreas()
+    {
+        return true;
+    }
 
     @ConfigItem(keyName = "teleportDiagnostics", name = "Teleport diagnostics", section = diagnosticsSection, position = 0,
         description = "Log teleport clicks and landing checks for troubleshooting")

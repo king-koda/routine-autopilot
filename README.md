@@ -76,6 +76,8 @@ Teleport confirmation accepts a detected landing within 20 tiles of the recorded
 Click a step to select it. Double click it during playback to jump there, or use **Jump to step**. Selecting or editing a step leaves playback on its current step.
 If teleport playback gets stuck, enable **Diagnostics → Teleport diagnostics** in the plugin settings and check the RuneLite log for the teleport click and landing checks. Disable it after troubleshooting.
 
+Under **Overlays**, you can hide route lines, earlier recorded scene clicks, or location-condition areas independently. Click tiles, current interaction guidance and condition text remain visible. All three options are on by default.
+
 For lag troubleshooting, enable **Diagnostics → Performance diagnostics** in the plugin settings. Reproduce the issue and look for `RoutineAutopilotPlugin` messages in the RuneLite log. Slow sidebar refreshes, saved routine loading, playback header and step-list construction, step-list layout, scene overlays, route calculations and game ticks are reported at most once every five seconds per operation. Turn it off after testing.
 
 
