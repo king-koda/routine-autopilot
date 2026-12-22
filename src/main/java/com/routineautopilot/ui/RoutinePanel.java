@@ -656,7 +656,7 @@ public class RoutinePanel extends PluginPanel
     private void addMarketplacePage(JPanel sections)
     {
         addSectionTitle(sections, "Marketplace", SidebarIcon.Symbol.FOLDER);
-        sections.add(subheading("Browse public collections shared in this repository."));
+        sections.add(subheading("<html>Browse public collections<br>shared in this repository.</html>"));
         sections.add(Box.createVerticalStrut(6));
         JPanel controls = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 5, 0));
         controls.setOpaque(false);
@@ -744,28 +744,14 @@ public class RoutinePanel extends PluginPanel
     private SidebarButton marketplaceAction(SidebarIcon.Symbol symbol, String description, Color color, Runnable action)
     {
         SidebarButton button = createToolbarAction(symbol, description, color, action);
-        addMarketplaceHoverHint(button, description);
+        setMarketplaceTooltip(button, description);
         return button;
     }
 
-    private void addMarketplaceHoverHint(javax.swing.JComponent component, String description)
+    private void setMarketplaceTooltip(javax.swing.JComponent component, String description)
     {
         component.setToolTipText(description);
         component.getAccessibleContext().setAccessibleName(description);
-        component.addMouseListener(new java.awt.event.MouseAdapter()
-        {
-            @Override
-            public void mouseEntered(java.awt.event.MouseEvent event)
-            {
-                if (marketplaceStatusLabel != null) marketplaceStatusLabel.setText(description);
-            }
-
-            @Override
-            public void mouseExited(java.awt.event.MouseEvent event)
-            {
-                if (marketplaceStatusLabel != null) marketplaceStatusLabel.setText(marketplaceStatus);
-            }
-        });
     }
 
     private void searchMarketplace(boolean forceRefresh)
@@ -826,7 +812,7 @@ public class RoutinePanel extends PluginPanel
             BUTTON_BACKGROUND, TEXT);
         title.setHorizontalAlignment(JButton.LEFT);
         title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 16f));
-        addMarketplaceHoverHint(title, entry.preview.name);
+        setMarketplaceTooltip(title, entry.preview.name);
         title.addActionListener(event ->
         {
             if (expandedMarketplaceEntries.remove(key))
