@@ -251,14 +251,14 @@ public class RoutinePanel extends PluginPanel
 
     private JPanel createSharingToolbar()
     {
-        JPanel toolbar = new JPanel(new BorderLayout(3, 0));
+        JPanel toolbar = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 4, 0));
         toolbar.setOpaque(false);
-        toolbar.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
-        JPanel sharingActions = new JPanel(new GridLayout(1, 2, 3, 0));
-        sharingActions.setOpaque(false);
+        toolbar.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(0, 0, 1, 0, CARD_BORDER),
+            BorderFactory.createEmptyBorder(4, 0, 6, 0)));
         boolean canUseLibraryActions = !plugin.isRecordingActive() && !isExtractingSubroutine
             && (lastGuide == null || lastGuide.getRoutine() == null);
-        SidebarButton importButton = styledButton("Import", SidebarIcon.Symbol.IMPORT, BUTTON_BACKGROUND, TEXT, () ->
+        SidebarButton importButton = createToolbarAction(SidebarIcon.Symbol.IMPORT, "Import routines or subroutines to Imports", TEXT, () ->
         {
             String share = RoutineShareDialog.promptImport(this);
             if (share != null && !share.isEmpty())
@@ -266,10 +266,9 @@ public class RoutinePanel extends PluginPanel
                 plugin.importRoutine(share);
             }
         });
-        importButton.setToolTipText("Import routines or subroutines to Imports");
         importButton.setEnabled(canUseLibraryActions);
-        sharingActions.add(importButton);
-        SidebarButton exportButton = styledButton("Export", SidebarIcon.Symbol.EXPORT, BUTTON_BACKGROUND, TEXT, () ->
+        toolbar.add(importButton);
+        SidebarButton exportButton = createToolbarAction(SidebarIcon.Symbol.EXPORT, "Export routines or subroutines", TEXT, () ->
         {
             if (lastRoutines == null || lastRoutines.isEmpty())
             {
@@ -278,21 +277,26 @@ public class RoutinePanel extends PluginPanel
             List<Routine> selected = RoutineShareDialog.chooseRoutines(this, RoutineCollections.recorded(lastRoutines));
             exportCollection(selected);
         });
-        exportButton.setToolTipText("Export routines or subroutines");
         exportButton.setEnabled(canUseLibraryActions);
-        sharingActions.add(exportButton);
-        toolbar.add(sharingActions, BorderLayout.CENTER);
-        SidebarButton deleteButton = styledButton("", SidebarIcon.Symbol.DELETE, BUTTON_BACKGROUND, DANGER, () ->
+        toolbar.add(exportButton);
+        SidebarButton deleteButton = createToolbarAction(SidebarIcon.Symbol.DELETE, "Select multiple entries to delete", DANGER, () ->
         {
             isSelectingRoutines = true;
             refresh(false, lastGuide, lastRoutines);
         });
-        deleteButton.setToolTipText("Select multiple entries to delete");
-        deleteButton.getAccessibleContext().setAccessibleName("Select multiple entries to delete");
         deleteButton.setEnabled(canUseLibraryActions
             && (libraryPage == LibraryPage.ROUTINES || libraryPage == LibraryPage.SUBROUTINES));
-        toolbar.add(deleteButton, BorderLayout.EAST);
+        toolbar.add(deleteButton);
         return toolbar;
+    }
+
+    private SidebarButton createToolbarAction(SidebarIcon.Symbol icon, String tooltip, Color color, Runnable action)
+    {
+        SidebarButton button = styledButton("", icon, BUTTON_BACKGROUND, color, action);
+        button.setBorder(BorderFactory.createEmptyBorder(3, 5, 3, 5));
+        button.setToolTipText(tooltip);
+        button.getAccessibleContext().setAccessibleName(tooltip);
+        return button;
     }
 
     private JPanel createLibraryNavigation()
