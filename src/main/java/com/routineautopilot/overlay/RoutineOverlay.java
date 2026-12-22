@@ -135,22 +135,47 @@ public class RoutineOverlay extends Overlay
         WorldPoint player = client.getLocalPlayer().getWorldLocation();
         graphics.setStroke(new BasicStroke(2));
         graphics.setColor(new Color(255, 190, 65, 150));
-        for (RoutineStep step : plugin.getRecordedPreviewSteps())
+        List<RoutineStep> steps = plugin.getRecordedPreviewSteps();
+        WorldPoint previousLocation = null;
+        for (int index = 0; index < steps.size(); index++)
         {
-            if (step == recent || step.location == null || step.location.plane != player.getPlane()
-                || step.location.toWorldPoint().distanceTo(player) > 15)
+            RoutineStep step = steps.get(index);
+            if (!isRecordedSceneClick(step) || step.location == null)
+            {
+                previousLocation = null;
+                continue;
+            }
+            WorldPoint location = step.location.toWorldPoint();
+            if (location.getPlane() != player.getPlane() || location.distanceTo(player) > 15)
+            {
+                previousLocation = null;
+                continue;
+            }
+            if (previousLocation != null && previousLocation.distanceTo(location) <= 15)
+            {
+                drawSegment(graphics, previousLocation, location);
+            }
+            previousLocation = location;
+            if (step == recent)
             {
                 continue;
             }
+            String label = SceneLabels.recordedAction(index + 1, SceneLabels.actionText(step));
             if (step.type == StepType.WALK)
             {
-                drawClickTile(graphics, step.location.toWorldPoint());
+                drawClickTile(graphics, location, label);
             }
-            else if (step.type == StepType.NPC || step.type == StepType.OBJECT || step.type == StepType.GROUND_ITEM)
+            else
             {
-                drawInteraction(graphics, step, step.type == StepType.NPC ? findNpc(step) : null);
+                drawInteraction(graphics, step, step.type == StepType.NPC ? findNpc(step) : null, label);
             }
         }
+    }
+
+    private boolean isRecordedSceneClick(RoutineStep step)
+    {
+        return step.type == StepType.WALK || step.type == StepType.NPC
+            || step.type == StepType.OBJECT || step.type == StepType.GROUND_ITEM;
     }
 
     private void drawRecordingFeedback(Graphics2D graphics, RoutineStep step)
@@ -161,21 +186,24 @@ public class RoutineOverlay extends Overlay
         }
         graphics.setColor(ROUTE_COLOR);
         graphics.setStroke(new BasicStroke(3));
+        List<RoutineStep> steps = plugin.getRecordedPreviewSteps();
+        int index = steps.indexOf(step);
+        int stepNumber = index < 0 ? steps.size() + 1 : index + 1;
+        String label = SceneLabels.recordedAction(stepNumber, SceneLabels.actionText(step));
         NPC npc = step.type == StepType.NPC ? findNpc(step) : null;
         if (step.type == StepType.NPC || step.type == StepType.OBJECT || step.type == StepType.GROUND_ITEM)
         {
-            drawInteraction(graphics, step, npc);
+            drawInteraction(graphics, step, npc, label);
         }
         else if (step.type == StepType.WALK && step.location != null)
         {
-            drawClickTile(graphics, step.location.toWorldPoint());
+            drawClickTile(graphics, step.location.toWorldPoint(), label);
             if (client.getLocalPlayer() != null && client.getLocalPlayer().getWorldLocation() != null)
             {
                 drawSegment(graphics, client.getLocalPlayer().getWorldLocation(), step.location.toWorldPoint());
             }
         }
-        String status = plugin.isRecordedStep(step) ? "Recorded: " : "Clicked: ";
-        drawPlayerText(graphics, status + step.describe());
+        drawPlayerText(graphics, label);
     }
 
     private void drawKillTargets(Graphics2D graphics, RoutineStep step)
@@ -301,6 +329,11 @@ public class RoutineOverlay extends Overlay
 
     private void drawClickTile(Graphics2D graphics, WorldPoint location)
     {
+        drawClickTile(graphics, location, "Click");
+    }
+
+    private void drawClickTile(Graphics2D graphics, WorldPoint location, String label)
+    {
         LocalPoint local = LocalPoint.fromWorld(client, location);
         Polygon tile = local == null ? null : Perspective.getCanvasTilePoly(client, local);
         if (tile == null)
@@ -309,7 +342,7 @@ public class RoutineOverlay extends Overlay
         }
         graphics.draw(tile);
         Rectangle bounds = tile.getBounds();
-        SceneLabels.drawCentered(graphics, "Click", (int) bounds.getCenterX(),
+        SceneLabels.drawCentered(graphics, label, (int) bounds.getCenterX(),
             bounds.y - graphics.getFontMetrics().getHeight() - 4);
     }
 
@@ -373,6 +406,11 @@ public class RoutineOverlay extends Overlay
 
     private void drawInteraction(Graphics2D graphics, RoutineStep step, NPC npc)
     {
+        drawInteraction(graphics, step, npc, null);
+    }
+
+    private void drawInteraction(Graphics2D graphics, RoutineStep step, NPC npc, String recordedLabel)
+    {
         if (step == null)
         {
             return;
@@ -395,7 +433,7 @@ public class RoutineOverlay extends Overlay
                 if (outline != null)
                 {
                     Rectangle bounds = outline.getBounds();
-                    SceneLabels.drawCentered(graphics, label, (int) bounds.getCenterX(),
+                    SceneLabels.drawCentered(graphics, recordedLabel == null ? label : recordedLabel, (int) bounds.getCenterX(),
                         bounds.y - graphics.getFontMetrics().getHeight() - 4);
                 }
                 return;
@@ -407,7 +445,7 @@ public class RoutineOverlay extends Overlay
             Shape clickbox = object.getClickbox();
             graphics.draw(clickbox);
             Rectangle bounds = clickbox.getBounds();
-            SceneLabels.drawCentered(graphics, SceneLabels.actionText(step), (int) bounds.getCenterX(),
+            SceneLabels.drawCentered(graphics, recordedLabel == null ? SceneLabels.actionText(step) : recordedLabel, (int) bounds.getCenterX(),
                 bounds.y - graphics.getFontMetrics().getHeight() - 4);
             return;
         }
@@ -421,7 +459,7 @@ public class RoutineOverlay extends Overlay
         {
             graphics.draw(tile);
             Rectangle bounds = tile.getBounds();
-            SceneLabels.drawCentered(graphics, SceneLabels.actionText(step),
+            SceneLabels.drawCentered(graphics, recordedLabel == null ? SceneLabels.actionText(step) : recordedLabel,
                 (int) bounds.getCenterX(), bounds.y - graphics.getFontMetrics().getHeight() - 4);
         }
     }

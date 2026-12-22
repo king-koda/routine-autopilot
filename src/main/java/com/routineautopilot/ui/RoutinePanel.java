@@ -327,7 +327,7 @@ public class RoutinePanel extends PluginPanel
         addImportSection(sections, "Favourites", favourites);
         addImportSection(sections, "Recent", recent);
         addImportSection(sections, "Most Used", mostUsed);
-        addImportSection(sections, "Saved Imports", imports);
+        addImportSection(sections, "Saved", imports);
     }
 
     private final java.util.Set<String> expandedImportSections = new java.util.HashSet<>();

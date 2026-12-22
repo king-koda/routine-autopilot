@@ -31,6 +31,15 @@ class SceneLabels
         graphics.drawString(text, textX, topY + metrics.getAscent());
     }
 
+    static String recordedAction(int stepNumber, String action)
+    {
+        if (action == null || action.isEmpty() || stepNumber < 1)
+        {
+            return action;
+        }
+        return stepNumber + ": " + action;
+    }
+
     static String playerText(RoutineStep step, String action)
     {
         if (step == null || !step.requiresManualResolution || action == null || action.isEmpty())
