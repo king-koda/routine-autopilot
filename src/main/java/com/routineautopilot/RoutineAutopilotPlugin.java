@@ -461,6 +461,7 @@ public class RoutineAutopilotPlugin extends Plugin
                         SavedImport saved = new SavedImport();
                         saved.id = java.util.UUID.randomUUID().toString();
                         saved.name = name.trim();
+                        saved.createdAt = System.currentTimeMillis();
                         saved.routines.addAll(imported.routines);
                         saved.categories.addAll(imported.categories);
                         List<SavedImport> imports = store.loadImports();
@@ -585,6 +586,7 @@ public class RoutineAutopilotPlugin extends Plugin
             categories.addAll(selected.categories);
             for (Routine routine : selected.routines)
             {
+                routine.createdAt = System.currentTimeMillis();
                 routine.position = routines.size();
                 routines.add(routine);
             }
@@ -911,6 +913,7 @@ public class RoutineAutopilotPlugin extends Plugin
             Routine subroutine = new Routine();
             subroutine.id = java.util.UUID.randomUUID().toString();
             subroutine.name = name.trim();
+            subroutine.createdAt = System.currentTimeMillis();
             subroutine.isSubroutine = true;
             subroutine.categoryId = categoryId;
             List<RoutineStep> selectedSteps = source.steps.subList(startIndex, endIndex + 1);
@@ -1236,6 +1239,7 @@ public class RoutineAutopilotPlugin extends Plugin
                 return;
             }
             routine.name = name;
+            routine.createdAt = System.currentTimeMillis();
             routine.isSubroutine = isRecordingSubroutine;
             if (!routine.isSubroutine)
             {

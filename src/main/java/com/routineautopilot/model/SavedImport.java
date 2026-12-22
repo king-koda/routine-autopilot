@@ -9,6 +9,7 @@ public class SavedImport
     public String name;
     public boolean isFavourite;
     public int usageCount;
+    public long createdAt;
     public long lastUsedAt;
     public List<Routine> routines = new ArrayList<>();
     public List<RoutineCategory> categories = new ArrayList<>();

@@ -34,6 +34,18 @@ public class RoutineCollectionsTest
     }
 
     @Test
+    public void newlyCreatedRoutinesAppearInRecentWithoutCountingAsUsed()
+    {
+        Routine created = routine("Created", 0, 0);
+        created.createdAt = 300;
+        Routine played = routine("Played", 2, 200);
+        List<Routine> routines = Arrays.asList(played, created);
+
+        assertEquals(Arrays.asList(created, played), RoutineCollections.recent(routines));
+        assertEquals(Arrays.asList(played), RoutineCollections.mostUsed(routines));
+    }
+
+    @Test
     public void movesARoutineBetweenCategoriesAndReordersTheDestination()
     {
         Routine farming = routine("Farming", 0, 0);

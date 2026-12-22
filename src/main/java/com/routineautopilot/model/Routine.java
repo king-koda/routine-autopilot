@@ -36,6 +36,7 @@ public class Routine
     public boolean isSuggestionEnabled;
     public boolean isSuggestionSilenced;
     public int usageCount;
+    public long createdAt;
     public long lastUsedAt;
     public String categoryId;
     public int position;

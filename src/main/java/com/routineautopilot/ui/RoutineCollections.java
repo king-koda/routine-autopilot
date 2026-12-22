@@ -30,9 +30,14 @@ public class RoutineCollections
 
     static List<Routine> recent(List<Routine> routines)
     {
-        return routines.stream().filter(routine -> routine.lastUsedAt > 0)
-            .sorted(Comparator.comparingLong((Routine routine) -> routine.lastUsedAt).reversed())
+        return routines.stream().filter(routine -> recentActivityAt(routine) > 0)
+            .sorted(Comparator.comparingLong(RoutineCollections::recentActivityAt).reversed())
             .limit(QUICK_ACCESS_LIMIT).collect(Collectors.toList());
+    }
+
+    private static long recentActivityAt(Routine routine)
+    {
+        return Math.max(routine.createdAt, routine.lastUsedAt);
     }
 
     static List<Routine> recorded(List<Routine> routines)

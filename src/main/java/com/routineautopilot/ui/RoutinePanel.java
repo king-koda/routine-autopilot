@@ -828,8 +828,8 @@ public class RoutinePanel extends PluginPanel
         }
         List<SavedImport> favourites = imports.stream().filter(saved -> saved.isFavourite)
             .collect(java.util.stream.Collectors.toList());
-        List<SavedImport> recent = imports.stream().filter(saved -> saved.lastUsedAt > 0)
-            .sorted(java.util.Comparator.comparingLong((SavedImport saved) -> saved.lastUsedAt).reversed())
+        List<SavedImport> recent = imports.stream().filter(saved -> Math.max(saved.createdAt, saved.lastUsedAt) > 0)
+            .sorted(java.util.Comparator.comparingLong((SavedImport saved) -> Math.max(saved.createdAt, saved.lastUsedAt)).reversed())
             .limit(5).collect(java.util.stream.Collectors.toList());
         List<SavedImport> mostUsed = imports.stream().filter(saved -> saved.usageCount > 0)
             .sorted(java.util.Comparator.comparingInt((SavedImport saved) -> saved.usageCount).reversed())
