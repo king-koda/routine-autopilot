@@ -126,9 +126,9 @@ Use the import icon to paste a shared code. The export controls let you share in
 
 Use the export icon to copy a routine code. You can also export multiple routines or a whole category. Paste a received code into the import dialog and name the import. It appears under **Imports**. Expand it to browse its Routines and Subroutines and their read-only steps. Play or delete individual entries, or use **Add to Library** to move the collection into its saved sections. Linked subroutines are included automatically when exporting and their links are remapped on import. Names can be duplicated.
 
-To delete several saved routines or subroutines, open their section and choose **Select for deletion**. Click cards to mark them with a red dotted outline, then select **Delete**. **Select all** includes every entry in that section, including collapsed categories. Linked subroutines cannot be deleted while an unselected routine still references them.
+To delete several saved routines or subroutines, use the delete icon beside **Export multiple routines**. Click cards to mark them with a red dotted outline, then select **Delete**. **Select all** includes every entry in that section, including collapsed categories. Linked subroutines cannot be deleted while an unselected routine still references them.
 
-Use the search field beneath **Routines**, **Subroutines** or **Imports** to filter all their sections. Search matches names and categories. Import searches also match the names of routines inside a collection. Large result lists load in batches with **Show more**.
+Use the search field beneath **Routines**, **Subroutines** or **Imports** to search the **Saved** section. Search matches names and categories. Import searches also match the names of routines inside a collection. Large result lists load in batches with **Show more**.
 
 ### Routine Marketplace Browser
 

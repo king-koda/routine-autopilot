@@ -353,6 +353,11 @@ public class RoutinePanel extends PluginPanel
                 List<Routine> selected = RoutineShareDialog.chooseRoutines(this, RoutineCollections.recorded(lastRoutines));
                 exportCollection(selected);
             });
+            addIconButton(recordingControls, SidebarIcon.Symbol.DELETE, "Select multiple entries to delete", DANGER, () ->
+            {
+                isSelectingRoutines = true;
+                refresh(false, lastGuide, lastRoutines);
+            });
         }
         header.add(recordingControls);
         header.add(Box.createVerticalStrut(8));
@@ -441,12 +446,15 @@ public class RoutinePanel extends PluginPanel
         {
             results.add(subheading("No matching entries."));
         }
-        addRoutineSection(results, isSubroutine ? RoutineSection.SUBROUTINE_FAVOURITES : RoutineSection.FAVOURITES,
-            RoutineCollections.favourites(matches));
-        addRoutineSection(results, isSubroutine ? RoutineSection.SUBROUTINE_RECENT : RoutineSection.RECENT,
-            RoutineCollections.recent(matches));
-        addRoutineSection(results, isSubroutine ? RoutineSection.SUBROUTINE_MOST_USED : RoutineSection.MOST_USED,
-            RoutineCollections.mostUsed(matches));
+        if (LibrarySearch.normalize(query).isEmpty())
+        {
+            addRoutineSection(results, isSubroutine ? RoutineSection.SUBROUTINE_FAVOURITES : RoutineSection.FAVOURITES,
+                RoutineCollections.favourites(matches));
+            addRoutineSection(results, isSubroutine ? RoutineSection.SUBROUTINE_RECENT : RoutineSection.RECENT,
+                RoutineCollections.recent(matches));
+            addRoutineSection(results, isSubroutine ? RoutineSection.SUBROUTINE_MOST_USED : RoutineSection.MOST_USED,
+                RoutineCollections.mostUsed(matches));
+        }
         addRoutineSection(results, isSubroutine ? RoutineSection.SUBROUTINE_RECORDED : RoutineSection.RECORDED,
             RoutineCollections.recorded(matches));
         results.revalidate();
@@ -498,7 +506,7 @@ public class RoutinePanel extends PluginPanel
         search.setCaretColor(GOLD);
         search.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(CARD_BORDER),
             BorderFactory.createEmptyBorder(5, 7, 5, 7)));
-        search.setToolTipText("Search all " + page.name().toLowerCase(java.util.Locale.ROOT) + " sections");
+        search.setToolTipText("Search saved " + page.name().toLowerCase(java.util.Locale.ROOT));
         search.getAccessibleContext().setAccessibleName(search.getToolTipText());
         search.setAlignmentX(LEFT_ALIGNMENT);
         search.setMaximumSize(new Dimension(Integer.MAX_VALUE, search.getPreferredSize().height));
@@ -553,12 +561,6 @@ public class RoutinePanel extends PluginPanel
     {
         if (!isSelectingRoutines)
         {
-            addSectionButton(sections, styledButton("Select for deletion", SidebarIcon.Symbol.CHECK,
-                BUTTON_BACKGROUND, TEXT, () ->
-                {
-                    isSelectingRoutines = true;
-                    refresh(false, lastGuide, lastRoutines);
-                }));
             return;
         }
 
@@ -787,6 +789,11 @@ public class RoutinePanel extends PluginPanel
 
     private void addImportSections(JPanel sections, List<SavedImport> imports)
     {
+        if (isLibrarySearchActive())
+        {
+            addImportSection(sections, "Saved", imports);
+            return;
+        }
         List<SavedImport> favourites = imports.stream().filter(saved -> saved.isFavourite)
             .collect(java.util.stream.Collectors.toList());
         List<SavedImport> recent = imports.stream().filter(saved -> saved.lastUsedAt > 0)
