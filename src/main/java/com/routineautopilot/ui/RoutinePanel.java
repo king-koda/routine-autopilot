@@ -79,8 +79,9 @@ public class RoutinePanel extends PluginPanel
     private boolean hasLoadedMarketplace;
     private int marketplaceRequest;
     private final javax.swing.JTextField marketplaceSearchField = new javax.swing.JTextField();
-    private final javax.swing.JTextField marketplaceActivityField = new javax.swing.JTextField();
-    private final javax.swing.JTextField marketplaceRequirementsField = new javax.swing.JTextField();
+    private javax.swing.Timer marketplaceSearchTimer;
+    private JLabel marketplaceStatusLabel;
+    private JPanel marketplaceResultsPanel;
     private final java.util.Set<String> loadedMarketplacePreviews = new java.util.HashSet<>();
 
     private enum RoutineSection
@@ -657,34 +658,63 @@ public class RoutinePanel extends PluginPanel
         addSectionTitle(sections, "Marketplace", SidebarIcon.Symbol.FOLDER);
         sections.add(subheading("Browse public collections shared in this repository."));
         sections.add(Box.createVerticalStrut(6));
-        addMarketplaceField(sections, "Search", marketplaceSearchField);
-        addMarketplaceField(sections, "Activity", marketplaceActivityField);
-        addMarketplaceField(sections, "Requirements", marketplaceRequirementsField);
-        JPanel controls = new JPanel(new GridLayout(1, 3, 3, 0));
+        addMarketplaceField(sections, "Search", marketplaceSearchField, "Search issue titles and text, including activities and requirements");
+        JPanel controls = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 5, 0));
         controls.setOpaque(false);
-        controls.add(styledButton("Search", SidebarIcon.Symbol.FOLDER, BUTTON_BACKGROUND, TEXT,
-            () -> searchMarketplace(false)));
-        controls.add(styledButton(isMarketplacePopular ? "Popular" : "Recent", SidebarIcon.Symbol.LOOP,
-            BUTTON_BACKGROUND, TEXT, () ->
+        controls.add(marketplaceAction(SidebarIcon.Symbol.SEARCH, "Search now", TEXT, () -> searchMarketplace(false)));
+        controls.add(marketplaceAction(SidebarIcon.Symbol.SORT, "Switch between popular and recent", TEXT, () ->
             {
                 isMarketplacePopular = !isMarketplacePopular;
                 searchMarketplace(false);
             }));
-        controls.add(styledButton("Refresh", SidebarIcon.Symbol.LOOP, BUTTON_BACKGROUND, TEXT,
-            () -> searchMarketplace(true)));
+        controls.add(marketplaceAction(SidebarIcon.Symbol.REFRESH, "Refresh from GitHub", TEXT, () -> searchMarketplace(true)));
         sections.add(controls);
         sections.add(Box.createVerticalStrut(6));
-        sections.add(subheading(marketplaceStatus));
+        marketplaceStatusLabel = subheading(marketplaceStatus);
+        sections.add(marketplaceStatusLabel);
         sections.add(Box.createVerticalStrut(6));
-        for (GitHubRoutineCatalog.MarketplaceEntry entry : marketplaceEntries)
-        {
-            addMarketplaceEntry(sections, entry);
-        }
+        marketplaceResultsPanel = createVerticalPanel();
+        renderMarketplaceResults();
+        sections.add(marketplaceResultsPanel);
     }
 
-    private void addMarketplaceField(JPanel sections, String label, javax.swing.JTextField field)
+    private void renderMarketplaceResults()
+    {
+        if (marketplaceResultsPanel == null || marketplaceStatusLabel == null)
+        {
+            return;
+        }
+        marketplaceStatusLabel.setText(marketplaceStatus);
+        marketplaceResultsPanel.removeAll();
+        for (GitHubRoutineCatalog.MarketplaceEntry entry : marketplaceEntries)
+        {
+            addMarketplaceEntry(marketplaceResultsPanel, entry);
+        }
+        marketplaceResultsPanel.revalidate();
+        marketplaceResultsPanel.repaint();
+    }
+
+    private void addMarketplaceField(JPanel sections, String label, javax.swing.JTextField field, String description)
     {
         sections.add(subheading(label));
+        field.setFont(field.getFont().deriveFont(16f));
+        field.setForeground(TEXT);
+        field.setBackground(CARD_BACKGROUND);
+        field.setCaretColor(GOLD);
+        field.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(CARD_BORDER),
+            BorderFactory.createEmptyBorder(5, 7, 5, 7)));
+        field.setToolTipText(description);
+        field.getAccessibleContext().setAccessibleName(description);
+        if (field.getClientProperty("marketplaceSearchListener") == null)
+        {
+            field.getDocument().addDocumentListener(new javax.swing.event.DocumentListener()
+            {
+                public void insertUpdate(javax.swing.event.DocumentEvent event) { scheduleMarketplaceSearch(); }
+                public void removeUpdate(javax.swing.event.DocumentEvent event) { scheduleMarketplaceSearch(); }
+                public void changedUpdate(javax.swing.event.DocumentEvent event) { scheduleMarketplaceSearch(); }
+            });
+            field.putClientProperty("marketplaceSearchListener", true);
+        }
         field.setMaximumSize(new Dimension(Integer.MAX_VALUE, field.getPreferredSize().height));
         field.setAlignmentX(LEFT_ALIGNMENT);
         for (java.awt.event.ActionListener listener : field.getActionListeners())
@@ -696,15 +726,62 @@ public class RoutinePanel extends PluginPanel
         sections.add(Box.createVerticalStrut(4));
     }
 
+    private void scheduleMarketplaceSearch()
+    {
+        if (marketplaceSearchTimer == null)
+        {
+            marketplaceSearchTimer = new javax.swing.Timer(450, event ->
+            {
+                if (libraryPage == LibraryPage.MARKETPLACE && (lastGuide == null || lastGuide.getRoutine() == null))
+                {
+                    searchMarketplace(false);
+                }
+            });
+            marketplaceSearchTimer.setRepeats(false);
+        }
+        marketplaceSearchTimer.restart();
+    }
+
+    private SidebarButton marketplaceAction(SidebarIcon.Symbol symbol, String description, Color color, Runnable action)
+    {
+        SidebarButton button = createToolbarAction(symbol, description, color, action);
+        addMarketplaceHoverHint(button, description);
+        return button;
+    }
+
+    private void addMarketplaceHoverHint(javax.swing.JComponent component, String description)
+    {
+        component.setToolTipText(description);
+        component.getAccessibleContext().setAccessibleName(description);
+        component.addMouseListener(new java.awt.event.MouseAdapter()
+        {
+            @Override
+            public void mouseEntered(java.awt.event.MouseEvent event)
+            {
+                if (marketplaceStatusLabel != null) marketplaceStatusLabel.setText(description);
+            }
+
+            @Override
+            public void mouseExited(java.awt.event.MouseEvent event)
+            {
+                if (marketplaceStatusLabel != null) marketplaceStatusLabel.setText(marketplaceStatus);
+            }
+        });
+    }
+
     private void searchMarketplace(boolean forceRefresh)
     {
+        if (marketplaceSearchTimer != null)
+        {
+            marketplaceSearchTimer.stop();
+        }
         int request = ++marketplaceRequest;
         marketplaceStatus = "Loading GitHub submissions…";
         marketplaceEntries = java.util.Collections.emptyList();
         hasLoadedMarketplace = true;
-        refresh(false, lastGuide, lastRoutines);
-        plugin.getMarketplaceCatalog().searchCollections(marketplaceSearchField.getText(), marketplaceActivityField.getText(),
-            marketplaceRequirementsField.getText(), isMarketplacePopular, forceRefresh, (entries, error) ->
+        renderMarketplaceResults();
+        plugin.getMarketplaceCatalog().searchCollections(marketplaceSearchField.getText(), "", "",
+            isMarketplacePopular, forceRefresh, (entries, error) ->
                 SwingUtilities.invokeLater(() ->
                 {
                     if (request != marketplaceRequest)
@@ -715,10 +792,11 @@ public class RoutinePanel extends PluginPanel
                     loadedMarketplacePreviews.clear();
                     loadingMarketplacePreviews.clear();
                     expandedMarketplaceEntries.clear();
-                    marketplaceStatus = error != null ? error : entries.size() + " collections found";
+                    marketplaceStatus = error != null ? error
+                        : (isMarketplacePopular ? "Popular" : "Recent") + " · " + entries.size() + " collections found";
                     if (libraryPage == LibraryPage.MARKETPLACE && (lastGuide == null || lastGuide.getRoutine() == null))
                     {
-                        refresh(false, lastGuide, lastRoutines);
+                        renderMarketplaceResults();
                     }
                 }));
     }
@@ -748,6 +826,7 @@ public class RoutinePanel extends PluginPanel
             BUTTON_BACKGROUND, TEXT);
         title.setHorizontalAlignment(JButton.LEFT);
         title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 16f));
+        addMarketplaceHoverHint(title, entry.preview.name);
         title.addActionListener(event ->
         {
             if (expandedMarketplaceEntries.remove(key))
@@ -794,12 +873,12 @@ public class RoutinePanel extends PluginPanel
         contents.add(subheading(entry.votes + " upvotes · Issue #" + entry.issueNumber));
         if (expandedMarketplaceEntries.contains(key))
         {
-            JPanel actions = new JPanel(new GridLayout(1, 2, 2, 0));
+            JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 5, 0));
             actions.setOpaque(false);
-            addIconButton(actions, SidebarIcon.Symbol.IMPORT, "Save to Imports", GOLD, () -> plugin.importRoutine(entry.code));
-            addIconButton(actions, SidebarIcon.Symbol.EXPORT, "View issue on GitHub", TEXT, () ->
+            actions.add(marketplaceAction(SidebarIcon.Symbol.IMPORT, "Save to Imports", GOLD, () -> plugin.importRoutine(entry.code)));
+            actions.add(marketplaceAction(SidebarIcon.Symbol.EXTERNAL, "View issue on GitHub", TEXT, () ->
                 net.runelite.client.util.LinkBrowser.browse("https://github.com/" + GitHubRoutineCatalog.REPOSITORY
-                    + "/issues/" + entry.issueNumber));
+                    + "/issues/" + entry.issueNumber)));
             contents.add(Box.createVerticalStrut(5));
             contents.add(actions);
             if (loadedMarketplacePreviews.contains(key))

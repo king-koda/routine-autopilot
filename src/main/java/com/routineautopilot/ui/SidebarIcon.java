@@ -14,7 +14,7 @@ public final class SidebarIcon implements Icon
     public enum Symbol { RECORD, PLAY, EDIT, TAG, DELETE, STOP, PREVIOUS, NEXT, JUMP, ADD,
         CURSOR, FOOTSTEPS, NPC, OBJECT, INVENTORY, TELEPORT, MORE, STAR, STAR_FILLED, EXPAND, COLLAPSE,
         FOLDER, IMPORT, EXPORT, EXTRACT, SUBROUTINE, FOLDER_ADD, LOOP, BRANCH, END_IF, CHECK,
-        CONDITION_ADD, GROUP_ADD, SWORD, CLOCK, MULTI_SELECT, TRASH }
+        CONDITION_ADD, GROUP_ADD, SWORD, CLOCK, MULTI_SELECT, TRASH, SEARCH, SORT, REFRESH, EXTERNAL }
 
     private final Symbol symbol;
     private final Color color;
@@ -85,6 +85,26 @@ public final class SidebarIcon implements Icon
                 drawing.drawOval(2, 2, 16, 16);
                 drawing.drawLine(10, 5, 10, 10);
                 drawing.drawLine(10, 10, 14, 12);
+                break;
+            case SEARCH:
+                drawing.drawOval(3, 3, 11, 11);
+                drawing.drawLine(12, 12, 18, 18);
+                break;
+            case SORT:
+                drawing.drawLine(3, 5, 17, 5);
+                drawing.drawLine(3, 10, 13, 10);
+                drawing.drawLine(3, 15, 9, 15);
+                break;
+            case REFRESH:
+                drawing.drawArc(3, 3, 14, 14, 35, 285);
+                drawing.drawLine(13, 3, 17, 5);
+                drawing.drawLine(17, 5, 17, 9);
+                break;
+            case EXTERNAL:
+                drawing.drawRoundRect(3, 6, 11, 11, 2, 2);
+                drawing.drawLine(9, 11, 17, 3);
+                drawing.drawLine(12, 3, 17, 3);
+                drawing.drawLine(17, 3, 17, 8);
                 break;
             case SWORD:
                 drawing.drawPolygon(new int[]{7, 9, 17, 18, 14}, new int[]{12, 14, 6, 2, 4}, 5);

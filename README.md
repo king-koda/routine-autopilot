@@ -158,6 +158,8 @@ Use **View on GitHub** to read the discussion or vote. GitHub receives your conn
 
 To contribute, export a routine, selected routines or a category from the plugin. Open the community repository on GitHub and choose **Share a routine** when creating an issue. Describe the activity, requirements and useful notes, then paste the exported code into the template. Submissions labelled `routine-share` appear in the browser. Players can react with 👍 to help useful guides rise in the popular list. You can also use the issue discussion to suggest improvements or explain variations.
 
+The Marketplace search checks GitHub issue text, including activity and requirements. Results update shortly after you stop typing. Hover over the action icons for their names, and switch between popular and recent results with the sort button.
+
 ## Guidance and limitations
 
 The guide displays routes and interaction highlights where supported. Banking at a booth advances after the matching action opens the bank. Some actions cannot be reliably confirmed from observable game changes. Review the steps and use Next or manual confirmation when necessary.
