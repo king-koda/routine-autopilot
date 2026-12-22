@@ -405,6 +405,7 @@ public class RoutinePanel extends PluginPanel
             BUTTON_BACKGROUND, TEXT);
         button.setToolTipText(isExpanded ? "Collapse " + name : "Expand " + name);
         button.setHorizontalAlignment(JButton.LEFT);
+        button.setFont(button.getFont().deriveFont(java.awt.Font.BOLD, 16f));
         button.setAlignmentX(LEFT_ALIGNMENT);
         button.setMaximumSize(new Dimension(Integer.MAX_VALUE, button.getPreferredSize().height));
         button.addActionListener(event ->
