@@ -819,45 +819,59 @@ public class RoutinePanel extends PluginPanel
         {
             String routineKey = saved.id + ":routine:" + routine.id;
             JPanel routineCard = createExpandableImportCard();
-            JPanel routineContents = createVerticalPanel();
-            routineContents.add(createImportedRoutineTitle(routine, routineKey, refreshView));
-            routineCard.add(routineContents, BorderLayout.NORTH);
+            renderImportedRoutineCard(routineCard, saved, routine, routineKey, isReadOnly);
             entries.add(routineCard);
             entries.add(Box.createVerticalStrut(5));
-            if (!expandedImportItems.contains(routineKey))
-            {
-                continue;
-            }
-            JPanel details = createVerticalPanel();
-            details.add(Box.createVerticalStrut(6));
-            if (!isReadOnly)
-            {
-                JPanel actions = new JPanel(new GridLayout(1, 2, 2, 0));
-                actions.setOpaque(false);
-                addIconButton(actions, SidebarIcon.Symbol.PLAY, "Play imported routine", GOLD,
-                    () -> plugin.startImportPreview(saved, routine));
-                addIconButton(actions, SidebarIcon.Symbol.DELETE, "Delete imported routine", DANGER, () ->
-                {
-                    if (JOptionPane.showConfirmDialog(this, "Remove this entry from the import?", "Delete entry",
-                        JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION)
-                    {
-                        plugin.deleteImportedRoutine(saved.id, routine.id);
-                    }
-                });
-                details.add(actions);
-                details.add(Box.createVerticalStrut(6));
-            }
-            JPanel steps = createVerticalPanel();
-            steps.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
-            for (int index = 0; index < routine.steps.size(); index++)
-            {
-                steps.add(createStepCard(routine.steps.get(index), index, false));
-                steps.add(Box.createVerticalStrut(3));
-            }
-            details.add(steps);
-            routineContents.add(details);
         }
         parent.add(entries);
+    }
+
+    private void renderImportedRoutineCard(JPanel card, SavedImport saved, Routine routine,
+        String routineKey, boolean isReadOnly)
+    {
+        Runnable refreshCard = () ->
+        {
+            card.removeAll();
+            renderImportedRoutineCard(card, saved, routine, routineKey, isReadOnly);
+            card.revalidate();
+            card.repaint();
+        };
+        JPanel contents = createVerticalPanel();
+        contents.add(createImportedRoutineTitle(routine, routineKey, refreshCard));
+        card.add(contents, BorderLayout.NORTH);
+        if (!expandedImportItems.contains(routineKey))
+        {
+            return;
+        }
+
+        JPanel details = createVerticalPanel();
+        details.add(Box.createVerticalStrut(6));
+        if (!isReadOnly)
+        {
+            JPanel actions = new JPanel(new GridLayout(1, 2, 2, 0));
+            actions.setOpaque(false);
+            addIconButton(actions, SidebarIcon.Symbol.PLAY, "Play imported routine", GOLD,
+                () -> plugin.startImportPreview(saved, routine));
+            addIconButton(actions, SidebarIcon.Symbol.DELETE, "Delete imported routine", DANGER, () ->
+            {
+                if (JOptionPane.showConfirmDialog(this, "Remove this entry from the import?", "Delete entry",
+                    JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION)
+                {
+                    plugin.deleteImportedRoutine(saved.id, routine.id);
+                }
+            });
+            details.add(actions);
+            details.add(Box.createVerticalStrut(6));
+        }
+        JPanel steps = createVerticalPanel();
+        steps.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
+        for (int index = 0; index < routine.steps.size(); index++)
+        {
+            steps.add(createStepCard(routine.steps.get(index), index, false));
+            steps.add(Box.createVerticalStrut(3));
+        }
+        details.add(steps);
+        contents.add(details);
     }
 
     private JPanel createImportedRoutineTitle(Routine routine, String routineKey, Runnable refreshView)
