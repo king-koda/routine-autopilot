@@ -8,6 +8,7 @@ import com.routineautopilot.interaction.InventoryChanges;
 import com.routineautopilot.interaction.ItemInteractionOutcomes;
 import com.routineautopilot.interaction.MovementActions;
 import com.routineautopilot.interaction.NpcOutcomeMessages;
+import com.routineautopilot.interaction.SceneTransitionObservation;
 import com.routineautopilot.interaction.ShopWidgets;
 import com.routineautopilot.interaction.SpellWidgets;
 import com.routineautopilot.interaction.TeleportDiscontinuity;
@@ -44,6 +45,7 @@ public class ActionConfirmation
     private String startingDialogue;
     private boolean hasHitTarget;
     private final TeleportDiscontinuity teleportMovement = new TeleportDiscontinuity();
+    private final SceneTransitionObservation sceneTransition = new SceneTransitionObservation();
     private long teleportJumpTime;
 
     boolean isWaiting()
@@ -59,6 +61,7 @@ public class ActionConfirmation
     void start(RoutineStep step, Client client, NPC npc, int clickedItemId)
     {
         this.step = step;
+        sceneTransition.start(MovementActions.isSceneEntrance(step));
         this.client = client;
         this.clickedItemId = clickedItemId;
         hasHitTarget = false;
@@ -92,6 +95,7 @@ public class ActionConfirmation
 
     void clear()
     {
+        sceneTransition.start(false);
         step = null;
         client = null;
         npcIndex = -1;
@@ -114,6 +118,11 @@ public class ActionConfirmation
         {
             teleportJumpTime = System.nanoTime();
         }
+    }
+
+    void observeSceneState(net.runelite.api.GameState state)
+    {
+        sceneTransition.observe(state);
     }
 
     public boolean confirmsNpcMessage(net.runelite.api.events.ChatMessage event)
@@ -320,6 +329,11 @@ public class ActionConfirmation
         }
         if (MovementActions.isObjectTransition(step))
         {
+            if (MovementActions.isSceneEntrance(step) && sceneTransition.isComplete()
+                && client.getGameState() == net.runelite.api.GameState.LOGGED_IN)
+            {
+                return true;
+            }
             WorldPoint previousLocation = startingLocation;
             startingLocation = location;
             boolean changedScene = previousLocation.getPlane() != location.getPlane()

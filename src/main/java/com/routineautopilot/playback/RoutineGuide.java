@@ -787,6 +787,14 @@ public class RoutineGuide
         }
     }
 
+    public void observeSceneState(net.runelite.api.GameState state)
+    {
+        if (canObserveCurrentStep() && confirmation.isWaiting())
+        {
+            confirmation.observeSceneState(state);
+        }
+    }
+
     public void onPosition(WorldPoint location)
     {
         if (location == null || routine == null || isHoldingNavigatedControlStep)

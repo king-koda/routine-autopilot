@@ -1,5 +1,7 @@
 package com.routineautopilot.recording;
 
+import com.routineautopilot.interaction.SceneTransitionObservation;
+
 import com.routineautopilot.interaction.SceneSelection;
 import com.routineautopilot.interaction.DialogueKeyboard;
 import com.routineautopilot.interaction.DialogueOutcomes;
@@ -48,6 +50,7 @@ public class RoutineRecorder
     private volatile long lastClickTime;
     private net.runelite.api.coords.WorldPoint lastClickLocation;
     private final TeleportDiscontinuity teleportMovement = new TeleportDiscontinuity();
+    private final SceneTransitionObservation sceneTransition = new SceneTransitionObservation();
     private net.runelite.api.coords.WorldPoint teleportOrigin;
     private long teleportJumpTime;
     private final java.util.Set<Integer> observedInterfaces = new java.util.HashSet<>();
@@ -146,6 +149,7 @@ public class RoutineRecorder
 
     private void clearPendingCapture()
     {
+        sceneTransition.start(false);
         clearPendingDialogue();
         pendingNpcs.clear();
         pendingWalk = null;
@@ -321,6 +325,7 @@ public class RoutineRecorder
         lastClickedStep = step;
         lastClickTime = System.currentTimeMillis();
         lastClickLocation = client.getLocalPlayer() == null ? null : client.getLocalPlayer().getWorldLocation();
+        sceneTransition.start(MovementActions.isSceneEntrance(step));
         teleportMovement.reset();
         teleportJumpTime = 0;
         if (SpellWidgets.isTeleportStep(step))
@@ -506,6 +511,14 @@ public class RoutineRecorder
         }
     }
 
+    public void observeSceneState(net.runelite.api.GameState state)
+    {
+        if (isCapturing())
+        {
+            sceneTransition.observe(state);
+        }
+    }
+
     public void recordTransitionDestination(Client client)
     {
         if (!isCapturing() || lastClickedStep == null || (!MovementActions.isObjectTransition(lastClickedStep) && !SpellWidgets.isTeleportStep(lastClickedStep))
@@ -519,7 +532,12 @@ public class RoutineRecorder
         {
             return;
         }
-        if (location.getPlane() != lastClickLocation.getPlane() || location.distanceTo(lastClickLocation) > 8)
+        if (client.getGameState() != net.runelite.api.GameState.LOGGED_IN)
+        {
+            return;
+        }
+        if (sceneTransition.isComplete() || location.getPlane() != lastClickLocation.getPlane()
+            || location.distanceTo(lastClickLocation) > 8)
         {
             lastClickedStep.resultLocation = new RoutePoint(location);
         }
@@ -587,6 +605,7 @@ public class RoutineRecorder
 
     public Routine stop()
     {
+        sceneTransition.start(false);
         Routine completed = recording;
         clearPendingDialogue();
         pendingNpcs.clear();

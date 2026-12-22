@@ -30,6 +30,16 @@ public class MovementActions
             || option.equals("enter") || option.equals("exit") || option.equals("go-up") || option.equals("go-down");
     }
 
+    public static boolean isSceneEntrance(RoutineStep step)
+    {
+        if (step == null || step.type != StepType.OBJECT || step.option == null)
+        {
+            return false;
+        }
+        String option = step.option.toLowerCase(Locale.ROOT);
+        return option.equals("enter") || option.equals("exit");
+    }
+
     public static boolean reachedObjectDestination(RoutineStep step, WorldPoint origin, WorldPoint location)
     {
         if (!isObjectTransition(step) || step.location == null || location == null)

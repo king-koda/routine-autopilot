@@ -1600,6 +1600,9 @@ public class RoutineAutopilotPlugin extends Plugin
     @Subscribe
     public void onGameStateChanged(net.runelite.api.events.GameStateChanged event)
     {
+        recorder.observeSceneState(event.getGameState());
+        guide.observeSceneState(event.getGameState());
+        observeSuggestedActions(suggested -> suggested.observeSceneState(event.getGameState()));
         if (event.getGameState() != GameState.LOGGED_IN)
         {
             conditionEvents.clear();
@@ -1771,6 +1774,15 @@ public class RoutineAutopilotPlugin extends Plugin
         boolean wasWaiting = guide.isWaitingForAction();
         guide.onObjectDespawned(event.getGameObject());
         observeSuggestedActions(suggested -> suggested.onObjectDespawned(event.getGameObject()));
+        refreshAfterConfirmation(wasWaiting);
+    }
+
+    @Subscribe
+    public void onWallObjectDespawned(net.runelite.api.events.WallObjectDespawned event)
+    {
+        boolean wasWaiting = guide.isWaitingForAction();
+        guide.onObjectDespawned(event.getWallObject());
+        observeSuggestedActions(suggested -> suggested.onObjectDespawned(event.getWallObject()));
         refreshAfterConfirmation(wasWaiting);
     }
 
