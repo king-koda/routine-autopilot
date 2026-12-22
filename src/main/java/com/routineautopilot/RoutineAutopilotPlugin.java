@@ -1,5 +1,6 @@
 package com.routineautopilot;
 
+import com.routineautopilot.diagnostics.PerformanceDiagnostics;
 import com.routineautopilot.interaction.SceneSelection;
 import com.routineautopilot.integration.InventorySetupBridge;
 import com.routineautopilot.integration.InventorySetupSections;
@@ -74,6 +75,15 @@ public class RoutineAutopilotPlugin extends Plugin
     @Inject private InventorySetupBridge inventorySetupBridge;
     @Inject private net.runelite.client.game.ItemManager itemManager;
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(RoutineAutopilotPlugin.class);
+    private final PerformanceDiagnostics performanceDiagnostics =
+        new PerformanceDiagnostics(() -> config != null && config.performanceDiagnostics(), log::info);
+
+    public PerformanceDiagnostics getPerformanceDiagnostics()
+    {
+        return performanceDiagnostics;
+    }
+
     private final RoutineRecorder recorder = new RoutineRecorder();
     private int lastRecordingPreviewSize = -1;
     private volatile javax.swing.JDialog routineSuggestionPrompt;
@@ -87,6 +97,8 @@ public class RoutineAutopilotPlugin extends Plugin
     private RoutineGuide guide = new RoutineGuide(() -> config.walkingClickTolerance(), conditionEvents,
         () -> config.teleportDiagnostics());
     private final java.util.Map<String, SuggestedActionProgress> suggestedActionProgress = new java.util.HashMap<>();
+    private final java.util.concurrent.atomic.AtomicBoolean isPanelRefreshQueued =
+        new java.util.concurrent.atomic.AtomicBoolean();
     private RoutineStore store;
     private volatile SavedImport previewImport;
     private RoutinePanel panel;
@@ -1601,6 +1613,19 @@ public class RoutineAutopilotPlugin extends Plugin
     @Subscribe
     public void onGameTick(GameTick event)
     {
+        long startTime = performanceDiagnostics.start();
+        try
+        {
+            processGameTick(event);
+        }
+        finally
+        {
+            performanceDiagnostics.finish("Game tick", startTime, 10);
+        }
+    }
+
+    private void processGameTick(GameTick event)
+    {
         int previewSize = recorder.isRecording() ? recorder.getPreviewSteps().size() : -1;
         if (previewSize != lastRecordingPreviewSize)
         {
@@ -1772,11 +1797,12 @@ public class RoutineAutopilotPlugin extends Plugin
         checkActionSuggestions(event);
         recorder.recordClick(client, event);
         RoutineStep previousStep = guide.getCurrentStep();
+        boolean wasWaiting = guide.isWaitingForAction();
         if (guide.prepareCurrentStep(client))
         {
             guide.onClick(client, event);
         }
-        if (previousStep != guide.getCurrentStep() || guide.isWaitingForAction())
+        if (previousStep != guide.getCurrentStep() || wasWaiting != guide.isWaitingForAction())
         {
             refreshPanel();
         }
@@ -1784,11 +1810,34 @@ public class RoutineAutopilotPlugin extends Plugin
 
     private void refreshPanel()
     {
+        if (!isPanelRefreshQueued.compareAndSet(false, true))
+        {
+            return;
+        }
         SwingUtilities.invokeLater(() ->
         {
-            List<Routine> routines = store.load();
+            // Allow changes arriving during this refresh to queue one more refresh.
+            isPanelRefreshQueued.set(false);
+            long loadStartTime = performanceDiagnostics.start();
+            List<Routine> routines;
+            try
+            {
+                routines = store.load();
+            }
+            finally
+            {
+                performanceDiagnostics.finish("Load saved routines", loadStartTime, 5);
+            }
             suggestionRoutines = routines;
-            panel.refresh(recorder.isRecording(), guide, routines);
+            long startTime = performanceDiagnostics.start();
+            try
+            {
+                panel.refresh(recorder.isRecording(), guide, routines);
+            }
+            finally
+            {
+                performanceDiagnostics.finish("Sidebar refresh", startTime, 15);
+            }
         });
     }
 

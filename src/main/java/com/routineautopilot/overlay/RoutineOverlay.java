@@ -63,6 +63,19 @@ public class RoutineOverlay extends Overlay
     @Override
     public Dimension render(Graphics2D graphics)
     {
+        long startTime = plugin.getPerformanceDiagnostics().start();
+        try
+        {
+            return renderGuidance(graphics);
+        }
+        finally
+        {
+            plugin.getPerformanceDiagnostics().finish("Scene overlay", startTime, 8);
+        }
+    }
+
+    private Dimension renderGuidance(Graphics2D graphics)
+    {
         if (client.getGameState() != GameState.LOGGED_IN || client.getTopLevelWorldView() == null)
         {
             return null;
@@ -310,7 +323,15 @@ public class RoutineOverlay extends Overlay
             && now - cacheTime < 2000;
         if (!isCacheValid)
         {
-            cachedPath = routeFinder.findPath(client.getTopLevelWorldView(), start, target, goalDistance);
+            long startTime = plugin.getPerformanceDiagnostics().start();
+            try
+            {
+                cachedPath = routeFinder.findPath(client.getTopLevelWorldView(), start, target, goalDistance);
+            }
+            finally
+            {
+                plugin.getPerformanceDiagnostics().finish("Route calculation", startTime, 5);
+            }
             cachedStart = start;
             cachedTarget = target;
             cachedGoalDistance = goalDistance;

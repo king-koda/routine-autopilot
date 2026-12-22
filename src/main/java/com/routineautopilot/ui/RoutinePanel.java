@@ -109,6 +109,10 @@ public class RoutinePanel extends PluginPanel
     private int selectedImportPreviewIndex = -1;
     private Routine displayedImportPreviewRoutine;
     private final java.util.Map<Integer, SidebarCard> visibleStepCards = new java.util.HashMap<>();
+    private final java.util.Map<Integer, java.awt.Component> playbackRowComponents = new java.util.HashMap<>();
+    private java.util.List<RoutineStep> displayedPlaybackSteps = java.util.Collections.emptyList();
+    private boolean canReusePlaybackRows;
+    private Routine displayedPlaybackRoutine;
     private RoutineGuide lastGuide;
     private List<Routine> lastRoutines;
 
@@ -1166,6 +1170,7 @@ public class RoutinePanel extends PluginPanel
 
     private void showPlaybackPage(RoutineGuide guide)
     {
+        long startTime = plugin.getPerformanceDiagnostics().start();
         Routine routine = guide.getRoutine();
         int currentIndex = isEditingLeadingSuggestion(routine) ? 0 : guide.getStepIndex();
         if (!Objects.equals(routine.id, displayedRoutineId) || selectedPlaybackIndex == displayedStepIndex
@@ -1173,7 +1178,6 @@ public class RoutinePanel extends PluginPanel
         {
             selectedPlaybackIndex = currentIndex;
         }
-        visibleStepCards.clear();
         JPanel header = createVerticalPanel();
         JPanel titleRow = new JPanel(new BorderLayout(5, 0));
         titleRow.setOpaque(false);
@@ -1261,6 +1265,7 @@ public class RoutinePanel extends PluginPanel
                 ? "Slayer task: " + guide.getSlayerRemaining() + " left" : "Waiting for task completion"));
         }
         add(header, BorderLayout.NORTH);
+        plugin.getPerformanceDiagnostics().finish("Build playback header", startTime, 5);
         addStepList(routine, currentIndex, true);
         add(stepScroll, BorderLayout.CENTER);
     }
@@ -1517,6 +1522,19 @@ public class RoutinePanel extends PluginPanel
 
     private void addStepList(Routine routine, int currentIndex, boolean isPlayback)
     {
+        long startTime = plugin.getPerformanceDiagnostics().start();
+        try
+        {
+            buildStepList(routine, currentIndex, isPlayback);
+        }
+        finally
+        {
+            plugin.getPerformanceDiagnostics().finish("Build step list", startTime, 5);
+        }
+    }
+
+    private void buildStepList(Routine routine, int currentIndex, boolean isPlayback)
+    {
         Point previousPosition = stepScroll.getViewport().getViewPosition();
         boolean hasChangedRoutine = !Objects.equals(routine.id, displayedRoutineId);
         boolean shouldRevealCurrent = hasChangedRoutine || currentIndex != displayedStepIndex;
@@ -1535,7 +1553,36 @@ public class RoutinePanel extends PluginPanel
             shouldRevealCurrent = false;
             shouldPreserveScrollOnJump = false;
         }
-        JPanel rows = createVerticalPanel();
+        boolean canReuseRows = isPlayback && canReusePlaybackRows && !isExtractingSubroutine
+            && loopRangeRoutine == null && conditionEditingStep == null && waitEditor == null
+            && subroutinePicker == null && inventorySetupPicker == null
+            && routine == displayedPlaybackRoutine && Objects.equals(routine.id, displayedRoutineId)
+            && currentIndex != displayedStepIndex
+            && displayedPlaybackSteps.equals(routine.steps) && selectedPlaybackIndex == currentIndex;
+        int previousCurrentIndex = displayedStepIndex;
+        java.util.Map<Integer, java.awt.Component> previousRows = new java.util.HashMap<>(playbackRowComponents);
+        java.util.Map<Integer, SidebarCard> previousPlaybackCards = new java.util.HashMap<>(visibleStepCards);
+        if (isPlayback)
+        {
+            playbackRowComponents.clear();
+            visibleStepCards.clear();
+        }
+        JPanel rows = new SidebarColumn()
+        {
+            @Override
+            public void doLayout()
+            {
+                long startTime = plugin.getPerformanceDiagnostics().start();
+                try
+                {
+                    super.doLayout();
+                }
+                finally
+                {
+                    plugin.getPerformanceDiagnostics().finish("Layout step list", startTime, 5);
+                }
+            }
+        };
         JPanel currentRow = null;
         int blockDepth = 0;
         for (int index = 0; index < routine.steps.size(); index++)
@@ -1552,6 +1599,24 @@ public class RoutinePanel extends PluginPanel
             if (step.type == StepType.END_IF)
             {
                 blockDepth = Math.max(0, blockDepth - 1);
+            }
+            if (canReuseRows && index != previousCurrentIndex && index != currentIndex
+                && previousRows.containsKey(index))
+            {
+                java.awt.Component previousRow = previousRows.get(index);
+                rows.add(previousRow);
+                playbackRowComponents.put(index, previousRow);
+                SidebarCard previousCard = previousPlaybackCards.get(index);
+                if (previousCard != null)
+                {
+                    visibleStepCards.put(index, previousCard);
+                }
+                rows.add(Box.createVerticalStrut(4));
+                if (step.type == StepType.IF_CONDITION)
+                {
+                    blockDepth++;
+                }
+                continue;
             }
             boolean isCurrent = isPlayback && !plugin.isRecordingDraft(routine) && index == currentIndex;
             boolean isSelected = isPlayback && index == selectedPlaybackIndex;
@@ -1666,10 +1731,18 @@ public class RoutinePanel extends PluginPanel
                 indented.add(row, BorderLayout.CENTER);
                 indented.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
                 rows.add(indented);
+                if (isPlayback)
+                {
+                    playbackRowComponents.put(index, indented);
+                }
             }
             else
             {
                 rows.add(row);
+                if (isPlayback)
+                {
+                    playbackRowComponents.put(index, row);
+                }
             }
             rows.add(Box.createVerticalStrut(4));
             if (step.type == StepType.IF_CONDITION)
@@ -1696,6 +1769,15 @@ public class RoutinePanel extends PluginPanel
         });
         displayedRoutineId = routine.id;
         displayedStepIndex = currentIndex;
+        if (isPlayback)
+        {
+            displayedPlaybackRoutine = routine;
+            displayedPlaybackSteps = new java.util.ArrayList<>(routine.steps);
+            canReusePlaybackRows = !isExtractingSubroutine && loopRangeRoutine == null
+                && conditionEditingStep == null && waitEditor == null && subroutinePicker == null
+                && inventorySetupPicker == null && !plugin.isRecordingDraft(routine)
+                && !isEditingLeadingSuggestion(routine);
+        }
     }
 
     private JPanel createManualStepControls(Routine routine, int index, boolean isSelected)
@@ -1755,6 +1837,7 @@ public class RoutinePanel extends PluginPanel
             return;
         }
         int previousIndex = selectedPlaybackIndex;
+        canReusePlaybackRows = false;
         selectedPlaybackIndex = index;
         SidebarCard previous = visibleStepCards.get(previousIndex);
         if (previous != null && previousIndex >= 0 && previousIndex < routine.steps.size())

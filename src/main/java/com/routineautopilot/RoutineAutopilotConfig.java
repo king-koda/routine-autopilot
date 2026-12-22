@@ -15,6 +15,13 @@ public interface RoutineAutopilotConfig extends Config
         return false;
     }
 
+    @ConfigItem(keyName = "performanceDiagnostics", name = "Performance diagnostics",
+        description = "Log slow plugin operations for troubleshooting. Turn off after testing.")
+    default boolean performanceDiagnostics()
+    {
+        return false;
+    }
+
     enum DefaultSuggestionAction
     {
         FIRST_ACTION("First recorded action"),
