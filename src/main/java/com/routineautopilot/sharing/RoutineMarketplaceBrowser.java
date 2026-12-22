@@ -153,6 +153,11 @@ public class RoutineMarketplaceBrowser
         String selectedRepository = repository.getText().trim();
         if (!GitHubRoutineCatalog.isValidRepository(selectedRepository))
         {
+            // Ignore responses from any earlier search and clear its selectable results.
+            requestVersion++;
+            loadedRepository = null;
+            results.clear();
+            showSelection();
             status.setText("Enter a valid GitHub owner/repository.");
             return;
         }

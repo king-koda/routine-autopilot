@@ -15,6 +15,7 @@ import com.routineautopilot.interaction.DialogueKeyboard;
 import com.routineautopilot.interaction.DialogueOutcomes;
 import com.routineautopilot.interaction.SceneTargetMatcher;
 import com.routineautopilot.model.ConditionalBlocks;
+import com.routineautopilot.model.LoopRangeEdits;
 import com.routineautopilot.model.Routine;
 import com.routineautopilot.model.RoutineCategory;
 import com.routineautopilot.model.RoutineStep;
@@ -848,18 +849,17 @@ public class RoutineAutopilotPlugin extends Plugin
                 && routine.steps.get(0).type == StepType.IF_CONDITION
                 && RoutineSuggestionMatches.suggestionTrigger(routine) == Routine.SuggestionTrigger.CONDITION
                 && routine.suggestWhen == null;
-            routine.steps.remove(lastIndex);
-            if (guide.getRoutine() == routine)
+            java.util.function.IntConsumer onRemoved = removedIndex ->
             {
-                guide.onStepRemoved(lastIndex);
-            }
-            if (firstIndex != lastIndex)
-            {
-                routine.steps.remove(firstIndex);
                 if (guide.getRoutine() == routine)
                 {
-                    guide.onStepRemoved(firstIndex);
+                    guide.onStepRemoved(removedIndex);
                 }
+            };
+            LoopRangeEdits.removeStepAndEmptyLoops(routine.steps, lastIndex, onRemoved);
+            if (firstIndex != lastIndex)
+            {
+                LoopRangeEdits.removeStepAndEmptyLoops(routine.steps, firstIndex, onRemoved);
             }
             if (isRemovingSuggestionCondition)
             {
@@ -881,8 +881,7 @@ public class RoutineAutopilotPlugin extends Plugin
             boolean hasCurrentStep = guide.getRoutine() == routine && guide.getCurrentStep() != null;
             RoutineStep end = new RoutineStep();
             end.type = StepType.END_IF;
-            routine.steps.add(index + 1, condition);
-            routine.steps.add(index + 2, end);
+            LoopRangeEdits.insertSteps(routine.steps, index + 1, java.util.Arrays.asList(condition, end));
             if (hasCurrentStep && guide.getStepIndex() > index)
             {
                 guide.jumpToStep(guide.getStepIndex() + 2);
@@ -967,7 +966,7 @@ public class RoutineAutopilotPlugin extends Plugin
             {
                 steps = RoutineDependencies.copyExpandedSteps(subroutine, library, gson);
             }
-            routine.steps.addAll(insertionIndex, steps);
+            LoopRangeEdits.insertSteps(routine.steps, insertionIndex, steps);
             if (guide.getRoutine() == routine && guide.getStepIndex() >= insertionIndex)
             {
                 guide.jumpToStep(guide.getStepIndex() + steps.size());
@@ -992,10 +991,13 @@ public class RoutineAutopilotPlugin extends Plugin
                 return;
             }
             RoutineStep currentStep = guide.getRoutine() == routine ? guide.getCurrentStep() : null;
-            if (StepOrder.move(routine.steps, sourceIndex, insertionIndex) < 0)
+            if (!LoopRangeEdits.preserveLoopStartsAfterReorder(routine.steps, reordered))
             {
+                showMessage("Keep each loop start before its end and avoid crossing loop ranges.");
                 return;
             }
+            routine.steps.clear();
+            routine.steps.addAll(reordered);
             if (currentStep != null)
             {
                 guide.jumpToStep(routine.steps.indexOf(currentStep));
@@ -1018,7 +1020,7 @@ public class RoutineAutopilotPlugin extends Plugin
             {
                 return;
             }
-            routine.steps.add(index + 1, step);
+            LoopRangeEdits.insertSteps(routine.steps, index + 1, java.util.Collections.singletonList(step));
             if (guide.getRoutine() == routine && guide.getCurrentStep() != null && guide.getStepIndex() > index)
             {
                 guide.jumpToStep(guide.getStepIndex() + 1);
@@ -1222,7 +1224,7 @@ public class RoutineAutopilotPlugin extends Plugin
                 Routine original = replacementRoutine;
                 if (isInsertingSteps)
                 {
-                    original.steps.addAll(replacementIndex, routine.steps);
+                    LoopRangeEdits.insertSteps(original.steps, replacementIndex, routine.steps);
                     int insertedIndex = replacementIndex;
                     replaceSavedRoutine(original);
                     clearReplacement();

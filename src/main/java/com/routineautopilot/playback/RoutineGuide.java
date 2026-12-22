@@ -747,11 +747,11 @@ public class RoutineGuide
 
     public void jumpToStep(int index)
     {
-        completedLoopPasses.clear();
         if (routine == null || index < 0 || index >= routine.steps.size())
         {
             return;
         }
+        completedLoopPasses.clear();
         clearConfirmation();
         if (stepIndex != index)
         {

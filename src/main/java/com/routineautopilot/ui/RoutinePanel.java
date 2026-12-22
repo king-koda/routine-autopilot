@@ -4,6 +4,7 @@ import com.routineautopilot.RoutineAutopilotPlugin;
 import com.routineautopilot.conditions.RoutineSuggestionMatches;
 import com.routineautopilot.interaction.KillTargetMatcher;
 import com.routineautopilot.model.ConditionalBlocks;
+import com.routineautopilot.model.LoopRangeEdits;
 import com.routineautopilot.model.Routine;
 import com.routineautopilot.model.RoutineCondition;
 import com.routineautopilot.model.RoutineCategory;
@@ -2088,6 +2089,11 @@ public class RoutinePanel extends PluginPanel
         if (loopRangeRoutine != routine || loopRangeEnd < loopRangeStart
             || LoopRangeColumn.hasLoopStartingAt(routine.steps, loopRangeStart))
         {
+            return false;
+        }
+        if (!LoopRangeEdits.canAddLoop(routine.steps, loopRangeStart, loopRangeEnd))
+        {
+            JOptionPane.showMessageDialog(this, "Loop ranges can be nested but cannot cross.");
             return false;
         }
         try

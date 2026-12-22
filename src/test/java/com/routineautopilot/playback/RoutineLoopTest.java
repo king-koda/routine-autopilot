@@ -9,6 +9,50 @@ import static org.junit.Assert.*;
 public class RoutineLoopTest
 {
     @Test
+    public void nestedLoopRestartsItsPassCountForEachOuterPass()
+    {
+        RoutineStep first = action();
+        RoutineStep inner = action();
+        RoutineStep outerEnd = action();
+        RoutineStep after = action();
+        RoutineGuide guide = new RoutineGuide();
+        guide.start(routine(first, inner, loop(1, 2), outerEnd, loop(4, 3), after));
+
+        for (int pass = 0; pass < 3; pass++)
+        {
+            assertSame(first, guide.getCurrentStep());
+            guide.next();
+            assertSame(inner, guide.getCurrentStep());
+            guide.next();
+            assertTrue(guide.prepareCurrentStep(null));
+            assertSame(inner, guide.getCurrentStep());
+            guide.next();
+            assertTrue(guide.prepareCurrentStep(null));
+            assertSame(outerEnd, guide.getCurrentStep());
+            guide.next();
+            assertTrue(guide.prepareCurrentStep(null));
+        }
+        assertSame(after, guide.getCurrentStep());
+    }
+
+    @Test
+    public void invalidJumpDoesNotResetLoopPasses()
+    {
+        RoutineStep first = action();
+        RoutineStep after = action();
+        RoutineGuide guide = new RoutineGuide();
+        guide.start(routine(first, loop(1, 2), after));
+        guide.next();
+        assertTrue(guide.prepareCurrentStep(null));
+        assertSame(first, guide.getCurrentStep());
+
+        guide.jumpToStep(-1);
+        guide.next();
+        assertTrue(guide.prepareCurrentStep(null));
+        assertSame(after, guide.getCurrentStep());
+    }
+
+    @Test
     public void rangeRepeatsUntilTotalPassCountIsReached()
     {
         RoutineStep first = action();
