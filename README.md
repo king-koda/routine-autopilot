@@ -21,6 +21,20 @@ If you have wanted Quest Helper-style guidance for a routine of your own, you ca
 
 Feature requests are welcome. Routine Autopilot will continue to grow as players discover new ways to use it and share what would make their routines easier to create and follow.
 
+## Example Usage / Features
+
+### Recording
+<img width="480" height="260" alt="Dec-23-2026 05-17-23" src="https://github.com/user-attachments/assets/c42b1464-200e-43de-9ac5-d1bba8273ac5" />
+
+### Playback
+<img width="480" height="260" alt="Dec-23-2026 05-25-01" src="https://github.com/user-attachments/assets/75f70085-95e6-4d50-bc40-3604b7aa9944" />
+
+### Customize (Edit, Extract, Loop, Add Steps, Add Conditions, Delete)
+<img width="1215" height="640" alt="image" src="https://github.com/user-attachments/assets/065e71d8-f550-4c35-b9d4-222ecee4d4fd" />
+
+### Share (Export/Import with Friends, or View Marketplace)
+<img width="1215" height="653" alt="image" src="https://github.com/user-attachments/assets/d6aefdd1-a300-4f6e-a16f-e770d18a7fe3" />
+
 ## Using Routine Autopilot in game
 
 ### Open the plugin
