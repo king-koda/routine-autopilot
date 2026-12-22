@@ -57,13 +57,13 @@ For dialogue, click a response or use its number key. Space can continue support
 
 ### Edit and organise
 
-During recording, nearby scene clicks show numbered action labels and a connecting line. The line stops across interface actions and distant or different-plane clicks.
+During recording, scene clicks show numbered action labels and connecting lines across the loaded scene on the same floor. Interface actions do not interrupt the line. Teleports, world hops and scene transitions break it. The **Show route lines** and **Show recorded scene history** overlay settings control these cues.
 
 Click play on a routine card to follow and edit it in the same view. Select a step to reveal its actions. You can rename it, change its confirmation settings, delete it or add new steps after it. Walking steps can optionally require an exact tile click.
 
 After recording an **Attack** NPC step, select it and click the sword icon for **Convert attack to kill step**. Choose the kill count or use the remaining Slayer task count. The target and any step condition are retained. Edit a kill step with the pencil icon, or use **Select NPC** to choose its target in the game.
 
-Use the star to favourite routines. The landing page also groups recent and frequently used routines. Under **Saved Routines** or **Saved Subroutines**, you can create categories, choose icons and drag entries to organise them. New categories belong to the section where you create them. Existing categories remain available in both sections. Category names and icons are individually optional. Choose at least one.
+Use the star to favourite routines. **Recent** includes newly saved entries and recently played routines. **Most Used** counts playback starts. Under **Saved Routines** or **Saved Subroutines**, you can create categories, choose icons and drag entries to organise them. New categories belong to the section where you create them. Existing categories remain available in both sections. Category names and icons are individually optional. Choose at least one.
 
 ### Conditions, waits and reusable subroutines
 
@@ -156,7 +156,7 @@ To contribute, export a routine, selected routines or a category from the plugin
 
 ## Guidance and limitations
 
-The guide displays routes and interaction highlights where supported. Some actions cannot be reliably confirmed from observable game changes. Review the steps and use Next or manual confirmation when necessary.
+The guide displays routes and interaction highlights where supported. Banking at a booth advances after the matching action opens the bank. Some actions cannot be reliably confirmed from observable game changes. Review the steps and use Next or manual confirmation when necessary.
 
 The plugin displays guidance and observes your actions. It does not click, move the mouse or press keys for you. Jagex and RuneLite apply rules to third-party features, including some PvM guidance. Check the [Jagex rules](https://legal.jagex.com/docs/rules/macro-and-client-features-not-permitted) and [RuneLite's rejected or rolled-back features](https://github.com/runelite/runelite/wiki/Rejected-or-Rolled-Back-Features) before distributing or using advanced guides.
 
@@ -171,7 +171,7 @@ The root package contains the RuneLite plugin and configuration. Feature package
 Use `./gradlew run` or `./gradlew runClient` to launch the development client. Add `-PdebugClient` for debug logging. Gradle stays on the run task until you close RuneLite.
 Launching again replaces the previous development client from the same checkout. Other RuneLite installations are left alone.
 
-Run `./gradlew test` to execute the tests. The project targets Java 11 and uses RuneLite 1.13.10.
+Run `./gradlew test` to execute the tests or `./gradlew clean build` for a clean build and test run. The project targets Java 11 and uses RuneLite 1.13.10.
 GitHub Actions runs `./gradlew build` on pushes and pull requests using Java 21 for Gradle and Java 11 for the project toolchain.
 
 Run `./gradlew jacocoTestReport` to generate the test coverage report. Open
@@ -196,7 +196,13 @@ If Java 21 is unavailable, Java 11 still works with a Gradle deprecation warning
 
 ### Community repository setup
 
-The marketplace uses the plugin's GitHub repository. Create the `routine-share` label there. The included **Share a routine** issue template provides fields for activity, requirements, notes and the exported code.
+The marketplace uses the plugin's GitHub repository. Create the `routine-share` label under **Issues → Labels → New label**. Alternatively, with GitHub CLI authenticated to an account with permission to manage labels, run
+
+```bash
+gh label create routine-share --repo king-koda/routine-autopilot --color 2E8B57 --description "Community routine submissions"
+```
+
+The included **Share a routine** issue template applies this label and provides fields for activity, requirements, notes and the exported code.
 
 Publish submissions with that label. Players can vote with 👍 and browse the library in the plugin. To view the same ranking on GitHub, use this Issues search
 
@@ -209,3 +215,7 @@ See [GitHub's sorting documentation](https://docs.github.com/en/search-github/ge
 ### Routine suggestions
 
 Set **Auto-trigger** to **On first recorded action** to offer matching routines when you perform their starting action. Multiple matching routines appear in the picker. Choose **On condition** to use a game-state condition instead, or **Never** to disable suggestions for that routine. Suggestions require the matching routines setting to be enabled.
+
+## License
+
+Routine Autopilot is available under the [BSD 2-Clause License](LICENSE).

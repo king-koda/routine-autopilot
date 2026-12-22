@@ -5,9 +5,8 @@ import com.routineautopilot.model.RoutineCategory;
 import com.routineautopilot.model.SavedImport;
 
 import com.google.gson.Gson;
-import com.google.gson.reflect.TypeToken;
-import java.lang.reflect.Type;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import net.runelite.client.config.ConfigManager;
 
@@ -17,9 +16,6 @@ public class RoutineStore
     private static final String KEY = "routines";
     private static final String CATEGORY_KEY = "categories";
     private static final String IMPORT_KEY = "savedImports";
-    private static final Type IMPORT_LIST = new TypeToken<List<SavedImport>>() {}.getType();
-    private static final Type ROUTINE_LIST = new TypeToken<List<Routine>>() {}.getType();
-    private static final Type CATEGORY_LIST = new TypeToken<List<RoutineCategory>>() {}.getType();
     private final ConfigManager configManager;
     private final Gson gson;
     private String displayedRoutineConfiguration;
@@ -54,7 +50,7 @@ public class RoutineStore
         {
             return new ArrayList<>();
         }
-        List<Routine> routines = gson.fromJson(savedRoutines, ROUTINE_LIST);
+        Routine[] routines = gson.fromJson(savedRoutines, Routine[].class);
         if (routines == null)
         {
             return new ArrayList<>();
@@ -63,12 +59,12 @@ public class RoutineStore
         {
             RoutineNormalizer.normalize(routine);
         }
-        return routines;
+        return new ArrayList<>(Arrays.asList(routines));
     }
 
     public void save(List<Routine> routines)
     {
-        configManager.setConfiguration(GROUP, KEY, gson.toJson(routines, ROUTINE_LIST));
+        configManager.setConfiguration(GROUP, KEY, gson.toJson(routines));
     }
 
     public List<RoutineCategory> loadCategories()
@@ -78,13 +74,13 @@ public class RoutineStore
         {
             return new ArrayList<>();
         }
-        List<RoutineCategory> categories = gson.fromJson(savedCategories, CATEGORY_LIST);
-        return categories == null ? new ArrayList<>() : categories;
+        RoutineCategory[] categories = gson.fromJson(savedCategories, RoutineCategory[].class);
+        return categories == null ? new ArrayList<>() : new ArrayList<>(Arrays.asList(categories));
     }
 
     public void saveCategories(List<RoutineCategory> categories)
     {
-        configManager.setConfiguration(GROUP, CATEGORY_KEY, gson.toJson(categories, CATEGORY_LIST));
+        configManager.setConfiguration(GROUP, CATEGORY_KEY, gson.toJson(categories));
     }
 
     public List<SavedImport> loadImports()
@@ -94,12 +90,12 @@ public class RoutineStore
         {
             return new ArrayList<>();
         }
-        List<SavedImport> imports = gson.fromJson(savedImports, IMPORT_LIST);
-        return imports == null ? new ArrayList<>() : imports;
+        SavedImport[] imports = gson.fromJson(savedImports, SavedImport[].class);
+        return imports == null ? new ArrayList<>() : new ArrayList<>(Arrays.asList(imports));
     }
 
     public void saveImports(List<SavedImport> imports)
     {
-        configManager.setConfiguration(GROUP, IMPORT_KEY, gson.toJson(imports, IMPORT_LIST));
+        configManager.setConfiguration(GROUP, IMPORT_KEY, gson.toJson(imports));
     }
 }
