@@ -65,6 +65,7 @@ For a player location check, choose the tile and radius. Use **Not** to check th
 Record a routine first, then select a step and use **Add condition after**. Build and save the condition, then use the record icon on the empty IF block. Hover over it for **Record steps inside If**. Once the block contains steps, use **Add step(s) after** on a step inside it. You can also drag a step above the End IF row.
 
 Jumping to or editing an IF holds it in place until you press Next. The condition is evaluated when you continue. Nearby-route shortcuts can bypass consecutive optional walking steps, but never intervening actions or control blocks.
+Jumping to an End IF immediately continues to the next step, including past consecutive End IF markers.
 
 Teleport confirmation accepts a detected landing within 20 tiles of the recorded landing tile on the same plane. Older recordings without a landing tile confirm a detected teleport movement independently of the next walking route. Repeated casts do not reset the pending confirmation.
 

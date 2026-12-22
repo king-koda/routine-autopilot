@@ -27,8 +27,22 @@ public class PlaybackNavigationTest
         guide.start(routine(outerIf, innerIf, innerEnd, outerEnd, next));
 
         guide.navigateToStep(2);
+        assertSame(next, guide.getCurrentStep());
         assertTrue(guide.prepareCurrentStep(null));
         assertSame(next, guide.getCurrentStep());
+    }
+
+    @Test
+    public void jumpingToFinalEndIfFinishesTheRoutine()
+    {
+        RoutineStep end = new RoutineStep();
+        end.type = StepType.END_IF;
+        RoutineGuide guide = new RoutineGuide();
+        guide.start(routine(walk(3200), end));
+
+        guide.navigateToStep(1);
+
+        assertNull(guide.getCurrentStep());
     }
 
     @Test

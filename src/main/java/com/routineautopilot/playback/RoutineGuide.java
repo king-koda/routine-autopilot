@@ -725,6 +725,14 @@ public class RoutineGuide
         }
         jumpToStep(index);
         lastBranchDecision = null;
+        if (getCurrentStep() != null && getCurrentStep().type == StepType.END_IF)
+        {
+            while (getCurrentStep() != null && getCurrentStep().type == StepType.END_IF)
+            {
+                next();
+            }
+            return;
+        }
         holdNavigatedControlStep();
     }
 
