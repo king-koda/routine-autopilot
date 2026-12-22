@@ -484,11 +484,14 @@ public class RoutinePanel extends PluginPanel
             });
             details.add(actions);
             details.add(Box.createVerticalStrut(6));
+            JPanel steps = createVerticalPanel();
+            steps.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
             for (int index = 0; index < routine.steps.size(); index++)
             {
-                details.add(createStepCard(routine.steps.get(index), index, false));
-                details.add(Box.createVerticalStrut(3));
+                steps.add(createStepCard(routine.steps.get(index), index, false));
+                steps.add(Box.createVerticalStrut(3));
             }
+            details.add(steps);
             routineContents.add(details);
         }
         parent.add(entries);
@@ -497,13 +500,16 @@ public class RoutinePanel extends PluginPanel
     private JPanel createImportedRoutineTitle(Routine routine, String routineKey)
     {
         boolean isExpanded = expandedImportItems.contains(routineKey);
-        JPanel titleRow = new JPanel(new BorderLayout(5, 0));
-        titleRow.setOpaque(false);
-        SidebarButton toggle = new SidebarButton(routine.name,
-            isExpanded ? SidebarIcon.Symbol.COLLAPSE : SidebarIcon.Symbol.EXPAND, CARD_BACKGROUND, TEXT);
-        toggle.setHorizontalAlignment(JButton.CENTER);
-        toggle.setFont(toggle.getFont().deriveFont(java.awt.Font.BOLD, 20f));
-        toggle.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
+        SidebarButton toggle = new SidebarButton("", null, BUTTON_BACKGROUND, TEXT);
+        toggle.setLayout(new BorderLayout(5, 0));
+        toggle.setBorder(BorderFactory.createEmptyBorder(6, 7, 6, 7));
+        JLabel expandIcon = new JLabel(new SidebarIcon(
+            isExpanded ? SidebarIcon.Symbol.COLLAPSE : SidebarIcon.Symbol.EXPAND, TEXT));
+        toggle.add(expandIcon, BorderLayout.WEST);
+        JLabel title = heading(routine.name);
+        title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 20f));
+        title.setHorizontalAlignment(JLabel.CENTER);
+        toggle.add(title, BorderLayout.CENTER);
         toggle.setToolTipText((isExpanded ? "Collapse " : "Expand ") + routine.name);
         toggle.addActionListener(event ->
         {
@@ -517,12 +523,15 @@ public class RoutinePanel extends PluginPanel
             }
             refresh(false, lastGuide, lastRoutines);
         });
-        titleRow.add(toggle, BorderLayout.CENTER);
-        JLabel count = subheading(routine.steps.size() + " steps");
+        JLabel count = subheading(routine.steps.size() + (routine.steps.size() == 1 ? " step" : " steps"));
         count.setFont(count.getFont().deriveFont(java.awt.Font.BOLD, 16f));
         count.setForeground(TEXT);
-        titleRow.add(count, BorderLayout.EAST);
-        titleRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, titleRow.getPreferredSize().height));
+        toggle.add(count, BorderLayout.EAST);
+        toggle.setMaximumSize(new Dimension(Integer.MAX_VALUE, toggle.getPreferredSize().height));
+        JPanel titleRow = new JPanel(new BorderLayout());
+        titleRow.setOpaque(false);
+        titleRow.add(toggle, BorderLayout.CENTER);
+        titleRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, toggle.getPreferredSize().height));
         return titleRow;
     }
 
@@ -2642,15 +2651,32 @@ public class RoutinePanel extends PluginPanel
             current.setFont(current.getFont().deriveFont(java.awt.Font.BOLD, 12f));
             row.add(current, BorderLayout.EAST);
         }
-        if (step.type == StepType.IF_CONDITION)
+        String tooltip = createStepTooltip(step);
+        row.setToolTipText(tooltip);
+        for (java.awt.Component component : row.getComponents())
         {
-            String tooltip = step.condition == null ? "Add a condition to this IF block"
-                : "<html>" + describeConditionTree(step.condition, 0) + "</html>";
-            row.setToolTipText(tooltip);
-            label.setToolTipText(tooltip);
+            if (component instanceof javax.swing.JComponent)
+            {
+                ((javax.swing.JComponent) component).setToolTipText(tooltip);
+            }
         }
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
         return row;
+    }
+
+    private String createStepTooltip(RoutineStep step)
+    {
+        String description = step.type == StepType.IF_CONDITION ? "IF" : step.describe();
+        StringBuilder tooltip = new StringBuilder("<html>").append(escape(description));
+        if (step.condition != null)
+        {
+            tooltip.append("<br>").append(describeConditionTree(step.condition, 0));
+        }
+        else if (step.type == StepType.IF_CONDITION || step.type == StepType.WAIT_CONDITION)
+        {
+            tooltip.append("<br>No condition configured");
+        }
+        return tooltip.append("</html>").toString();
     }
 
     private String describeConditionTree(RoutineCondition condition, int depth)
