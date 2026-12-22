@@ -1391,21 +1391,29 @@ public class RoutineAutopilotPlugin extends Plugin
 
     public void deleteRoutine(Routine routine)
     {
+        deleteRoutines(java.util.Collections.singleton(routine.id));
+    }
+
+    public void deleteRoutines(java.util.Set<String> routineIds)
+    {
+        java.util.Set<String> selectedIds = new java.util.HashSet<>(routineIds);
+        if (selectedIds.isEmpty())
+        {
+            return;
+        }
         clientThread.invokeLater(() ->
         {
             List<Routine> routines = store.load();
-            Routine referencingRoutine = routines.stream().filter(saved -> !java.util.Objects.equals(saved.id, routine.id))
-                .filter(saved -> saved.steps.stream().anyMatch(step -> step.type == StepType.SUBROUTINE_LINK
-                    && java.util.Objects.equals(step.linkedSubroutineId, routine.id)))
-                .findFirst().orElse(null);
-            if (referencingRoutine != null)
+            List<Routine> references = com.routineautopilot.model.RoutineDeletion.findRemainingReferences(routines, selectedIds);
+            if (!references.isEmpty())
             {
-                showMessage("Remove the subroutine link from " + referencingRoutine.name + " before deleting it.");
+                showMessage("Nothing was deleted. Remove the subroutine links from " + references.get(0).name
+                    + " or include that routine in the selection.");
                 return;
             }
-            routines.removeIf(saved -> saved.id.equals(routine.id));
+            routines.removeIf(saved -> selectedIds.contains(saved.id));
             store.save(routines);
-            if (guide.getRoutine() != null && guide.getRoutine().id.equals(routine.id))
+            if (guide.getRoutine() != null && selectedIds.contains(guide.getRoutine().id))
             {
                 guide.stop();
             }

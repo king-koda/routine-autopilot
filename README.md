@@ -126,6 +126,8 @@ Use the import icon to paste a shared code. The export controls let you share in
 
 Use the export icon to copy a routine code. You can also export multiple routines or a whole category. Paste a received code into the import dialog and name the import. It appears under **Imports**. Expand it to browse its Routines and Subroutines and their read-only steps. Play or delete individual entries, or use **Add to Library** to move the collection into its saved sections. Linked subroutines are included automatically when exporting and their links are remapped on import. Names can be duplicated.
 
+To delete several saved routines or subroutines, open their section and choose **Select for deletion**. Click cards to mark them with a red dotted outline, then select **Delete**. **Select all** includes every entry in that section, including collapsed categories. Linked subroutines cannot be deleted while an unselected routine still references them.
+
 ### Routine Marketplace Browser
 
 The marketplace brings player-created guides together in one place. Discover how other players approach an activity, borrow a route that suits your account, and personalise it after importing. Sharing your own routines helps the community learn from practical experience and refine approaches over time. The library uses GitHub Issues to host submissions and votes, so it needs no separate marketplace server.

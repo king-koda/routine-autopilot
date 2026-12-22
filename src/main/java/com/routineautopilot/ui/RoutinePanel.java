@@ -59,6 +59,10 @@ public class RoutinePanel extends PluginPanel
 
     private LibraryPage libraryPage = LibraryPage.ROUTINES;
     private LibraryPage displayedLibraryPage;
+    private boolean isSelectingRoutines;
+    private final java.util.Set<String> selectedRoutineIds = new java.util.HashSet<>();
+    private final java.util.Map<String, List<SidebarCard>> selectableRoutineCards = new java.util.HashMap<>();
+    private SidebarButton deleteSelectedButton;
     private final java.util.Map<LibraryPage, Point> libraryScrollPositions = new java.util.EnumMap<>(LibraryPage.class);
     private List<GitHubRoutineCatalog.MarketplaceEntry> marketplaceEntries = java.util.Collections.emptyList();
     private final java.util.Set<String> expandedMarketplaceEntries = new java.util.HashSet<>();
@@ -381,6 +385,12 @@ public class RoutinePanel extends PluginPanel
     private void openLibraryPage(LibraryPage page)
     {
         libraryScrollPositions.put(libraryPage, landingScroll.getViewport().getViewPosition());
+        if (libraryPage != page)
+        {
+            isSelectingRoutines = false;
+            selectedRoutineIds.clear();
+            selectableRoutineCards.clear();
+        }
         libraryPage = page;
         refresh(false, lastGuide, lastRoutines);
     }
@@ -394,8 +404,11 @@ public class RoutinePanel extends PluginPanel
         }
         List<Routine> entries = routines.stream().filter(routine -> routine.isSubroutine == isSubroutine)
             .collect(java.util.stream.Collectors.toList());
+        selectableRoutineCards.clear();
+        selectedRoutineIds.retainAll(entries.stream().map(routine -> routine.id).collect(java.util.stream.Collectors.toSet()));
         addSectionTitle(sections, isSubroutine ? "Subroutines" : "Routines",
             isSubroutine ? SidebarIcon.Symbol.SUBROUTINE : SidebarIcon.Symbol.INVENTORY);
+        addRoutineSelectionControls(sections, entries);
         addRecordButton(sections, "Record New", isSubroutine);
         if (isSubroutine)
         {
@@ -410,6 +423,75 @@ public class RoutinePanel extends PluginPanel
             RoutineCollections.mostUsed(entries));
         addRoutineSection(sections, isSubroutine ? RoutineSection.SUBROUTINE_RECORDED : RoutineSection.RECORDED,
             RoutineCollections.recorded(entries));
+    }
+
+    private void addRoutineSelectionControls(JPanel sections, List<Routine> routines)
+    {
+        if (!isSelectingRoutines)
+        {
+            addSectionButton(sections, styledButton("Select for deletion", SidebarIcon.Symbol.CHECK,
+                BUTTON_BACKGROUND, TEXT, () ->
+                {
+                    isSelectingRoutines = true;
+                    refresh(false, lastGuide, lastRoutines);
+                }));
+            return;
+        }
+
+        sections.add(subheading("Select cards to delete."));
+        JPanel controls = new JPanel(new GridLayout(2, 2, 3, 3));
+        controls.setOpaque(false);
+        controls.add(styledButton("Select all", SidebarIcon.Symbol.CHECK, BUTTON_BACKGROUND, TEXT, () ->
+        {
+            routines.forEach(routine -> selectedRoutineIds.add(routine.id));
+            updateRoutineSelectionCards();
+        }));
+        controls.add(styledButton("Clear", SidebarIcon.Symbol.STOP, BUTTON_BACKGROUND, TEXT, () ->
+        {
+            selectedRoutineIds.clear();
+            updateRoutineSelectionCards();
+        }));
+        deleteSelectedButton = styledButton("Delete (0)", SidebarIcon.Symbol.DELETE, BUTTON_BACKGROUND, DANGER, () ->
+        {
+            if (selectedRoutineIds.isEmpty())
+            {
+                return;
+            }
+            if (JOptionPane.showConfirmDialog(this, "Delete " + selectedRoutineIds.size() + " selected entries?",
+                "Delete selected entries", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION)
+            {
+                plugin.deleteRoutines(selectedRoutineIds);
+            }
+        });
+        controls.add(deleteSelectedButton);
+        controls.add(styledButton("Cancel", SidebarIcon.Symbol.STOP, BUTTON_BACKGROUND, TEXT, () ->
+        {
+            isSelectingRoutines = false;
+            selectedRoutineIds.clear();
+            refresh(false, lastGuide, lastRoutines);
+        }));
+        sections.add(controls);
+        sections.add(Box.createVerticalStrut(5));
+        updateRoutineSelectionCount();
+    }
+
+    private void updateRoutineSelectionCards()
+    {
+        selectableRoutineCards.forEach((id, cards) ->
+        {
+            cards.removeIf(card -> !SwingUtilities.isDescendingFrom(card, landingScroll));
+            cards.forEach(card -> card.setSelected(selectedRoutineIds.contains(id), DANGER));
+        });
+        updateRoutineSelectionCount();
+    }
+
+    private void updateRoutineSelectionCount()
+    {
+        if (deleteSelectedButton != null)
+        {
+            deleteSelectedButton.setText("Delete (" + selectedRoutineIds.size() + ")");
+            deleteSelectedButton.setEnabled(!selectedRoutineIds.isEmpty());
+        }
     }
 
     private void addMarketplacePage(JPanel sections)
@@ -1319,7 +1401,10 @@ public class RoutinePanel extends PluginPanel
         for (Routine routine : categoryRoutines)
         {
             JPanel card = createRoutineCard(routine);
-            installRoutineDrag(card, routine, categoryId);
+            if (!isSelectingRoutines)
+            {
+                installRoutineDrag(card, routine, categoryId);
+            }
             sections.add(card);
             sections.add(Box.createVerticalStrut(5));
         }
@@ -1396,7 +1481,7 @@ public class RoutinePanel extends PluginPanel
 
     private JPanel createRoutineCard(Routine routine)
     {
-        JPanel row = new SidebarCard(new BorderLayout(3, 5), CARD_BACKGROUND, CARD_BORDER);
+        SidebarCard row = new SidebarCard(new BorderLayout(3, 5), CARD_BACKGROUND, CARD_BORDER);
         JPanel title = createVerticalPanel();
         title.setOpaque(false);
         RoutineCategory category = categoriesById.get(routine.categoryId);
@@ -1415,6 +1500,30 @@ public class RoutinePanel extends PluginPanel
         }
         title.add(subheading(routine.steps.size() + (routine.steps.size() == 1 ? " step" : " steps")));
         row.add(title, BorderLayout.CENTER);
+        if (isSelectingRoutines)
+        {
+            selectableRoutineCards.computeIfAbsent(routine.id, id -> new java.util.ArrayList<>()).add(row);
+            row.setSelected(selectedRoutineIds.contains(routine.id), DANGER);
+            java.awt.event.MouseAdapter selection = new java.awt.event.MouseAdapter()
+            {
+                @Override
+                public void mouseClicked(java.awt.event.MouseEvent event)
+                {
+                    if (!SwingUtilities.isLeftMouseButton(event))
+                    {
+                        return;
+                    }
+                    if (!selectedRoutineIds.remove(routine.id))
+                    {
+                        selectedRoutineIds.add(routine.id);
+                    }
+                    updateRoutineSelectionCards();
+                }
+            };
+            attachRoutineSelectionListener(row, selection);
+            row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
+            return row;
+        }
         JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
         actions.setOpaque(false);
         addIconButton(actions, SidebarIcon.Symbol.PLAY, "Play routine", GOLD, () -> plugin.startGuide(routine));
@@ -1435,6 +1544,20 @@ public class RoutinePanel extends PluginPanel
         row.add(actions, BorderLayout.SOUTH);
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
         return row;
+    }
+
+    private void attachRoutineSelectionListener(java.awt.Component component, java.awt.event.MouseListener listener)
+    {
+        component.addMouseListener(listener);
+        component.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        if (!(component instanceof java.awt.Container))
+        {
+            return;
+        }
+        for (java.awt.Component child : ((java.awt.Container) component).getComponents())
+        {
+            attachRoutineSelectionListener(child, listener);
+        }
     }
 
     private void showRecordingPage()
