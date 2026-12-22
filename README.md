@@ -83,7 +83,7 @@ Drag steps in the playback view to reorder them. Browse favourite, recent, most 
 
 Use the loop icon on a saved routine or during playback to repeat the entire routine. This preference is saved locally. Turn it off or stop playback to end repetition.
 
-To repeat part of a routine, select its first step and choose **Loop from this step**. Click the last step, set the total number of passes and select **Add loop**. Zero repeats indefinitely. The loop entry is inserted after the selected range. Review the loop range after moving or deleting steps because it refers to the preceding steps by count.
+To repeat part of a routine, select its first step and choose **Loop from this step**. Click the last step, set the total number of passes and select **Add loop**. Zero repeats indefinitely. A return arrow alongside the steps shows the loop range and its pass count. An infinity symbol means the loop repeats indefinitely. The loop entry is inserted after the selected range. Review the loop range after moving or deleting steps because it refers to the preceding steps by count.
 
 While recording, selecting a different active setup in Inventory Setups adds a **Load setup** step automatically. Editing the same active setup does not add another step.
 

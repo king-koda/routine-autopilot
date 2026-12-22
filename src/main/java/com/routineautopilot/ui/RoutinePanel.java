@@ -1579,7 +1579,10 @@ public class RoutinePanel extends PluginPanel
             // The auto-trigger card lives in the header and remains interactive.
             retainTriggerCard(visibleStepCards, displayedTriggerIndex(routine));
         }
-        JPanel rows = new SidebarColumn()
+        LoopRangeColumn.LoopRange previewLoop = loopRangeRoutine == routine && loopRangeEnd >= loopRangeStart
+            && loopRangeStart >= 0 ? new LoopRangeColumn.LoopRange(loopRangeStart, loopRangeEnd,
+                (Integer) loopRangePasses.getValue()) : null;
+        LoopRangeColumn rows = new LoopRangeColumn(routine.steps, previewLoop)
         {
             @Override
             public void doLayout()
@@ -1616,7 +1619,7 @@ public class RoutinePanel extends PluginPanel
                 && previousRows.containsKey(index))
             {
                 java.awt.Component previousRow = previousRows.get(index);
-                rows.add(previousRow);
+                rows.addRow(index, previousRow);
                 playbackRowComponents.put(index, previousRow);
                 SidebarCard previousCard = previousPlaybackCards.get(index);
                 if (previousCard != null)
@@ -1742,7 +1745,7 @@ public class RoutinePanel extends PluginPanel
                 indented.setBorder(BorderFactory.createEmptyBorder(0, Math.min(4, blockDepth) * 12, 0, 0));
                 indented.add(row, BorderLayout.CENTER);
                 indented.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
-                rows.add(indented);
+                rows.addRow(index, indented);
                 if (isPlayback)
                 {
                     playbackRowComponents.put(index, indented);
@@ -1750,7 +1753,7 @@ public class RoutinePanel extends PluginPanel
             }
             else
             {
-                rows.add(row);
+                rows.addRow(index, row);
                 if (isPlayback)
                 {
                     playbackRowComponents.put(index, row);
@@ -1927,6 +1930,13 @@ public class RoutinePanel extends PluginPanel
         loopRangeStart = startIndex;
         loopRangeEnd = -1;
         loopRangePasses = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(0, 0, 9999, 1));
+        loopRangePasses.addChangeListener(event ->
+        {
+            if (stepScroll.getViewport().getView() instanceof LoopRangeColumn)
+            {
+                ((LoopRangeColumn) stepScroll.getViewport().getView()).updatePreviewIterations((Integer) loopRangePasses.getValue());
+            }
+        });
         shouldPreserveScrollOnJump = true;
         refresh(false, lastGuide, lastRoutines);
     }
