@@ -1603,6 +1603,11 @@ public class RoutinePanel extends PluginPanel
         for (int index = 0; index < routine.steps.size(); index++)
         {
             RoutineStep step = routine.steps.get(index);
+            if (isPlayback && !isExtractingSubroutine && loopRangeRoutine == null && step.type == StepType.LOOP)
+            {
+                // The outline represents this marker in the normal step list.
+                continue;
+            }
             if (!isExtractingSubroutine && index == displayedTriggerIndex(routine))
             {
                 if (step.type == StepType.IF_CONDITION)
@@ -1919,6 +1924,36 @@ public class RoutinePanel extends PluginPanel
         plugin.changeStep(isForward);
     }
 
+    private void showLoopMenu(SidebarButton button, Routine routine, List<Integer> markerIndices)
+    {
+        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+        for (int markerIndex : markerIndices)
+        {
+            RoutineStep marker = routine.steps.get(markerIndex);
+            String count = marker.loopIterations == 0 ? "∞" : "x" + marker.loopIterations;
+            javax.swing.JMenu loop = new javax.swing.JMenu(count + " · ends at step " + markerIndex);
+            javax.swing.JMenuItem edit = new javax.swing.JMenuItem("Edit loop times");
+            edit.addActionListener(event ->
+            {
+                javax.swing.JSpinner times = new javax.swing.JSpinner(
+                    new javax.swing.SpinnerNumberModel(Math.max(0, marker.loopIterations), 0, 9999, 1));
+                int result = JOptionPane.showConfirmDialog(this, times, "Loop times (0 = infinite)",
+                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+                if (result == JOptionPane.OK_OPTION)
+                {
+                    marker.loopIterations = (Integer) times.getValue();
+                    plugin.saveEditedRoutine(routine);
+                }
+            });
+            javax.swing.JMenuItem remove = new javax.swing.JMenuItem("Remove loop");
+            remove.addActionListener(event -> plugin.deleteRoutineStep(routine, markerIndex));
+            loop.add(edit);
+            loop.add(remove);
+            menu.add(loop);
+        }
+        menu.show(button, 0, button.getHeight());
+    }
+
     private void beginLoopRangeSelection(Routine routine, int startIndex)
     {
         if (startIndex < 0 || startIndex >= routine.steps.size() - 1
@@ -2184,6 +2219,23 @@ public class RoutinePanel extends PluginPanel
             menu.show(add, 0, add.getHeight());
         });
         actions.add(add);
+        List<Integer> loopMarkers = new java.util.ArrayList<>();
+        for (int markerIndex = index + 1; markerIndex < routine.steps.size(); markerIndex++)
+        {
+            RoutineStep marker = routine.steps.get(markerIndex);
+            if (marker.type == StepType.LOOP && markerIndex - marker.loopBackSteps == index)
+            {
+                loopMarkers.add(markerIndex);
+            }
+        }
+        if (!loopMarkers.isEmpty())
+        {
+            SidebarButton manageLoop = styledButton("", SidebarIcon.Symbol.LOOP_RANGE, BUTTON_BACKGROUND, GOLD, () -> {});
+            manageLoop.setToolTipText("Manage loop");
+            manageLoop.getAccessibleContext().setAccessibleName("Manage loop");
+            manageLoop.addActionListener(event -> showLoopMenu(manageLoop, routine, loopMarkers));
+            actions.add(manageLoop);
+        }
         if (index < routine.steps.size() - 1)
         {
             addIconButton(actions, SidebarIcon.Symbol.LOOP_RANGE, "Loop from this step", GOLD,

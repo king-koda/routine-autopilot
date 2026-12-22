@@ -124,6 +124,14 @@ class LoopRangeColumn extends SidebarColumn
     {
         Component first = rows.get(range.start);
         Component last = rows.get(range.end);
+        if (last == null && range != preview)
+        {
+            // Saved loop markers are represented by the outline instead of a separate card.
+            for (int index = range.end - 1; index >= range.start && last == null; index--)
+            {
+                last = rows.get(index);
+            }
+        }
         if (last == null)
         {
             return;
