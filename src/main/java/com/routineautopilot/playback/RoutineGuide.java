@@ -579,7 +579,7 @@ public class RoutineGuide
             }
             return;
         }
-        if (confirmation.confirmsSelection(client) || confirmation.confirmsWidgetSelection()
+        if (confirmation.confirmsOpenedInterface() || confirmation.confirmsSelection(client) || confirmation.confirmsWidgetSelection()
             || confirmation.confirmsDialogueAdvance())
         {
             confirmAction();

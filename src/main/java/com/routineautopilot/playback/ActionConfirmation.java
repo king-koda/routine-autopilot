@@ -3,6 +3,7 @@ package com.routineautopilot.playback;
 import com.routineautopilot.interaction.ActionText;
 import com.routineautopilot.interaction.DialogueOutcomes;
 import com.routineautopilot.interaction.InterfaceClosures;
+import com.routineautopilot.interaction.InterfaceActionOutcomes;
 import com.routineautopilot.interaction.InventoryActions;
 import com.routineautopilot.interaction.InventoryChanges;
 import com.routineautopilot.interaction.ItemInteractionOutcomes;
@@ -44,6 +45,8 @@ public class ActionConfirmation
     private Map<Integer, Integer> startingEquipment;
     private String startingDialogue;
     private boolean hasHitTarget;
+    private int expectedInterfaceGroup = -1;
+    private boolean wasExpectedInterfaceOpen;
     private final TeleportDiscontinuity teleportMovement = new TeleportDiscontinuity();
     private final SceneTransitionObservation sceneTransition = new SceneTransitionObservation();
     private long teleportJumpTime;
@@ -63,6 +66,8 @@ public class ActionConfirmation
         this.step = step;
         sceneTransition.start(MovementActions.isSceneEntrance(step));
         this.client = client;
+        expectedInterfaceGroup = InterfaceActionOutcomes.expectedGroup(step);
+        wasExpectedInterfaceOpen = expectedInterfaceGroup >= 0 && InterfaceClosures.isOpen(client, expectedInterfaceGroup);
         this.clickedItemId = clickedItemId;
         hasHitTarget = false;
         teleportMovement.reset();
@@ -98,6 +103,8 @@ public class ActionConfirmation
         sceneTransition.start(false);
         step = null;
         client = null;
+        expectedInterfaceGroup = -1;
+        wasExpectedInterfaceOpen = false;
         npcIndex = -1;
         npcName = null;
         clickedItemId = -1;
@@ -165,6 +172,11 @@ public class ActionConfirmation
             return false;
         }
         int group = event.getGroupId();
+        if (expectedInterfaceGroup >= 0 && expectedInterfaceGroup == group
+            && !wasExpectedInterfaceOpen && !isNpcAction("Attack"))
+        {
+            return true;
+        }
         if (!isNpcAction("Attack") && step.resultWidgetGroup > 0 && step.resultWidgetGroup == group)
         {
             return true;
@@ -183,6 +195,13 @@ public class ActionConfirmation
                 || group == InterfaceID.CHAT_RIGHT || group == InterfaceID.OBJECTBOX;
         }
         return false;
+    }
+
+    boolean confirmsOpenedInterface()
+    {
+        return step != null && client != null && expectedInterfaceGroup >= 0 && !wasExpectedInterfaceOpen
+            && !MovementActions.isObjectTransition(step) && !SpellWidgets.isTeleportStep(step)
+            && !isNpcAction("Attack") && InterfaceClosures.isOpen(client, expectedInterfaceGroup);
     }
 
     boolean confirmsInventory(ItemContainer inventory)
