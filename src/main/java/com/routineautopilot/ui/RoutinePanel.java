@@ -897,7 +897,8 @@ public class RoutinePanel extends PluginPanel
             }
             refresh(false, lastGuide, lastRoutines);
         });
-        new RoutineDragHandler(plugin, null, categoryId, null, toggle).attach(toggle, false);
+        new RoutineDragHandler(plugin, null, categoryId, null, toggle,
+            section == RoutineSection.SUBROUTINE_RECORDED).attach(toggle, false);
         header.add(toggle, BorderLayout.CENTER);
         if (categoryId != null)
         {
@@ -975,7 +976,7 @@ public class RoutinePanel extends PluginPanel
 
     private void installRoutineDrag(JPanel card, Routine routine, String categoryId)
     {
-        RoutineDragHandler drag = new RoutineDragHandler(plugin, routine.id, categoryId, routine.id, card);
+        RoutineDragHandler drag = new RoutineDragHandler(plugin, routine.id, categoryId, routine.id, card, routine.isSubroutine);
         drag.attach(card, true);
         JPanel title = (JPanel) ((BorderLayout) card.getLayout()).getLayoutComponent(BorderLayout.CENTER);
         attachTitleDrag(drag, title);

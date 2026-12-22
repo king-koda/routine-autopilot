@@ -1,6 +1,7 @@
 package com.routineautopilot.ui;
 
 import com.routineautopilot.model.Routine;
+import com.routineautopilot.model.RoutineCategory;
 
 import java.util.Arrays;
 import java.util.List;
@@ -63,6 +64,40 @@ public class RoutineCollectionsTest
         RoutineCollections.move(routines, second, null, "first", false);
 
         assertEquals(Arrays.asList(second, first), RoutineCollections.inCategory(routines, null));
+    }
+
+    @Test
+    public void preventsMovingSubroutinesIntoRoutineFoldersAndCards()
+    {
+        Routine routine = routine("Routine", 0, 0);
+        routine.id = "routine";
+        Routine subroutine = routine("Subroutine", 0, 0);
+        subroutine.id = "subroutine";
+        subroutine.isSubroutine = true;
+        List<Routine> routines = Arrays.asList(routine, subroutine);
+
+        assertFalse(RoutineCollections.canMove(routines, java.util.Collections.emptyList(),
+            subroutine, null, null, false));
+        assertFalse(RoutineCollections.canMove(routines, java.util.Collections.emptyList(),
+            subroutine, null, routine.id, true));
+        assertFalse(RoutineCollections.canMove(routines, java.util.Collections.emptyList(),
+            routine, null, null, true));
+    }
+
+    @Test
+    public void allowsMovingWithinTheSameSectionToAnAvailableCategory()
+    {
+        Routine subroutine = routine("Subroutine", 0, 0);
+        subroutine.id = "subroutine";
+        subroutine.isSubroutine = true;
+        RoutineCategory category = new RoutineCategory();
+        category.id = "subroutine-category";
+        category.isSubroutineCategory = true;
+
+        assertTrue(RoutineCollections.canMove(Arrays.asList(subroutine), Arrays.asList(category),
+            subroutine, category.id, null, true));
+        assertFalse(RoutineCollections.canMove(Arrays.asList(subroutine), Arrays.asList(category),
+            subroutine, "missing", null, true));
     }
 
     private Routine routine(String name, int usageCount, long lastUsedAt)

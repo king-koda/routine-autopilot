@@ -1,6 +1,8 @@
 package com.routineautopilot.ui;
 
 import com.routineautopilot.model.Routine;
+import com.routineautopilot.model.RoutineCategory;
+import java.util.Objects;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -45,6 +47,26 @@ public class RoutineCollections
     {
         return recorded(routines.stream().filter(routine -> java.util.Objects.equals(routine.categoryId, categoryId))
             .collect(Collectors.toList()));
+    }
+
+    public static boolean canMove(List<Routine> routines, List<RoutineCategory> categories, Routine moved,
+        String categoryId, String targetId, boolean isSubroutineDestination)
+    {
+        if (moved == null || moved.isSubroutine != isSubroutineDestination || Objects.equals(moved.id, targetId))
+        {
+            return false;
+        }
+        if (categoryId != null && categories.stream().noneMatch(category ->
+            Objects.equals(category.id, categoryId) && category.isAvailableFor(isSubroutineDestination)))
+        {
+            return false;
+        }
+        if (targetId == null)
+        {
+            return true;
+        }
+        return routines.stream().anyMatch(target -> Objects.equals(target.id, targetId)
+            && target.isSubroutine == isSubroutineDestination && Objects.equals(target.categoryId, categoryId));
     }
 
     public static void move(List<Routine> routines, Routine moved, String categoryId, String targetId, boolean isAfter)

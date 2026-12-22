@@ -646,18 +646,14 @@ public class RoutineAutopilotPlugin extends Plugin
         });
     }
 
-    public void moveRoutine(String routineId, String categoryId, String targetId, boolean isAfter)
+    public void moveRoutine(String routineId, String categoryId, String targetId, boolean isAfter, boolean isSubroutineDestination)
     {
         clientThread.invokeLater(() ->
         {
             List<Routine> routines = store.load();
             Routine moved = routines.stream().filter(routine -> routine.id.equals(routineId)).findFirst().orElse(null);
-            if (moved == null || routineId.equals(targetId))
-            {
-                return;
-            }
-            if (categoryId != null && store.loadCategories().stream().noneMatch(category ->
-                category.id.equals(categoryId) && category.isAvailableFor(moved.isSubroutine)))
+            if (!RoutineCollections.canMove(routines, store.loadCategories(), moved, categoryId, targetId,
+                isSubroutineDestination))
             {
                 return;
             }
