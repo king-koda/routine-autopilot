@@ -2813,7 +2813,7 @@ public class RoutinePanel extends PluginPanel
         }
         JPanel actions = new JPanel(new GridLayout(1, 2, 3, 0));
         actions.setOpaque(false);
-        SidebarButton save = styledButton("Add loop", SidebarIcon.Symbol.LOOP_RANGE,
+        SidebarButton save = styledButton("Add loop", SidebarIcon.Symbol.LOOP,
             BUTTON_BACKGROUND, GOLD, () -> saveLoopRange(routine));
         save.setEnabled(isBalanced);
         actions.add(save);
@@ -3013,7 +3013,7 @@ public class RoutinePanel extends PluginPanel
         }
         if (!loopMarkers.isEmpty())
         {
-            SidebarButton manageLoop = styledButton("", SidebarIcon.Symbol.LOOP_RANGE, BUTTON_BACKGROUND, GOLD, () -> {});
+            SidebarButton manageLoop = styledButton("", SidebarIcon.Symbol.LOOP, BUTTON_BACKGROUND, GOLD, () -> {});
             manageLoop.setToolTipText("Manage loop");
             manageLoop.getAccessibleContext().setAccessibleName("Manage loop");
             manageLoop.addActionListener(event -> showLoopMenu(manageLoop, routine, loopMarkers));
