@@ -27,7 +27,7 @@ Feature requests are welcome. Routine Autopilot will continue to grow as players
 
 1. Enable **Routine Autopilot** in RuneLite's plugin list.
 2. Open the **Routine Autopilot** sidebar tab.
-3. Hover over any icon to see what it does. The landing page contains recording, import, export and marketplace controls.
+3. Use the four buttons below the title to switch between **Routines**, **Subroutines**, **Imports** and **Marketplace**. Hover over icons to see their actions.
 
 ### Record and follow a routine
 
@@ -130,7 +130,7 @@ Use the export icon to copy a routine code. You can also export multiple routine
 
 The marketplace brings player-created guides together in one place. Discover how other players approach an activity, borrow a route that suits your account, and personalise it after importing. Sharing your own routines helps the community learn from practical experience and refine approaches over time. The library uses GitHub Issues to host submissions and votes, so it needs no separate marketplace server.
 
-Open **Routine Marketplace Browser** from the landing page. On first use, accept the GitHub connection prompt. The browser searches issues in [king-koda/routine-autopilot](https://github.com/king-koda/routine-autopilot). Browse popular or recent submissions, search and filter by activity or requirements, then import a selected code.
+Open **Marketplace** below the plugin title. On first use, accept the GitHub connection prompt. The browser searches issues in [king-koda/routine-autopilot](https://github.com/king-koda/routine-autopilot). Browse popular or recent submissions and filter by activity or requirements. Expand a collection to browse its routines, subroutines and steps in the same layout as Imports. Use **Save to Imports** to name and save the collection locally.
 
 Use **View on GitHub** to read the discussion or vote. GitHub receives your connection IP address and search terms when the browser connects. Routine Autopilot does not collect or publish IP addresses or require GitHub credentials.
 

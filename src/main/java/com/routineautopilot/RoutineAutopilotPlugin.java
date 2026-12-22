@@ -28,7 +28,6 @@ import com.routineautopilot.playback.RoutineGuide;
 import com.routineautopilot.recording.RoutineRecorder;
 import com.routineautopilot.recording.StepClassifier;
 import com.routineautopilot.sharing.GitHubRoutineCatalog;
-import com.routineautopilot.sharing.RoutineMarketplaceBrowser;
 import com.routineautopilot.sharing.RoutineShareCodec;
 import com.routineautopilot.sharing.RoutineDependencies;
 import com.routineautopilot.sharing.RoutineStore;
@@ -407,7 +406,12 @@ public class RoutineAutopilotPlugin extends Plugin
         return store.loadCategories();
     }
 
-    public void openMarketplace(java.awt.Component parent)
+    public GitHubRoutineCatalog getMarketplaceCatalog()
+    {
+        return githubRoutineCatalog;
+    }
+
+    public boolean ensureMarketplaceConsent(java.awt.Component parent)
     {
         String hasAccepted = configManager.getConfiguration("routineautopilot", "githubMarketplaceConsent");
         if (!"true".equals(hasAccepted))
@@ -419,11 +423,11 @@ public class RoutineAutopilotPlugin extends Plugin
                 "GitHub marketplace connection", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
             if (result != JOptionPane.YES_OPTION)
             {
-                return;
+                return false;
             }
             configManager.setConfiguration("routineautopilot", "githubMarketplaceConsent", true);
         }
-        new RoutineMarketplaceBrowser(parent, this, githubRoutineCatalog).open();
+        return true;
     }
 
     public String exportRoutine(Routine routine)
@@ -558,7 +562,10 @@ public class RoutineAutopilotPlugin extends Plugin
                 break;
             }
             store.saveImports(imports);
-            refreshPanel();
+            if (!isOpened)
+            {
+                refreshPanel();
+            }
         });
     }
 
@@ -1841,7 +1848,7 @@ public class RoutineAutopilotPlugin extends Plugin
             List<Routine> routines;
             try
             {
-                routines = store.load();
+                routines = store.loadForDisplay();
             }
             finally
             {

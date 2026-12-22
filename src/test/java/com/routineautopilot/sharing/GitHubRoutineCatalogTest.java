@@ -1,6 +1,10 @@
 package com.routineautopilot.sharing;
 
 import com.google.gson.Gson;
+import com.routineautopilot.model.Routine;
+import com.routineautopilot.model.RoutineStep;
+import com.routineautopilot.model.SavedImport;
+import com.routineautopilot.model.StepType;
 import java.util.List;
 import org.junit.Test;
 import static org.junit.Assert.*;
@@ -49,5 +53,44 @@ public class GitHubRoutineCatalogTest
         String response = "{\"items\":[{\"number\":2,\"title\":\"Other\",\"body\":\"RA1:YWJjZA==\","
             + "\"repository_url\":\"https://api.github.com/repos/another/library\"}]}";
         assertTrue(GitHubRoutineCatalog.parseSubmissions(response, new Gson()).isEmpty());
+    }
+
+    @Test
+    public void loadsCollectionPreviewWithoutSavingIt()
+    {
+        Gson gson = new Gson();
+        Routine routine = new Routine();
+        routine.name = "Farming";
+        RoutineStep step = new RoutineStep();
+        step.type = StepType.OTHER;
+        routine.steps.add(step);
+        String code = RoutineShareCodec.exportCollection(java.util.Collections.singletonList(routine),
+            java.util.Collections.emptyList(), gson);
+        SavedImport preview = new SavedImport();
+        GitHubRoutineCatalog.MarketplaceEntry entry =
+            new GitHubRoutineCatalog.MarketplaceEntry(preview, code, 1, 0);
+        GitHubRoutineCatalog catalog = new GitHubRoutineCatalog(null, gson);
+        java.util.concurrent.CompletableFuture<String> result = new java.util.concurrent.CompletableFuture<>();
+
+        catalog.loadPreview(entry, result::complete);
+
+        assertNull(result.join());
+        assertEquals(1, preview.routines.size());
+        assertEquals("Farming", preview.routines.get(0).name);
+        assertEquals(1, preview.routines.get(0).steps.size());
+    }
+
+    @Test
+    public void reportsInvalidPreviewCodes()
+    {
+        GitHubRoutineCatalog.MarketplaceEntry entry = new GitHubRoutineCatalog.MarketplaceEntry(
+            new SavedImport(), "RA2:invalid", 1, 0);
+        GitHubRoutineCatalog catalog = new GitHubRoutineCatalog(null, new Gson());
+        java.util.concurrent.CompletableFuture<String> result = new java.util.concurrent.CompletableFuture<>();
+
+        catalog.loadPreview(entry, result::complete);
+
+        assertNotNull(result.join());
+        assertTrue(entry.preview.routines.isEmpty());
     }
 }

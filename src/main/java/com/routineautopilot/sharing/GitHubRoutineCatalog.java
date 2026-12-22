@@ -2,6 +2,7 @@ package com.routineautopilot.sharing;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
+import com.routineautopilot.model.SavedImport;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -23,7 +24,65 @@ import okhttp3.Response;
 public @Singleton
 class GitHubRoutineCatalog
 {
-    static final String REPOSITORY = "king-koda/routine-autopilot";
+    public static class MarketplaceEntry
+    {
+        public final SavedImport preview;
+        public final String code;
+        public final int issueNumber;
+        public final int votes;
+
+        MarketplaceEntry(SavedImport preview, String code, int issueNumber, int votes)
+        {
+            this.preview = preview;
+            this.code = code;
+            this.issueNumber = issueNumber;
+            this.votes = votes;
+        }
+    }
+
+    public interface MarketplaceListener
+    {
+        void onResults(List<MarketplaceEntry> entries, String error);
+    }
+
+    public void searchCollections(String searchText, String activity, String requirements, boolean isPopular,
+        boolean forceRefresh, MarketplaceListener listener)
+    {
+        search(searchText, activity, requirements, isPopular, forceRefresh, (submissions, error) ->
+            java.util.concurrent.CompletableFuture.runAsync(() ->
+            {
+                List<MarketplaceEntry> entries = new ArrayList<>();
+                for (Submission submission : submissions)
+                {
+                    SavedImport preview = new SavedImport();
+                    preview.id = "marketplace:" + submission.number;
+                    preview.name = submission.title;
+                    entries.add(new MarketplaceEntry(preview, submission.code, submission.number,
+                        submission.reactions == null ? 0 : submission.reactions.upvotes));
+                }
+                listener.onResults(entries, error);
+            }));
+    }
+
+    public void loadPreview(MarketplaceEntry entry, java.util.function.Consumer<String> listener)
+    {
+        java.util.concurrent.CompletableFuture.runAsync(() ->
+        {
+            try
+            {
+                RoutineShareCodec.ImportedCollection collection = RoutineShareCodec.importCollection(entry.code, gson);
+                entry.preview.routines.addAll(collection.routines);
+                entry.preview.categories.addAll(collection.categories);
+                listener.accept(null);
+            }
+            catch (IllegalArgumentException exception)
+            {
+                listener.accept(exception.getMessage());
+            }
+        });
+    }
+
+    public static final String REPOSITORY = "king-koda/routine-autopilot";
     private static final long CACHE_DURATION_MS = 5 * 60 * 1000;
     private static final int MAX_RESPONSE_BYTES = 8_000_000;
     private static final Pattern SHARE_CODE = Pattern.compile("(?m)^\\s*(RA[12]:[A-Za-z0-9+/=]+)\\s*$");

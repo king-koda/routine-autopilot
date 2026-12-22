@@ -22,6 +22,8 @@ public class RoutineStore
     private static final Type CATEGORY_LIST = new TypeToken<List<RoutineCategory>>() {}.getType();
     private final ConfigManager configManager;
     private final Gson gson;
+    private String displayedRoutineConfiguration;
+    private List<Routine> displayedRoutines;
 
     public RoutineStore(ConfigManager configManager, Gson gson)
     {
@@ -32,6 +34,22 @@ public class RoutineStore
     public List<Routine> load()
     {
         String savedRoutines = configManager.getConfiguration(GROUP, KEY);
+        return parseRoutines(savedRoutines);
+    }
+
+    public synchronized List<Routine> loadForDisplay()
+    {
+        String savedRoutines = configManager.getConfiguration(GROUP, KEY);
+        if (displayedRoutines == null || !java.util.Objects.equals(displayedRoutineConfiguration, savedRoutines))
+        {
+            displayedRoutines = parseRoutines(savedRoutines);
+            displayedRoutineConfiguration = savedRoutines;
+        }
+        return displayedRoutines;
+    }
+
+    private List<Routine> parseRoutines(String savedRoutines)
+    {
         if (savedRoutines == null || savedRoutines.isEmpty())
         {
             return new ArrayList<>();

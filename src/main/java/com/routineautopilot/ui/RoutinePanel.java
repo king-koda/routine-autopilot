@@ -13,6 +13,7 @@ import com.routineautopilot.model.SavedImport;
 import com.routineautopilot.model.StepType;
 import com.routineautopilot.playback.RoutineGuide;
 import com.routineautopilot.sharing.RoutineShareDialog;
+import com.routineautopilot.sharing.GitHubRoutineCatalog;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -51,6 +52,25 @@ public class RoutinePanel extends PluginPanel
     private final java.util.Set<String> expandedCategories = new java.util.HashSet<>();
     private final java.util.Map<String, RoutineCategory> categoriesById = new java.util.HashMap<>();
     private static final String UNCATEGORISED = "";
+    private enum LibraryPage
+    {
+        ROUTINES, SUBROUTINES, IMPORTS, MARKETPLACE
+    }
+
+    private LibraryPage libraryPage = LibraryPage.ROUTINES;
+    private LibraryPage displayedLibraryPage;
+    private final java.util.Map<LibraryPage, Point> libraryScrollPositions = new java.util.EnumMap<>(LibraryPage.class);
+    private List<GitHubRoutineCatalog.MarketplaceEntry> marketplaceEntries = java.util.Collections.emptyList();
+    private final java.util.Set<String> expandedMarketplaceEntries = new java.util.HashSet<>();
+    private final java.util.Set<String> loadingMarketplacePreviews = new java.util.HashSet<>();
+    private String marketplaceStatus = "Search public routine submissions.";
+    private boolean isMarketplacePopular = true;
+    private boolean hasLoadedMarketplace;
+    private int marketplaceRequest;
+    private final javax.swing.JTextField marketplaceSearchField = new javax.swing.JTextField();
+    private final javax.swing.JTextField marketplaceActivityField = new javax.swing.JTextField();
+    private final javax.swing.JTextField marketplaceRequirementsField = new javax.swing.JTextField();
+    private final java.util.Set<String> loadedMarketplacePreviews = new java.util.HashSet<>();
 
     private enum RoutineSection
     {
@@ -212,8 +232,52 @@ public class RoutinePanel extends PluginPanel
         }
         name.setFont(font);
         title.add(name, BorderLayout.CENTER);
-        add(title, BorderLayout.NORTH);
+        JPanel heading = createVerticalPanel();
+        heading.add(title);
+        heading.add(createLibraryNavigation());
+        add(heading, BorderLayout.NORTH);
         add(page, BorderLayout.CENTER);
+    }
+
+    private JPanel createLibraryNavigation()
+    {
+        JPanel navigation = new JPanel(new GridLayout(2, 2, 3, 3));
+        navigation.setOpaque(false);
+        addLibraryNavigationButton(navigation, "Routines", SidebarIcon.Symbol.INVENTORY, LibraryPage.ROUTINES);
+        addLibraryNavigationButton(navigation, "Subroutines", SidebarIcon.Symbol.SUBROUTINE, LibraryPage.SUBROUTINES);
+        addLibraryNavigationButton(navigation, "Imports", SidebarIcon.Symbol.IMPORT, LibraryPage.IMPORTS);
+        addLibraryNavigationButton(navigation, "Marketplace", SidebarIcon.Symbol.FOLDER, LibraryPage.MARKETPLACE);
+        return navigation;
+    }
+
+    private void addLibraryNavigationButton(JPanel navigation, String name, SidebarIcon.Symbol icon, LibraryPage page)
+    {
+        boolean isCurrentPage = libraryPage == page;
+        SidebarButton button = new SidebarButton(name, icon, isCurrentPage ? GOLD : BUTTON_BACKGROUND,
+            isCurrentPage ? Color.BLACK : TEXT);
+        button.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
+        button.setEnabled(!plugin.isRecordingActive() && !isExtractingSubroutine);
+        button.addActionListener(event ->
+        {
+            if (isCurrentPage && (lastGuide == null || lastGuide.getRoutine() == null))
+            {
+                return;
+            }
+            if (page == LibraryPage.MARKETPLACE && !plugin.ensureMarketplaceConsent(this))
+            {
+                return;
+            }
+            openLibraryPage(page);
+            if (page == LibraryPage.MARKETPLACE && !hasLoadedMarketplace)
+            {
+                searchMarketplace(false);
+            }
+            if (lastGuide != null && lastGuide.getRoutine() != null)
+            {
+                plugin.stopGuide();
+            }
+        });
+        navigation.add(button);
     }
 
     private void showSelectionBanner()
@@ -254,65 +318,265 @@ public class RoutinePanel extends PluginPanel
 
     private void showLandingPage(List<Routine> routines)
     {
+        JPanel header = createVerticalPanel();
+        header.add(Box.createVerticalStrut(6));
+        JPanel recordingControls = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+        recordingControls.setOpaque(false);
+        if (libraryPage == LibraryPage.IMPORTS)
+        {
+            addIconButton(recordingControls, SidebarIcon.Symbol.IMPORT, "Import routine or collection", TEXT, () ->
+            {
+                String share = RoutineShareDialog.promptImport(this);
+                if (share != null && !share.isEmpty())
+                {
+                    plugin.importRoutine(share);
+                }
+            });
+        }
+        if (libraryPage == LibraryPage.ROUTINES || libraryPage == LibraryPage.SUBROUTINES)
+        {
+            addIconButton(recordingControls, SidebarIcon.Symbol.EXPORT, "Export multiple routines", TEXT, () ->
+            {
+                if (lastRoutines == null || lastRoutines.isEmpty())
+                {
+                    return;
+                }
+                List<Routine> selected = RoutineShareDialog.chooseRoutines(this, RoutineCollections.recorded(lastRoutines));
+                exportCollection(selected);
+            });
+        }
+        header.add(recordingControls);
+        header.add(Box.createVerticalStrut(8));
+        add(header, BorderLayout.NORTH);
+
+        Point previousPosition = displayedLibraryPage == libraryPage ? landingScroll.getViewport().getViewPosition()
+            : libraryScrollPositions.getOrDefault(libraryPage, new Point());
+        JPanel sections = createVerticalPanel();
+        if (libraryPage == LibraryPage.MARKETPLACE)
+        {
+            addMarketplacePage(sections);
+        }
+        else if (libraryPage == LibraryPage.IMPORTS)
+        {
+            addSectionTitle(sections, "Imports", SidebarIcon.Symbol.IMPORT);
+            addImportSections(sections, plugin.getSavedImports());
+        }
+        else
+        {
+            addRoutineLibrary(sections, routines, libraryPage == LibraryPage.SUBROUTINES);
+        }
+        landingScroll.setViewportView(sections);
+        displayedLibraryPage = libraryPage;
+        add(landingScroll, BorderLayout.CENTER);
+        LibraryPage displayedPage = libraryPage;
+        SwingUtilities.invokeLater(() ->
+        {
+            if (libraryPage == displayedPage)
+            {
+                landingScroll.getViewport().setViewPosition(previousPosition);
+            }
+        });
+    }
+
+    private void openLibraryPage(LibraryPage page)
+    {
+        libraryScrollPositions.put(libraryPage, landingScroll.getViewport().getViewPosition());
+        libraryPage = page;
+        refresh(false, lastGuide, lastRoutines);
+    }
+
+    private void addRoutineLibrary(JPanel sections, List<Routine> routines, boolean isSubroutine)
+    {
         categoriesById.clear();
         for (RoutineCategory category : plugin.getCategories())
         {
             categoriesById.put(category.id, category);
         }
-        JPanel header = createVerticalPanel();
-        header.add(Box.createVerticalStrut(6));
-        JPanel recordingControls = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
-        recordingControls.setOpaque(false);
-        addIconButton(recordingControls, SidebarIcon.Symbol.IMPORT, "Import routine or collection", TEXT, () ->
+        List<Routine> entries = routines.stream().filter(routine -> routine.isSubroutine == isSubroutine)
+            .collect(java.util.stream.Collectors.toList());
+        addSectionTitle(sections, isSubroutine ? "Subroutines" : "Routines",
+            isSubroutine ? SidebarIcon.Symbol.SUBROUTINE : SidebarIcon.Symbol.INVENTORY);
+        addRecordButton(sections, "Record New", isSubroutine);
+        if (isSubroutine)
         {
-            String share = RoutineShareDialog.promptImport(this);
-            if (share != null && !share.isEmpty())
+            addSectionButton(sections, styledButton("Extract Subroutine from Routine", SidebarIcon.Symbol.EXTRACT,
+                new Color(94, 79, 48), new Color(237, 216, 166), () -> extractSubroutine(routines)));
+        }
+        addRoutineSection(sections, isSubroutine ? RoutineSection.SUBROUTINE_FAVOURITES : RoutineSection.FAVOURITES,
+            RoutineCollections.favourites(entries));
+        addRoutineSection(sections, isSubroutine ? RoutineSection.SUBROUTINE_RECENT : RoutineSection.RECENT,
+            RoutineCollections.recent(entries));
+        addRoutineSection(sections, isSubroutine ? RoutineSection.SUBROUTINE_MOST_USED : RoutineSection.MOST_USED,
+            RoutineCollections.mostUsed(entries));
+        addRoutineSection(sections, isSubroutine ? RoutineSection.SUBROUTINE_RECORDED : RoutineSection.RECORDED,
+            RoutineCollections.recorded(entries));
+    }
+
+    private void addMarketplacePage(JPanel sections)
+    {
+        addSectionTitle(sections, "Marketplace", SidebarIcon.Symbol.FOLDER);
+        sections.add(subheading("Browse public collections shared in this repository."));
+        sections.add(Box.createVerticalStrut(6));
+        addMarketplaceField(sections, "Search", marketplaceSearchField);
+        addMarketplaceField(sections, "Activity", marketplaceActivityField);
+        addMarketplaceField(sections, "Requirements", marketplaceRequirementsField);
+        JPanel controls = new JPanel(new GridLayout(1, 3, 3, 0));
+        controls.setOpaque(false);
+        controls.add(styledButton("Search", SidebarIcon.Symbol.FOLDER, BUTTON_BACKGROUND, TEXT,
+            () -> searchMarketplace(false)));
+        controls.add(styledButton(isMarketplacePopular ? "Popular" : "Recent", SidebarIcon.Symbol.LOOP,
+            BUTTON_BACKGROUND, TEXT, () ->
             {
-                plugin.importRoutine(share);
-            }
-        });
-        addIconButton(recordingControls, SidebarIcon.Symbol.EXPORT, "Export multiple routines", TEXT, () ->
+                isMarketplacePopular = !isMarketplacePopular;
+                searchMarketplace(false);
+            }));
+        controls.add(styledButton("Refresh", SidebarIcon.Symbol.LOOP, BUTTON_BACKGROUND, TEXT,
+            () -> searchMarketplace(true)));
+        sections.add(controls);
+        sections.add(Box.createVerticalStrut(6));
+        sections.add(subheading(marketplaceStatus));
+        sections.add(Box.createVerticalStrut(6));
+        for (GitHubRoutineCatalog.MarketplaceEntry entry : marketplaceEntries)
         {
-            if (lastRoutines == null || lastRoutines.isEmpty())
+            addMarketplaceEntry(sections, entry);
+        }
+    }
+
+    private void addMarketplaceField(JPanel sections, String label, javax.swing.JTextField field)
+    {
+        sections.add(subheading(label));
+        field.setMaximumSize(new Dimension(Integer.MAX_VALUE, field.getPreferredSize().height));
+        field.setAlignmentX(LEFT_ALIGNMENT);
+        for (java.awt.event.ActionListener listener : field.getActionListeners())
+        {
+            field.removeActionListener(listener);
+        }
+        field.addActionListener(event -> searchMarketplace(false));
+        sections.add(field);
+        sections.add(Box.createVerticalStrut(4));
+    }
+
+    private void searchMarketplace(boolean forceRefresh)
+    {
+        int request = ++marketplaceRequest;
+        marketplaceStatus = "Loading GitHub submissions…";
+        marketplaceEntries = java.util.Collections.emptyList();
+        hasLoadedMarketplace = true;
+        refresh(false, lastGuide, lastRoutines);
+        plugin.getMarketplaceCatalog().searchCollections(marketplaceSearchField.getText(), marketplaceActivityField.getText(),
+            marketplaceRequirementsField.getText(), isMarketplacePopular, forceRefresh, (entries, error) ->
+                SwingUtilities.invokeLater(() ->
+                {
+                    if (request != marketplaceRequest)
+                    {
+                        return;
+                    }
+                    marketplaceEntries = entries;
+                    loadedMarketplacePreviews.clear();
+                    loadingMarketplacePreviews.clear();
+                    expandedMarketplaceEntries.clear();
+                    marketplaceStatus = error != null ? error : entries.size() + " collections found";
+                    if (libraryPage == LibraryPage.MARKETPLACE && (lastGuide == null || lastGuide.getRoutine() == null))
+                    {
+                        refresh(false, lastGuide, lastRoutines);
+                    }
+                }));
+    }
+
+    private void addMarketplaceEntry(JPanel sections, GitHubRoutineCatalog.MarketplaceEntry entry)
+    {
+        JPanel entryView = createVerticalPanel();
+        renderMarketplaceEntry(entryView, entry);
+        sections.add(entryView);
+    }
+
+    private void renderMarketplaceEntry(JPanel sections, GitHubRoutineCatalog.MarketplaceEntry entry)
+    {
+        Runnable refreshView = () ->
+        {
+            sections.removeAll();
+            renderMarketplaceEntry(sections, entry);
+            sections.revalidate();
+            sections.repaint();
+        };
+        String key = entry.preview.id;
+        JPanel card = createExpandableImportCard();
+        JPanel contents = createVerticalPanel();
+        card.add(contents, BorderLayout.NORTH);
+        SidebarButton title = new SidebarButton(entry.preview.name,
+            expandedMarketplaceEntries.contains(key) ? SidebarIcon.Symbol.COLLAPSE : SidebarIcon.Symbol.EXPAND,
+            BUTTON_BACKGROUND, TEXT);
+        title.setHorizontalAlignment(JButton.LEFT);
+        title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 16f));
+        title.addActionListener(event ->
+        {
+            if (expandedMarketplaceEntries.remove(key))
             {
+                refreshView.run();
                 return;
             }
-            List<Routine> selected = RoutineShareDialog.chooseRoutines(this, RoutineCollections.recorded(lastRoutines));
-            exportCollection(selected);
+            expandedMarketplaceEntries.add(key);
+            if (!loadedMarketplacePreviews.contains(key) && loadingMarketplacePreviews.add(key))
+            {
+                int request = marketplaceRequest;
+                plugin.getMarketplaceCatalog().loadPreview(entry, error -> SwingUtilities.invokeLater(() ->
+                {
+                    if (request != marketplaceRequest)
+                    {
+                        return;
+                    }
+                    loadingMarketplacePreviews.remove(key);
+                    if (error == null)
+                    {
+                        loadedMarketplacePreviews.add(key);
+                    }
+                    else
+                    {
+                        expandedMarketplaceEntries.remove(key);
+                        marketplaceStatus = "Could not preview collection. " + error;
+                    }
+                    if (libraryPage == LibraryPage.MARKETPLACE && (lastGuide == null || lastGuide.getRoutine() == null))
+                    {
+                        if (sections.isShowing())
+                        {
+                            refreshView.run();
+                        }
+                        else
+                        {
+                            refresh(false, lastGuide, lastRoutines);
+                        }
+                    }
+                }));
+            }
+            refreshView.run();
         });
-        addIconButton(recordingControls, SidebarIcon.Symbol.FOLDER, "Routine Marketplace Browser", TEXT,
-            () -> plugin.openMarketplace(this));
-        header.add(recordingControls);
-        header.add(Box.createVerticalStrut(8));
-        add(header, BorderLayout.NORTH);
-
-        Point previousPosition = landingScroll.getViewport().getViewPosition();
-        JPanel sections = createVerticalPanel();
-        List<Routine> routinesOnly = routines.stream().filter(routine -> !routine.isSubroutine)
-            .collect(java.util.stream.Collectors.toList());
-        List<Routine> subroutines = routines.stream().filter(routine -> routine.isSubroutine)
-            .collect(java.util.stream.Collectors.toList());
-        addSectionTitle(sections, "Routines", SidebarIcon.Symbol.INVENTORY);
-        addRecordButton(sections, "Record New", false);
-        addRoutineSection(sections, RoutineSection.FAVOURITES, RoutineCollections.favourites(routinesOnly));
-        addRoutineSection(sections, RoutineSection.RECENT, RoutineCollections.recent(routinesOnly));
-        addRoutineSection(sections, RoutineSection.MOST_USED, RoutineCollections.mostUsed(routinesOnly));
-        addRoutineSection(sections, RoutineSection.RECORDED, RoutineCollections.recorded(routinesOnly));
-        sections.add(Box.createVerticalStrut(8));
-        addSectionTitle(sections, "Subroutines", SidebarIcon.Symbol.SUBROUTINE);
-        addRecordButton(sections, "Record New", true);
-        addSectionButton(sections, styledButton("Extract Subroutine from Routine", SidebarIcon.Symbol.EXTRACT,
-            new Color(94, 79, 48), new Color(237, 216, 166), () -> extractSubroutine(routines)));
-        addRoutineSection(sections, RoutineSection.SUBROUTINE_FAVOURITES, RoutineCollections.favourites(subroutines));
-        addRoutineSection(sections, RoutineSection.SUBROUTINE_RECENT, RoutineCollections.recent(subroutines));
-        addRoutineSection(sections, RoutineSection.SUBROUTINE_MOST_USED, RoutineCollections.mostUsed(subroutines));
-        addRoutineSection(sections, RoutineSection.SUBROUTINE_RECORDED, RoutineCollections.recorded(subroutines));
-        sections.add(Box.createVerticalStrut(8));
-        addSectionTitle(sections, "Imports", SidebarIcon.Symbol.IMPORT);
-        addImportSections(sections, plugin.getSavedImports());
-        landingScroll.setViewportView(sections);
-        add(landingScroll, BorderLayout.CENTER);
-        SwingUtilities.invokeLater(() -> landingScroll.getViewport().setViewPosition(previousPosition));
+        contents.add(title);
+        contents.add(subheading(entry.votes + " upvotes · Issue #" + entry.issueNumber));
+        if (expandedMarketplaceEntries.contains(key))
+        {
+            JPanel actions = new JPanel(new GridLayout(1, 2, 2, 0));
+            actions.setOpaque(false);
+            addIconButton(actions, SidebarIcon.Symbol.IMPORT, "Save to Imports", GOLD, () -> plugin.importRoutine(entry.code));
+            addIconButton(actions, SidebarIcon.Symbol.EXPORT, "View issue on GitHub", TEXT, () ->
+                net.runelite.client.util.LinkBrowser.browse("https://github.com/" + GitHubRoutineCatalog.REPOSITORY
+                    + "/issues/" + entry.issueNumber));
+            contents.add(Box.createVerticalStrut(5));
+            contents.add(actions);
+            if (loadedMarketplacePreviews.contains(key))
+            {
+                JPanel folders = createVerticalPanel();
+                folders.setBorder(BorderFactory.createEmptyBorder(6, 6, 0, 6));
+                addImportedFolder(folders, entry.preview, false, true, refreshView);
+                addImportedFolder(folders, entry.preview, true, true, refreshView);
+                contents.add(folders);
+            }
+            else
+            {
+                contents.add(subheading("Loading preview…"));
+            }
+        }
+        sections.add(card);
+        sections.add(Box.createVerticalStrut(5));
     }
 
     private void addImportSections(JPanel sections, List<SavedImport> imports)
@@ -336,6 +600,20 @@ public class RoutinePanel extends PluginPanel
 
     private void addImportSection(JPanel sections, String title, List<SavedImport> imports)
     {
+        JPanel sectionView = createVerticalPanel();
+        renderImportSection(sectionView, title, imports);
+        sections.add(sectionView);
+    }
+
+    private void renderImportSection(JPanel sections, String title, List<SavedImport> imports)
+    {
+        Runnable refreshView = () ->
+        {
+            sections.removeAll();
+            renderImportSection(sections, title, imports);
+            sections.revalidate();
+            sections.repaint();
+        };
         boolean isExpanded = expandedImportSections.contains(title);
         SidebarButton heading = new SidebarButton(title + " (" + imports.size() + ")",
             isExpanded ? SidebarIcon.Symbol.COLLAPSE : SidebarIcon.Symbol.EXPAND, BUTTON_BACKGROUND, TEXT);
@@ -353,7 +631,7 @@ public class RoutinePanel extends PluginPanel
             {
                 expandedImportSections.add(title);
             }
-            refresh(false, lastGuide, lastRoutines);
+            refreshView.run();
         });
         sections.add(heading);
         sections.add(Box.createVerticalStrut(5));
@@ -367,7 +645,7 @@ public class RoutinePanel extends PluginPanel
             JPanel cardContents = createVerticalPanel();
             String importKey = "import:" + saved.id;
             addImportBrowserToggle(cardContents, importKey, saved.name, () ->
-                plugin.updateImport(saved.id, saved.isFavourite, true, false));
+                plugin.updateImport(saved.id, saved.isFavourite, true, false), refreshView);
             card.add(cardContents, BorderLayout.NORTH);
             if (!expandedImportItems.contains(importKey))
             {
@@ -393,8 +671,8 @@ public class RoutinePanel extends PluginPanel
             cardContents.add(actions);
             JPanel contents = createVerticalPanel();
             contents.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
-            addImportedFolder(contents, saved, false);
-            addImportedFolder(contents, saved, true);
+            addImportedFolder(contents, saved, false, false, refreshView);
+            addImportedFolder(contents, saved, true, false, refreshView);
             cardContents.add(Box.createVerticalStrut(6));
             cardContents.add(contents);
             sections.add(card);
@@ -402,7 +680,7 @@ public class RoutinePanel extends PluginPanel
         }
     }
 
-    private void addImportBrowserToggle(JPanel parent, String key, String name, Runnable onExpand)
+    private void addImportBrowserToggle(JPanel parent, String key, String name, Runnable onExpand, Runnable refreshView)
     {
         boolean isExpanded = expandedImportItems.contains(key);
         SidebarButton button = new SidebarButton(name, isExpanded ? SidebarIcon.Symbol.COLLAPSE : SidebarIcon.Symbol.EXPAND,
@@ -424,7 +702,7 @@ public class RoutinePanel extends PluginPanel
                 expandedImportItems.add(key);
                 onExpand.run();
             }
-            refresh(false, lastGuide, lastRoutines);
+            refreshView.run();
         });
         parent.add(button);
         parent.add(Box.createVerticalStrut(4));
@@ -442,13 +720,13 @@ public class RoutinePanel extends PluginPanel
         };
     }
 
-    private void addImportedFolder(JPanel parent, SavedImport saved, boolean isSubroutine)
+    private void addImportedFolder(JPanel parent, SavedImport saved, boolean isSubroutine, boolean isReadOnly, Runnable refreshView)
     {
         List<Routine> routines = saved.routines.stream().filter(routine -> routine.isSubroutine == isSubroutine)
             .collect(java.util.stream.Collectors.toList());
         String folderKey = saved.id + ":folder:" + isSubroutine;
         addImportBrowserToggle(parent, folderKey, (isSubroutine ? "Subroutines" : "Routines") + " (" + routines.size() + ")",
-            () -> {});
+            () -> {}, refreshView);
         if (!expandedImportItems.contains(folderKey))
         {
             return;
@@ -460,7 +738,7 @@ public class RoutinePanel extends PluginPanel
             String routineKey = saved.id + ":routine:" + routine.id;
             JPanel routineCard = createExpandableImportCard();
             JPanel routineContents = createVerticalPanel();
-            routineContents.add(createImportedRoutineTitle(routine, routineKey));
+            routineContents.add(createImportedRoutineTitle(routine, routineKey, refreshView));
             routineCard.add(routineContents, BorderLayout.NORTH);
             entries.add(routineCard);
             entries.add(Box.createVerticalStrut(5));
@@ -470,20 +748,23 @@ public class RoutinePanel extends PluginPanel
             }
             JPanel details = createVerticalPanel();
             details.add(Box.createVerticalStrut(6));
-            JPanel actions = new JPanel(new GridLayout(1, 2, 2, 0));
-            actions.setOpaque(false);
-            addIconButton(actions, SidebarIcon.Symbol.PLAY, "Play imported routine", GOLD,
-                () -> plugin.startImportPreview(saved, routine));
-            addIconButton(actions, SidebarIcon.Symbol.DELETE, "Delete imported routine", DANGER, () ->
+            if (!isReadOnly)
             {
-                if (JOptionPane.showConfirmDialog(this, "Remove this entry from the import?", "Delete entry",
-                    JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION)
+                JPanel actions = new JPanel(new GridLayout(1, 2, 2, 0));
+                actions.setOpaque(false);
+                addIconButton(actions, SidebarIcon.Symbol.PLAY, "Play imported routine", GOLD,
+                    () -> plugin.startImportPreview(saved, routine));
+                addIconButton(actions, SidebarIcon.Symbol.DELETE, "Delete imported routine", DANGER, () ->
                 {
-                    plugin.deleteImportedRoutine(saved.id, routine.id);
-                }
-            });
-            details.add(actions);
-            details.add(Box.createVerticalStrut(6));
+                    if (JOptionPane.showConfirmDialog(this, "Remove this entry from the import?", "Delete entry",
+                        JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION)
+                    {
+                        plugin.deleteImportedRoutine(saved.id, routine.id);
+                    }
+                });
+                details.add(actions);
+                details.add(Box.createVerticalStrut(6));
+            }
             JPanel steps = createVerticalPanel();
             steps.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
             for (int index = 0; index < routine.steps.size(); index++)
@@ -497,7 +778,7 @@ public class RoutinePanel extends PluginPanel
         parent.add(entries);
     }
 
-    private JPanel createImportedRoutineTitle(Routine routine, String routineKey)
+    private JPanel createImportedRoutineTitle(Routine routine, String routineKey, Runnable refreshView)
     {
         boolean isExpanded = expandedImportItems.contains(routineKey);
         SidebarButton toggle = new SidebarButton("", null, BUTTON_BACKGROUND, TEXT);
@@ -521,7 +802,7 @@ public class RoutinePanel extends PluginPanel
             {
                 expandedImportItems.add(routineKey);
             }
-            refresh(false, lastGuide, lastRoutines);
+            refreshView.run();
         });
         JLabel count = subheading(routine.steps.size() + (routine.steps.size() == 1 ? " step" : " steps"));
         count.setFont(count.getFont().deriveFont(java.awt.Font.BOLD, 16f));
@@ -881,6 +1162,13 @@ public class RoutinePanel extends PluginPanel
 
     private void addRoutineSection(JPanel sections, RoutineSection section, List<Routine> routines)
     {
+        JPanel sectionView = createVerticalPanel();
+        renderRoutineSection(sectionView, section, routines);
+        sections.add(sectionView);
+    }
+
+    private void renderRoutineSection(JPanel sections, RoutineSection section, List<Routine> routines)
+    {
         boolean isExpanded = expandedSections.contains(section);
         SidebarButton heading = new SidebarButton(section.title + " (" + routines.size() + ")",
             isExpanded ? SidebarIcon.Symbol.COLLAPSE : SidebarIcon.Symbol.EXPAND, BUTTON_BACKGROUND, TEXT);
@@ -899,7 +1187,10 @@ public class RoutinePanel extends PluginPanel
             {
                 expandedSections.add(section);
             }
-            refresh(false, lastGuide, lastRoutines);
+            sections.removeAll();
+            renderRoutineSection(sections, section, routines);
+            sections.revalidate();
+            sections.repaint();
         });
         sections.add(heading);
         sections.add(Box.createVerticalStrut(5));
