@@ -21,4 +21,15 @@ public class SceneLabelsTest
         step.option = "Pickpocket";
         assertEquals("Pickpocket Shop keeper", SceneLabels.actionText(step));
     }
+
+    @Test
+    public void groundPickupInstructionNamesTheItem()
+    {
+        RoutineStep step = new RoutineStep();
+        step.type = StepType.GROUND_ITEM;
+        step.option = "Take";
+        step.target = "Big bones";
+
+        assertEquals("Take Big bones", SceneLabels.actionText(step));
+    }
 }

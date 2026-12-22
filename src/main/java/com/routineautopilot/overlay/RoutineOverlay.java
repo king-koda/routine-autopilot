@@ -120,10 +120,23 @@ public class RoutineOverlay extends Overlay
             drawKillTargets(graphics, currentStep);
             return null;
         }
+        if (currentStep != null && currentStep.type == StepType.GROUND_ITEM)
+        {
+            // Ground drops can appear anywhere. Guide the action without routing to an old tile.
+            drawPlayerLabel(graphics, currentStep);
+            return null;
+        }
         NPC npc = route.interaction != null && route.interaction.type == StepType.NPC
             ? findNpc(route.interaction) : null;
-        drawRoute(graphics, route, npc);
-        drawInteraction(graphics, route.interaction, npc);
+        boolean isGroundInteraction = route.interaction != null && route.interaction.type == StepType.GROUND_ITEM;
+        if (!isGroundInteraction || !route.destinations.isEmpty())
+        {
+            drawRoute(graphics, route, npc);
+        }
+        if (!isGroundInteraction)
+        {
+            drawInteraction(graphics, route.interaction, npc);
+        }
         WorldPoint interactionLocation = npc != null ? npc.getWorldLocation()
             : route.interaction != null && route.interaction.type == StepType.OBJECT && route.interaction.location != null
                 ? route.interaction.location.toWorldPoint() : null;
