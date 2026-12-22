@@ -15,13 +15,13 @@ import javax.swing.BorderFactory;
 
 class LoopRangeColumn extends SidebarColumn
 {
-    private static final int LANE_WIDTH = 34;
-    private static final Color LINE_COLOR = new Color(145, 218, 159);
-    private static final Color BADGE_BACKGROUND = new Color(38, 66, 49);
+    private static final int LANE_SPACING = 6;
+    private static final Color LINE_COLOR = new Color(240, 190, 80);
+    private static final Color BADGE_BACKGROUND = new Color(49, 47, 43);
 
     private final List<LoopRange> ranges;
     private final Map<Integer, Component> rows = new HashMap<>();
-    private final int gutterWidth;
+    private final int outlinePadding;
     private final LoopRange preview;
 
     LoopRangeColumn(List<RoutineStep> steps, LoopRange preview)
@@ -29,8 +29,9 @@ class LoopRangeColumn extends SidebarColumn
         this.preview = preview;
         ranges = findRanges(steps, preview);
         int lanes = ranges.stream().mapToInt(range -> range.lane + 1).max().orElse(0);
-        gutterWidth = lanes == 0 ? 0 : lanes * LANE_WIDTH + 4;
-        setBorder(BorderFactory.createEmptyBorder(0, gutterWidth, 0, 0));
+        outlinePadding = lanes == 0 ? 0 : lanes * LANE_SPACING + 7;
+        setBorder(BorderFactory.createEmptyBorder(lanes == 0 ? 0 : 12, outlinePadding,
+            lanes == 0 ? 0 : 8, outlinePadding));
     }
 
     void updatePreviewIterations(int iterations)
@@ -106,7 +107,7 @@ class LoopRangeColumn extends SidebarColumn
     protected void paintChildren(Graphics graphics)
     {
         super.paintChildren(graphics);
-        if (gutterWidth == 0)
+        if (outlinePadding == 0)
         {
             return;
         }
@@ -127,36 +128,31 @@ class LoopRangeColumn extends SidebarColumn
         {
             return;
         }
-        int top = first == null ? 3 : first.getY() + first.getHeight() / 2;
-        int bottom = last.getY() + last.getHeight() / 2;
+        int top = first == null ? 3 : Math.max(3, first.getY() - 3 - range.lane * 3);
+        int bottom = last.getY() + last.getHeight() + 3 + range.lane * 3;
         if (bottom <= top)
         {
             return;
         }
-        int x = range.lane * LANE_WIDTH + LANE_WIDTH / 2;
+        int inset = 4 + range.lane * LANE_SPACING;
+        int right = getWidth() - inset - 1;
         drawing.setColor(LINE_COLOR);
-        drawing.drawLine(x, bottom, gutterWidth - 2, bottom);
-        drawing.drawLine(x, top, x, bottom);
-        if (first == null)
-        {
-            drawing.drawLine(x - 4, top + 5, x, top);
-            drawing.drawLine(x, top, x + 4, top + 5);
-        }
-        else
-        {
-            drawing.drawLine(x, top, gutterWidth - 2, top);
-            drawing.drawLine(gutterWidth - 7, top - 4, gutterWidth - 2, top);
-            drawing.drawLine(gutterWidth - 7, top + 4, gutterWidth - 2, top);
-        }
-        String count = range.displayIterations == 0 ? "∞" : "×" + range.displayIterations;
-        int width = drawing.getFontMetrics().stringWidth(count) + 6;
+        drawing.setStroke(new java.awt.BasicStroke(1.6f));
+        drawing.drawRoundRect(inset, top, right - inset, bottom - top, 12, 12);
+
+        // The arrow points back up towards the first step of the range.
+        int arrowY = top + 9;
+        drawing.drawLine(inset, arrowY, inset - 3, arrowY + 5);
+        drawing.drawLine(inset, arrowY, inset + 3, arrowY + 5);
+
+        String count = range.displayIterations == 0 ? "∞" : "x" + range.displayIterations;
+        int width = drawing.getFontMetrics().stringWidth(count) + 10;
         int height = drawing.getFontMetrics().getHeight() + 2;
-        int badgeX = Math.max(0, x - width / 2);
-        int badgeY = (top + bottom - height) / 2;
+        int badgeX = (inset + right - width) / 2;
+        int badgeY = top - height / 2;
         drawing.setColor(BADGE_BACKGROUND);
         drawing.fillRoundRect(badgeX, badgeY, width, height, 8, 8);
         drawing.setColor(LINE_COLOR);
-        drawing.drawRoundRect(badgeX, badgeY, width, height, 8, 8);
-        drawing.drawString(count, badgeX + 3, badgeY + drawing.getFontMetrics().getAscent() + 1);
+        drawing.drawString(count, badgeX + 5, badgeY + drawing.getFontMetrics().getAscent() + 1);
     }
 }
