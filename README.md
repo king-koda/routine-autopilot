@@ -17,6 +17,10 @@ RuneScape is rich in knowledge, but much of it is scattered across guides, video
 
 Quest Helper provides guided instructions for curated quests and does not offer in-game routine recording. Routine Autopilot brings a similar visual approach to player-created sequences, such as herb runs and bank trips, with an in-game recording and editing flow.
 
+If you have wanted Quest Helper-style guidance for a routine of your own, you can now create it directly in game. You can design, test and personalise your own flow without waiting for a developer or content creator to publish a separate plugin. Whether you prefer a particular route, supply list or order of actions, your routine can reflect how you like to play.
+
+Feature requests are welcome. Routine Autopilot will continue to grow as players discover new ways to use it and share what would make their routines easier to create and follow.
+
 ## Using Routine Autopilot in game
 
 ### Open the plugin
@@ -44,7 +48,6 @@ Click play on a routine card to follow and edit it in the same view. Select a st
 After recording an **Attack** NPC step, select it and click the sword icon for **Convert attack to kill step**. Choose the kill count or use the remaining Slayer task count. The target and any step condition are retained. Edit a kill step with the pencil icon, or use **Select NPC** to choose its target in the game.
 
 Use the star to favourite routines. The landing page also groups recent and frequently used routines. Under **Saved Routines** or **Saved Subroutines**, you can create categories, choose icons and drag entries to organise them. New categories belong to the section where you create them. Existing categories remain available in both sections. Category names and icons are individually optional. Choose at least one.
-
 
 ### Conditions, waits and reusable subroutines
 
@@ -101,8 +104,6 @@ Visible location tiles are outlined in the scene.
 Shared routines retain their conditions with suggestions disabled on import, so you can review
 and enable them yourself. The **Suggest matching routines** setting controls these prompts globally.
 
-
-
 ### Import and share
 
 Use the import icon to paste a shared code. The export controls let you share individual routines, selected routines or a category. The **Routine Marketplace Browser** can also import community submissions. See the sharing section below for setup and privacy details.
@@ -113,9 +114,13 @@ Use the export icon to copy a routine code. You can also export multiple routine
 
 ### Routine Marketplace Browser
 
+The marketplace brings player-created guides together in one place. Discover how other players approach an activity, borrow a route that suits your account, and personalise it after importing. Sharing your own routines helps the community learn from practical experience and refine approaches over time. The library uses GitHub Issues to host submissions and votes, so it needs no separate marketplace server.
+
 Open **Routine Marketplace Browser** from the landing page. On first use, accept the GitHub connection prompt and enter the community repository as `owner/repository`. Browse popular or recent submissions, search and filter by activity or requirements, then import a selected code.
 
 Use **View on GitHub** to read the discussion or vote. GitHub receives your connection IP address and search terms when the browser connects. Routine Autopilot does not collect or publish IP addresses or require GitHub credentials.
+
+To contribute, export a routine, selected routines or a category from the plugin. Open the community repository on GitHub and choose **Share a routine** when creating an issue. Describe the activity, requirements and useful notes, then paste the exported code into the template. Submissions labelled `routine-share` appear in the browser. Players can react with 👍 to help useful guides rise in the popular list. You can also use the issue discussion to suggest improvements or explain variations.
 
 ## Guidance and limitations
 
@@ -130,7 +135,6 @@ The plugin displays guidance and observes your actions. It does not click, move 
 The root package contains the RuneLite plugin and configuration. Feature packages contain the model, recording, playback, conditions, interactions, routing, overlays, sidebar UI, sharing, Slayer support and external integrations. Tests follow the corresponding feature packages.
 
 ### Build and launch
-
 
 Use `./gradlew run` or `./gradlew runClient` to launch the development client. Add `-PdebugClient` for debug logging. Gradle stays on the run task until you close RuneLite.
 Launching again replaces the previous development client from the same checkout. Other RuneLite installations are left alone.
@@ -157,7 +161,6 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 ```
 
 If Java 21 is unavailable, Java 11 still works with a Gradle deprecation warning.
-
 
 ### Community repository setup
 
