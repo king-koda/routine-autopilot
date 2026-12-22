@@ -72,9 +72,9 @@ Jumping to an End IF immediately continues to the next step, including past cons
 Teleport confirmation accepts a detected landing within 20 tiles of the recorded landing tile on the same plane. Older recordings without a landing tile confirm a detected teleport movement independently of the next walking route. Repeated casts do not reset the pending confirmation.
 
 Click a step to select it. Double click it during playback to jump there, or use **Jump to step**. Selecting or editing a step leaves playback on its current step.
-If teleport playback gets stuck, enable **Teleport diagnostics** in the plugin settings and check the RuneLite log for the teleport click and landing checks. Disable it after troubleshooting.
+If teleport playback gets stuck, enable **Diagnostics → Teleport diagnostics** in the plugin settings and check the RuneLite log for the teleport click and landing checks. Disable it after troubleshooting.
 
-For lag troubleshooting, enable **Performance diagnostics** in the plugin settings. Reproduce the issue and look for `RoutineAutopilotPlugin` messages in the RuneLite log. Slow sidebar refreshes, saved routine loading, playback header and step-list construction, step-list layout, scene overlays, route calculations and game ticks are reported at most once every five seconds per operation. Turn it off after testing.
+For lag troubleshooting, enable **Diagnostics → Performance diagnostics** in the plugin settings. Reproduce the issue and look for `RoutineAutopilotPlugin` messages in the RuneLite log. Slow sidebar refreshes, saved routine loading, playback header and step-list construction, step-list layout, scene overlays, route calculations and game ticks are reported at most once every five seconds per operation. Turn it off after testing.
 
 
 Drag steps in the playback view to reorder them. Browse favourite, recent, most used and saved subroutines under **Subroutines**. Use **Copy to subroutines** in playback to immediately create an uncategorised copy with the same name. The original remains in Saved Routines and can be edited independently. To copy only part of any routine or subroutine, open it in playback and select the **Extract steps as a subroutine** scissors button. You can also choose **Extract Subroutine from Routine** from the landing page and select a source. Click the first and last steps to copy and review the **START** and **END** badges and highlighted range. Click again to begin a new selection, or save after selecting one step. Optionally choose a category, select **Extract**, then enter the subroutine name. The original stays unchanged. Choose **Add Step(s) After → Insert Subroutine** to open the inline picker. Search names or filter by category, select a subroutine, and choose **Link Subroutine** to use its current saved steps whenever the link is entered. Choose **Copy Steps** for an independent copy, including any nested subroutines.
@@ -95,7 +95,7 @@ In playback, use the **Auto-trigger** section to choose **Never**,
 **On first recorded action** or **On condition**. On first recorded action is the default for new routines.
 Selecting On condition opens the starting IF editor. Save valid checks to place the IF around the routine,
 or cancel to keep the previous setting and steps. An existing starting IF is reused.
-The **Default auto-trigger** setting controls new routines. Choosing Condition there opens
+Under **Auto-trigger** in the plugin settings, the **Default auto-trigger** setting controls new routines. Choosing Condition there opens
 the editor when you first play a new routine.
 Suggestions offer a choice to start or dismiss the routine. They pause during recording and playback.
 When the first recorded action triggered the suggestion, playback retains its confirmation state and

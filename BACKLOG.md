@@ -11,7 +11,7 @@
 
 ## Configuration
 
-- [ ] Organise RuneLite settings into feature or activity groups.
+- [x] Organise RuneLite settings into feature groups.
 - [ ] Add a Slayer option to hide repeated Attack labels while retaining target highlights and the current instruction.
 - [ ] Review other overlays for useful visibility settings, preserving existing defaults.
 - [ ] Test the settings and update the player guide.
