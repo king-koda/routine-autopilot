@@ -166,17 +166,17 @@ public class RoutineOverlay extends Overlay
                 continue;
             }
             WorldPoint location = step.location.toWorldPoint();
-            if (location.getPlane() != player.getPlane() || location.distanceTo(player) > 32)
+            if (location.getPlane() != player.getPlane())
             {
                 previousLocation = null;
                 continue;
             }
-            if (previousLocation != null && previousLocation.distanceTo(location) <= 32)
+            if (previousLocation != null)
             {
                 drawSegment(graphics, previousLocation, location);
             }
             previousLocation = location;
-            if (step == recent)
+            if (step == recent || LocalPoint.fromWorld(client, location) == null)
             {
                 continue;
             }
