@@ -3,6 +3,7 @@ package com.routineautopilot.ui;
 import com.routineautopilot.model.RoutineStep;
 import com.routineautopilot.model.StepType;
 import java.awt.Color;
+import java.awt.BasicStroke;
 import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -15,13 +16,15 @@ import javax.swing.BorderFactory;
 
 class LoopRangeColumn extends SidebarColumn
 {
-    private static final int LANE_SPACING = 6;
-    private static final Color LINE_COLOR = new Color(240, 190, 80);
+    private static final int LANE_SPACING = 29;
+    private static final Color[] LINE_COLORS = {
+        new Color(240, 190, 80), new Color(109, 190, 205), new Color(177, 145, 218)
+    };
     private static final Color BADGE_BACKGROUND = new Color(49, 47, 43);
 
     private final List<LoopRange> ranges;
     private final Map<Integer, Component> rows = new HashMap<>();
-    private final int outlinePadding;
+    private final int railPadding;
     private final LoopRange preview;
 
     LoopRangeColumn(List<RoutineStep> steps, LoopRange preview)
@@ -29,9 +32,8 @@ class LoopRangeColumn extends SidebarColumn
         this.preview = preview;
         ranges = findRanges(steps, preview);
         int lanes = ranges.stream().mapToInt(range -> range.lane + 1).max().orElse(0);
-        outlinePadding = lanes == 0 ? 0 : lanes * LANE_SPACING + 7;
-        setBorder(BorderFactory.createEmptyBorder(lanes == 0 ? 0 : 12, outlinePadding,
-            lanes == 0 ? 0 : 8, outlinePadding));
+        railPadding = lanes == 0 ? 0 : lanes * LANE_SPACING + 2;
+        setBorder(BorderFactory.createEmptyBorder(0, railPadding, 0, 0));
     }
 
     void updatePreviewIterations(int iterations)
@@ -107,7 +109,7 @@ class LoopRangeColumn extends SidebarColumn
     protected void paintChildren(Graphics graphics)
     {
         super.paintChildren(graphics);
-        if (outlinePadding == 0)
+        if (railPadding == 0)
         {
             return;
         }
@@ -122,45 +124,49 @@ class LoopRangeColumn extends SidebarColumn
 
     private void drawRange(Graphics2D drawing, LoopRange range)
     {
-        Component first = rows.get(range.start);
-        Component last = rows.get(range.end);
-        if (last == null && range != preview)
+        Component first = null;
+        Component last = null;
+        for (int index = range.start; index <= range.end; index++)
         {
-            // Saved loop markers are represented by the outline instead of a separate card.
-            for (int index = range.end - 1; index >= range.start && last == null; index--)
+            Component row = rows.get(index);
+            if (row != null)
             {
-                last = rows.get(index);
+                if (first == null)
+                {
+                    first = row;
+                }
+                last = row;
             }
         }
-        if (last == null)
+        if (first == null || last == null)
         {
             return;
         }
-        int top = first == null ? 3 : Math.max(3, first.getY() - 3 - range.lane * 3);
-        int bottom = last.getY() + last.getHeight() + 3 + range.lane * 3;
+        int top = first.getY() + 7;
+        int bottom = last.getY() + last.getHeight() - 7;
         if (bottom <= top)
         {
             return;
         }
-        int inset = 4 + range.lane * LANE_SPACING;
-        int right = getWidth() - inset - 1;
-        drawing.setColor(LINE_COLOR);
-        drawing.setStroke(new java.awt.BasicStroke(1.6f));
-        drawing.drawRoundRect(inset, top, right - inset, bottom - top, 12, 12);
+        int railX = railPadding - 15 - range.lane * LANE_SPACING;
+        Color lineColor = LINE_COLORS[range.lane % LINE_COLORS.length];
+        drawing.setColor(lineColor);
+        drawing.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        drawing.drawLine(railX, top, railX, bottom);
+        drawing.drawLine(railX, bottom, railX + 5, bottom);
+        // The arrow points back toward the start of the loop.
+        drawing.drawLine(railX, top, railX - 4, top + 5);
+        drawing.drawLine(railX, top, railX + 4, top + 5);
 
-        // The arrow points back up towards the first step of the range.
-        int arrowY = top + 9;
-        drawing.drawLine(inset, arrowY, inset - 3, arrowY + 5);
-        drawing.drawLine(inset, arrowY, inset + 3, arrowY + 5);
-
-        String count = range.displayIterations == 0 ? "∞" : "x" + range.displayIterations;
-        int width = drawing.getFontMetrics().stringWidth(count) + 10;
+        String count = range.displayIterations == 0 ? "∞" : "×" + range.displayIterations;
+        int width = Math.min(LANE_SPACING - 2, drawing.getFontMetrics().stringWidth(count) + 6);
         int height = drawing.getFontMetrics().getHeight() + 2;
-        int badgeX = (inset + right - width) / 2;
-        int badgeY = top - height / 2;
+        int badgeX = railX - width / 2;
+        int badgeY = (top + bottom - height) / 2;
         drawing.setColor(BADGE_BACKGROUND);
         drawing.fillRoundRect(badgeX, badgeY, width, height, 8, 8);
-        drawing.setColor(LINE_COLOR);
-        drawing.drawString(count, badgeX + 5, badgeY + drawing.getFontMetrics().getAscent() + 1);
+        drawing.setColor(lineColor);
+        drawing.drawString(count, railX - drawing.getFontMetrics().stringWidth(count) / 2,
+            badgeY + drawing.getFontMetrics().getAscent() + 1);
     }
 }
