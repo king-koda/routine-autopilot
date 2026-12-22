@@ -106,6 +106,8 @@ public class RoutinePanel extends PluginPanel
     private javax.swing.JComboBox<RoutineCategory> extractionCategory;
     private SidebarButton extractionSaveButton;
     private int selectedPlaybackIndex = -1;
+    private int selectedImportPreviewIndex = -1;
+    private Routine displayedImportPreviewRoutine;
     private final java.util.Map<Integer, SidebarCard> visibleStepCards = new java.util.HashMap<>();
     private RoutineGuide lastGuide;
     private List<Routine> lastRoutines;
@@ -466,6 +468,11 @@ public class RoutinePanel extends PluginPanel
     private void showImportPlayback(RoutineGuide guide)
     {
         Routine routine = guide.getRoutine();
+        if (displayedImportPreviewRoutine != routine)
+        {
+            displayedImportPreviewRoutine = routine;
+            selectedImportPreviewIndex = -1;
+        }
         JPanel header = createVerticalPanel();
         JLabel title = heading(routine.name);
         title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD, 20f));
@@ -483,18 +490,36 @@ public class RoutinePanel extends PluginPanel
         add(header, BorderLayout.NORTH);
 
         JPanel steps = createVerticalPanel();
+        List<SidebarCard> previewRows = new java.util.ArrayList<>();
         JPanel currentRow = null;
         for (int index = 0; index < routine.steps.size(); index++)
         {
             boolean isCurrent = index == guide.getStepIndex();
-            JPanel row = createStepCard(routine.steps.get(index), index, isCurrent);
+            SidebarCard row = (SidebarCard) createStepCard(routine.steps.get(index), index, isCurrent);
+            previewRows.add(row);
+            row.setSelected(index == selectedImportPreviewIndex, isCurrent ? CURRENT_ACCENT : GOLD);
             int stepIndex = index;
             java.awt.event.MouseAdapter jump = new java.awt.event.MouseAdapter()
             {
                 @Override
                 public void mouseClicked(java.awt.event.MouseEvent event)
                 {
-                    plugin.jumpToStep(routine, stepIndex);
+                    if (!javax.swing.SwingUtilities.isLeftMouseButton(event))
+                    {
+                        return;
+                    }
+                    selectedImportPreviewIndex = stepIndex;
+                    for (int rowIndex = 0; rowIndex < previewRows.size(); rowIndex++)
+                    {
+                        SidebarCard previewRow = previewRows.get(rowIndex);
+                        previewRow.setSelected(rowIndex == stepIndex,
+                            rowIndex == guide.getStepIndex() ? CURRENT_ACCENT : GOLD);
+                        previewRow.repaint();
+                    }
+                    if (event.getClickCount() == 2)
+                    {
+                        plugin.jumpToStep(routine, stepIndex);
+                    }
                 }
             };
             row.addMouseListener(jump);
@@ -1408,7 +1433,7 @@ public class RoutinePanel extends PluginPanel
                     selectLoopRangeEnd(routine, index);
                     return;
                 }
-                selectPlaybackCard(routine, index);
+                handlePlaybackCardClick(routine, index, event);
             }
         };
         row.addMouseListener(selection);
@@ -1577,7 +1602,7 @@ public class RoutinePanel extends PluginPanel
                     }
                     if (isPlayback)
                     {
-                        selectPlaybackCard(routine, stepIndex);
+                        handlePlaybackCardClick(routine, stepIndex, event);
                     }
                 }
             };
@@ -1688,6 +1713,26 @@ public class RoutinePanel extends PluginPanel
             controls.add(createStepActions(routine, index, true, true));
         }
         return controls;
+    }
+
+    private void handlePlaybackCardClick(Routine routine, int index, java.awt.event.MouseEvent event)
+    {
+        if (!javax.swing.SwingUtilities.isLeftMouseButton(event))
+        {
+            return;
+        }
+        selectPlaybackCard(routine, index);
+        if (event.getClickCount() != 2 || selectedPlaybackIndex != index || conditionEditingStep != null
+            || plugin.isRecordingDraft(routine) || lastGuide.getRoutine() != routine)
+        {
+            return;
+        }
+        if (waitEditor != null && !waitEditor.finishConditionIfValid())
+        {
+            return;
+        }
+        shouldPreserveScrollOnJump = true;
+        plugin.jumpToStep(routine, index);
     }
 
     private void selectPlaybackCard(Routine routine, int index)
