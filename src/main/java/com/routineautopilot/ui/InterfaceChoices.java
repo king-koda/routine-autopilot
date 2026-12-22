@@ -1,14 +1,14 @@
 package com.routineautopilot.ui;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
-import net.runelite.api.gameval.InterfaceID;
 
 final class InterfaceChoices
 {
@@ -35,25 +35,28 @@ final class InterfaceChoices
     private static List<Choice> loadInterfaces()
     {
         List<Choice> choices = new ArrayList<>();
-        Set<Integer> interfaceIds = new HashSet<>();
-        for (Field field : InterfaceID.class.getFields())
+        // Snapshot of the top-level InterfaceID names in RuneLite 1.13.10.
+        try (InputStream stream = InterfaceChoices.class.getResourceAsStream("interfaces.txt"))
         {
-            if (field.getType() != int.class || !Modifier.isStatic(field.getModifiers()))
+            if (stream == null)
             {
-                continue;
+                throw new IllegalStateException("Interface choices resource is missing");
             }
-            try
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8)))
             {
-                int id = field.getInt(null);
-                if (interfaceIds.add(id))
+                String line;
+                while ((line = reader.readLine()) != null)
                 {
-                    choices.add(new Choice(id, readableName(field.getName())));
+                    int separator = line.indexOf(' ');
+                    int id = Integer.parseInt(line.substring(0, separator));
+                    String name = line.substring(separator + 1);
+                    choices.add(new Choice(id, readableName(name)));
                 }
             }
-            catch (IllegalAccessException exception)
-            {
-                throw new IllegalStateException("Cannot read RuneLite interface names", exception);
-            }
+        }
+        catch (IOException exception)
+        {
+            throw new IllegalStateException("Cannot read interface choices", exception);
         }
         choices.sort(Comparator.comparing(choice -> choice.name));
         return List.copyOf(choices);
