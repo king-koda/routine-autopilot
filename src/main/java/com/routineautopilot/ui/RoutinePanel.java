@@ -363,10 +363,12 @@ public class RoutinePanel extends PluginPanel
         }
         for (SavedImport saved : imports)
         {
-            JPanel card = createVerticalPanel();
+            JPanel card = createExpandableImportCard();
+            JPanel cardContents = createVerticalPanel();
             String importKey = "import:" + saved.id;
-            addImportBrowserToggle(card, importKey, saved.name, () ->
+            addImportBrowserToggle(cardContents, importKey, saved.name, () ->
                 plugin.updateImport(saved.id, saved.isFavourite, true, false));
+            card.add(cardContents, BorderLayout.NORTH);
             if (!expandedImportItems.contains(importKey))
             {
                 sections.add(card);
@@ -387,12 +389,13 @@ public class RoutinePanel extends PluginPanel
                         plugin.updateImport(saved.id, false, false, true);
                     }
                 });
-            card.add(actions);
+            cardContents.add(actions);
             JPanel contents = createVerticalPanel();
             contents.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
             addImportedFolder(contents, saved, false);
             addImportedFolder(contents, saved, true);
-            card.add(contents);
+            cardContents.add(Box.createVerticalStrut(6));
+            cardContents.add(contents);
             sections.add(card);
             sections.add(Box.createVerticalStrut(5));
         }
@@ -402,10 +405,11 @@ public class RoutinePanel extends PluginPanel
     {
         boolean isExpanded = expandedImportItems.contains(key);
         SidebarButton button = new SidebarButton(name, isExpanded ? SidebarIcon.Symbol.COLLAPSE : SidebarIcon.Symbol.EXPAND,
-            BUTTON_BACKGROUND, TEXT);
+            CARD_BACKGROUND, TEXT);
         button.setToolTipText(isExpanded ? "Collapse " + name : "Expand " + name);
         button.setHorizontalAlignment(JButton.LEFT);
         button.setFont(button.getFont().deriveFont(java.awt.Font.BOLD, 16f));
+        button.setBorder(BorderFactory.createEmptyBorder(4, 5, 4, 5));
         button.setAlignmentX(LEFT_ALIGNMENT);
         button.setMaximumSize(new Dimension(Integer.MAX_VALUE, button.getPreferredSize().height));
         button.addActionListener(event ->
@@ -425,6 +429,18 @@ public class RoutinePanel extends PluginPanel
         parent.add(Box.createVerticalStrut(4));
     }
 
+    private JPanel createExpandableImportCard()
+    {
+        return new SidebarCard(new BorderLayout(3, 5), CARD_BACKGROUND, CARD_BORDER)
+        {
+            @Override
+            public Dimension getMaximumSize()
+            {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+        };
+    }
+
     private void addImportedFolder(JPanel parent, SavedImport saved, boolean isSubroutine)
     {
         List<Routine> routines = saved.routines.stream().filter(routine -> routine.isSubroutine == isSubroutine)
@@ -441,7 +457,13 @@ public class RoutinePanel extends PluginPanel
         for (Routine routine : routines)
         {
             String routineKey = saved.id + ":routine:" + routine.id;
-            addImportBrowserToggle(entries, routineKey, routine.name + " (" + routine.steps.size() + " steps)", () -> {});
+            JPanel routineCard = createExpandableImportCard();
+            JPanel routineContents = createVerticalPanel();
+            addImportBrowserToggle(routineContents, routineKey, routine.name, () -> {});
+            routineContents.add(subheading(routine.steps.size() + (routine.steps.size() == 1 ? " step" : " steps")));
+            routineCard.add(routineContents, BorderLayout.NORTH);
+            entries.add(routineCard);
+            entries.add(Box.createVerticalStrut(5));
             if (!expandedImportItems.contains(routineKey))
             {
                 continue;
@@ -466,7 +488,7 @@ public class RoutinePanel extends PluginPanel
                 details.add(createStepCard(routine.steps.get(index), index, false));
                 details.add(Box.createVerticalStrut(3));
             }
-            entries.add(details);
+            routineContents.add(details);
         }
         parent.add(entries);
     }
