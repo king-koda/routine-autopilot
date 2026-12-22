@@ -128,7 +128,7 @@ Use the export icon to copy a routine code. You can also export multiple routine
 
 The marketplace brings player-created guides together in one place. Discover how other players approach an activity, borrow a route that suits your account, and personalise it after importing. Sharing your own routines helps the community learn from practical experience and refine approaches over time. The library uses GitHub Issues to host submissions and votes, so it needs no separate marketplace server.
 
-Open **Routine Marketplace Browser** from the landing page. On first use, accept the GitHub connection prompt and enter the community repository as `owner/repository`. Browse popular or recent submissions, search and filter by activity or requirements, then import a selected code.
+Open **Routine Marketplace Browser** from the landing page. On first use, accept the GitHub connection prompt. The browser searches issues in [king-koda/routine-autopilot](https://github.com/king-koda/routine-autopilot). Browse popular or recent submissions, search and filter by activity or requirements, then import a selected code.
 
 Use **View on GitHub** to read the discussion or vote. GitHub receives your connection IP address and search terms when the browser connects. Routine Autopilot does not collect or publish IP addresses or require GitHub credentials.
 
@@ -176,7 +176,7 @@ If Java 21 is unavailable, Java 11 still works with a Gradle deprecation warning
 
 ### Community repository setup
 
-Maintainers can host a routine library using GitHub Issues. Create the `routine-share` label in the public repository. The included **Share a routine** issue template provides fields for activity, requirements, notes and the exported code.
+The marketplace uses the plugin's GitHub repository. Create the `routine-share` label there. The included **Share a routine** issue template provides fields for activity, requirements, notes and the exported code.
 
 Publish submissions with that label. Players can vote with 👍 and browse the library in the plugin. To view the same ranking on GitHub, use this Issues search
 

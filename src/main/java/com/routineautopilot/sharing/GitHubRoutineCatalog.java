@@ -23,9 +23,9 @@ import okhttp3.Response;
 public @Singleton
 class GitHubRoutineCatalog
 {
+    static final String REPOSITORY = "king-koda/routine-autopilot";
     private static final long CACHE_DURATION_MS = 5 * 60 * 1000;
     private static final int MAX_RESPONSE_BYTES = 8_000_000;
-    private static final Pattern REPOSITORY = Pattern.compile("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}");
     private static final Pattern SHARE_CODE = Pattern.compile("(?m)^\\s*(RA[12]:[A-Za-z0-9+/=]+)\\s*$");
 
     private final OkHttpClient http;
@@ -56,6 +56,7 @@ class GitHubRoutineCatalog
         int number;
         String title;
         String body;
+        String repository_url;
         String updated_at;
         Reactions reactions;
         transient String code;
@@ -83,16 +84,6 @@ class GitHubRoutineCatalog
         }
     }
 
-    static boolean isValidRepository(String repository)
-    {
-        if (repository == null || !REPOSITORY.matcher(repository).matches())
-        {
-            return false;
-        }
-        String name = repository.substring(repository.indexOf('/') + 1);
-        return !name.equals(".") && !name.equals("..");
-    }
-
     static String extractShareCode(String body)
     {
         if (body == null)
@@ -117,7 +108,8 @@ class GitHubRoutineCatalog
         }
         for (Submission submission : response.items)
         {
-            if (submission == null || submission.number <= 0 || submission.title == null)
+            if (submission == null || submission.number <= 0 || submission.title == null
+                || !("https://api.github.com/repos/" + REPOSITORY).equalsIgnoreCase(submission.repository_url))
             {
                 continue;
             }
@@ -157,15 +149,10 @@ class GitHubRoutineCatalog
             .contains(searchText.trim().toLowerCase(java.util.Locale.ROOT));
     }
 
-    void search(String repository, String searchText, String activity, String requirements,
+    void search(String searchText, String activity, String requirements,
         boolean isPopular, boolean forceRefresh, ResultsListener listener)
     {
-        if (!isValidRepository(repository))
-        {
-            listener.onResults(new ArrayList<>(), "Enter a valid GitHub owner/repository.");
-            return;
-        }
-        String query = "repo:" + repository + " is:issue label:routine-share";
+        String query = "repo:" + REPOSITORY + " is:issue label:routine-share";
         for (String term : new String[]{searchText, activity, requirements})
         {
             String words = searchWords(term);

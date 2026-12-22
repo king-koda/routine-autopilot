@@ -30,7 +30,6 @@ public class RoutineMarketplaceBrowser
     private final RoutineAutopilotPlugin plugin;
     private final GitHubRoutineCatalog catalog;
     private final JDialog dialog;
-    private final JTextField repository;
     private final JTextField search = new JTextField(16);
     private final JTextField activity = new JTextField(16);
     private final JTextField requirements = new JTextField(16);
@@ -41,7 +40,6 @@ public class RoutineMarketplaceBrowser
     private final JLabel status = new JLabel(" ");
     private final JButton importButton = new JButton("Import selected");
     private final JButton viewButton = new JButton("View on GitHub");
-    private String loadedRepository;
     private int requestVersion;
 
     public RoutineMarketplaceBrowser(java.awt.Component parent, RoutineAutopilotPlugin plugin, GitHubRoutineCatalog catalog)
@@ -51,7 +49,6 @@ public class RoutineMarketplaceBrowser
         Window owner = SwingUtilities.getWindowAncestor(parent);
         dialog = new JDialog(owner, "Routine Marketplace Browser", Dialog.ModalityType.MODELESS);
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-        repository = new JTextField(plugin.getMarketplaceRepository(), 22);
         buildLayout();
         dialog.setSize(new Dimension(650, 480));
         dialog.setLocationRelativeTo(parent);
@@ -60,27 +57,12 @@ public class RoutineMarketplaceBrowser
     public void open()
     {
         dialog.setVisible(true);
-        if (GitHubRoutineCatalog.isValidRepository(repository.getText().trim()))
-        {
-            loadResults(false);
-        }
-        else
-        {
-            status.setText("Enter a GitHub owner/repository to browse.");
-            repository.requestFocusInWindow();
-        }
+        loadResults(false);
     }
 
     private void buildLayout()
     {
         JPanel filters = new JPanel(new java.awt.GridLayout(0, 1, 0, 4));
-        JPanel repositoryRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        repositoryRow.add(new JLabel("GitHub repository"));
-        repositoryRow.add(repository);
-        JButton load = new JButton("Load");
-        load.addActionListener(event -> loadResults(false));
-        repositoryRow.add(load);
-        filters.add(repositoryRow);
         JPanel searchRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
         searchRow.add(new JLabel("Search"));
         searchRow.add(search);
@@ -137,9 +119,9 @@ public class RoutineMarketplaceBrowser
         viewButton.addActionListener(event ->
         {
             GitHubRoutineCatalog.Submission selected = list.getSelectedValue();
-            if (selected != null && loadedRepository != null)
+            if (selected != null)
             {
-                LinkBrowser.browse("https://github.com/" + loadedRepository + "/issues/" + selected.number);
+                LinkBrowser.browse("https://github.com/" + GitHubRoutineCatalog.REPOSITORY + "/issues/" + selected.number);
             }
         });
         actions.add(viewButton);
@@ -150,24 +132,11 @@ public class RoutineMarketplaceBrowser
 
     private void loadResults(boolean forceRefresh)
     {
-        String selectedRepository = repository.getText().trim();
-        if (!GitHubRoutineCatalog.isValidRepository(selectedRepository))
-        {
-            // Ignore responses from any earlier search and clear its selectable results.
-            requestVersion++;
-            loadedRepository = null;
-            results.clear();
-            showSelection();
-            status.setText("Enter a valid GitHub owner/repository.");
-            return;
-        }
-        plugin.saveMarketplaceRepository(selectedRepository);
-        loadedRepository = selectedRepository;
         int currentRequest = ++requestVersion;
         results.clear();
         showSelection();
         status.setText("Loading public GitHub submissions…");
-        catalog.search(selectedRepository, search.getText(), activity.getText(), requirements.getText(),
+        catalog.search(search.getText(), activity.getText(), requirements.getText(),
             order.getSelectedIndex() == 0, forceRefresh,
             (submissions, error) -> SwingUtilities.invokeLater(() ->
             {

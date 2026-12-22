@@ -407,17 +407,6 @@ public class RoutineAutopilotPlugin extends Plugin
         return store.loadCategories();
     }
 
-    public String getMarketplaceRepository()
-    {
-        String repository = configManager.getConfiguration("routineautopilot", "marketplaceRepository");
-        return repository == null ? "" : repository;
-    }
-
-    public void saveMarketplaceRepository(String repository)
-    {
-        configManager.setConfiguration("routineautopilot", "marketplaceRepository", repository);
-    }
-
     public void openMarketplace(java.awt.Component parent)
     {
         String hasAccepted = configManager.getConfiguration("routineautopilot", "githubMarketplaceConsent");

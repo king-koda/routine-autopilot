@@ -8,12 +8,9 @@ import static org.junit.Assert.*;
 public class GitHubRoutineCatalogTest
 {
     @Test
-    public void acceptsOnlyRepositoryNames()
+    public void usesThePluginRepositoryForMarketplaceSubmissions()
     {
-        assertTrue(GitHubRoutineCatalog.isValidRepository("player/routine-library"));
-        assertFalse(GitHubRoutineCatalog.isValidRepository("https://github.com/player/library"));
-        assertFalse(GitHubRoutineCatalog.isValidRepository("player/.."));
-        assertFalse(GitHubRoutineCatalog.isValidRepository("player/library?query"));
+        assertEquals("king-koda/routine-autopilot", GitHubRoutineCatalog.REPOSITORY);
     }
 
     @Test
@@ -38,11 +35,19 @@ public class GitHubRoutineCatalogTest
     public void omitsIssuesWithoutCodesAndReadsVotes()
     {
         String response = "{\"items\":["
-            + "{\"number\":1,\"title\":\"Herbs\",\"body\":\"RA2:YWJjZA==\",\"reactions\":{\"+1\":7}},"
+            + "{\"number\":1,\"title\":\"Herbs\",\"body\":\"RA2:YWJjZA==\",\"repository_url\":\"https://api.github.com/repos/king-koda/routine-autopilot\",\"reactions\":{\"+1\":7}},"
             + "{\"number\":2,\"title\":\"Discussion\",\"body\":null}]}";
         List<GitHubRoutineCatalog.Submission> submissions = GitHubRoutineCatalog.parseSubmissions(response, new Gson());
         assertEquals(1, submissions.size());
         assertEquals(7, submissions.get(0).reactions.upvotes);
         assertEquals("RA2:YWJjZA==", submissions.get(0).code);
+    }
+
+    @Test
+    public void excludesSubmissionsFromOtherRepositories()
+    {
+        String response = "{\"items\":[{\"number\":2,\"title\":\"Other\",\"body\":\"RA1:YWJjZA==\","
+            + "\"repository_url\":\"https://api.github.com/repos/another/library\"}]}";
+        assertTrue(GitHubRoutineCatalog.parseSubmissions(response, new Gson()).isEmpty());
     }
 }
