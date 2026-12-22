@@ -14,7 +14,7 @@ public final class SidebarIcon implements Icon
     public enum Symbol { RECORD, PLAY, EDIT, TAG, DELETE, STOP, PREVIOUS, NEXT, JUMP, ADD,
         CURSOR, FOOTSTEPS, NPC, OBJECT, INVENTORY, TELEPORT, MORE, STAR, STAR_FILLED, EXPAND, COLLAPSE,
         FOLDER, IMPORT, EXPORT, EXTRACT, SUBROUTINE, FOLDER_ADD, LOOP, BRANCH, END_IF, CHECK,
-        CONDITION_ADD, GROUP_ADD, SWORD, CLOCK, LOOP_RANGE }
+        CONDITION_ADD, GROUP_ADD, SWORD, CLOCK, LOOP_RANGE, MULTI_SELECT, TRASH }
 
     private final Symbol symbol;
     private final Color color;
@@ -224,6 +224,21 @@ public final class SidebarIcon implements Icon
             case SUBROUTINE:
                 drawing.drawRoundRect(3, 3, 10, 9, 2, 2);
                 drawing.drawRoundRect(7, 8, 10, 9, 2, 2);
+                break;
+            case MULTI_SELECT:
+                drawing.drawRoundRect(2, 2, 7, 7, 2, 2);
+                drawing.drawRoundRect(11, 2, 7, 7, 2, 2);
+                drawing.drawRoundRect(2, 11, 7, 7, 2, 2);
+                drawing.drawRoundRect(11, 11, 7, 7, 2, 2);
+                break;
+            case TRASH:
+                drawing.drawLine(3, 5, 17, 5);
+                drawing.drawLine(7, 3, 13, 3);
+                drawing.drawLine(5, 7, 6, 17);
+                drawing.drawLine(6, 17, 14, 17);
+                drawing.drawLine(14, 17, 15, 7);
+                drawing.drawLine(9, 8, 9, 14);
+                drawing.drawLine(11, 8, 11, 14);
                 break;
             case FOLDER_ADD:
                 drawing.drawRoundRect(2, 6, 16, 11, 2, 2);

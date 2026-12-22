@@ -63,6 +63,8 @@ public class RoutinePanel extends PluginPanel
     private final java.util.Set<String> selectedRoutineIds = new java.util.HashSet<>();
     private final java.util.Map<String, List<SidebarCard>> selectableRoutineCards = new java.util.HashMap<>();
     private SidebarButton deleteSelectedButton;
+    private SidebarButton selectAllButton;
+    private int selectableRoutineCount;
     private final java.util.Map<LibraryPage, Point> libraryScrollPositions = new java.util.EnumMap<>(LibraryPage.class);
     private final java.util.Map<LibraryPage, String> librarySearchQueries = new java.util.EnumMap<>(LibraryPage.class);
     private final java.util.Set<RoutineSection> searchCollapsedRoutineSections = java.util.EnumSet.noneOf(RoutineSection.class);
@@ -254,11 +256,12 @@ public class RoutinePanel extends PluginPanel
         JPanel toolbar = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 4, 0));
         toolbar.setOpaque(false);
         toolbar.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 1, 0, CARD_BORDER),
-            BorderFactory.createEmptyBorder(4, 0, 6, 0)));
+            BorderFactory.createEmptyBorder(0, 0, 6, 0),
+            BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, CARD_BORDER),
+                BorderFactory.createEmptyBorder(6, 0, 6, 0))));
         boolean canUseLibraryActions = !plugin.isRecordingActive() && !isExtractingSubroutine
             && (lastGuide == null || lastGuide.getRoutine() == null);
-        SidebarButton importButton = createToolbarAction(SidebarIcon.Symbol.IMPORT, "Import routines or subroutines to Imports", TEXT, () ->
+        SidebarButton importButton = createToolbarAction(SidebarIcon.Symbol.IMPORT, "Import routines or subroutines", TEXT, () ->
         {
             String share = RoutineShareDialog.promptImport(this);
             if (share != null && !share.isEmpty())
@@ -279,7 +282,7 @@ public class RoutinePanel extends PluginPanel
         });
         exportButton.setEnabled(canUseLibraryActions);
         toolbar.add(exportButton);
-        SidebarButton deleteButton = createToolbarAction(SidebarIcon.Symbol.DELETE, "Select multiple entries to delete", DANGER, () ->
+        SidebarButton deleteButton = createToolbarAction(SidebarIcon.Symbol.TRASH, "Select multiple entries to delete", DANGER, () ->
         {
             isSelectingRoutines = true;
             refresh(false, lastGuide, lastRoutines);
@@ -429,6 +432,7 @@ public class RoutinePanel extends PluginPanel
         }
         List<Routine> entries = routines.stream().filter(routine -> routine.isSubroutine == isSubroutine)
             .collect(java.util.stream.Collectors.toList());
+        selectableRoutineCount = entries.size();
         selectableRoutineCards.clear();
         selectedRoutineIds.retainAll(entries.stream().map(routine -> routine.id).collect(java.util.stream.Collectors.toSet()));
         addSectionTitle(sections, isSubroutine ? "Subroutines" : "Routines",
@@ -580,19 +584,23 @@ public class RoutinePanel extends PluginPanel
         }
 
         sections.add(subheading("Select cards to delete."));
-        JPanel controls = new JPanel(new GridLayout(2, 2, 3, 3));
+        selectAllButton = styledButton("Select all", SidebarIcon.Symbol.MULTI_SELECT, BUTTON_BACKGROUND, TEXT, () ->
+        {
+            if (selectedRoutineIds.size() == routines.size())
+            {
+                selectedRoutineIds.clear();
+            }
+            else
+            {
+                routines.forEach(routine -> selectedRoutineIds.add(routine.id));
+            }
+            updateRoutineSelectionCards();
+        });
+        selectAllButton.setEnabled(!routines.isEmpty());
+        addSectionButton(sections, selectAllButton);
+        JPanel controls = new JPanel(new GridLayout(1, 2, 3, 0));
         controls.setOpaque(false);
-        controls.add(styledButton("Select all", SidebarIcon.Symbol.CHECK, BUTTON_BACKGROUND, TEXT, () ->
-        {
-            routines.forEach(routine -> selectedRoutineIds.add(routine.id));
-            updateRoutineSelectionCards();
-        }));
-        controls.add(styledButton("Clear", SidebarIcon.Symbol.STOP, BUTTON_BACKGROUND, TEXT, () ->
-        {
-            selectedRoutineIds.clear();
-            updateRoutineSelectionCards();
-        }));
-        deleteSelectedButton = styledButton("Delete (0)", SidebarIcon.Symbol.DELETE, BUTTON_BACKGROUND, DANGER, () ->
+        deleteSelectedButton = styledButton("Delete (0)", SidebarIcon.Symbol.TRASH, BUTTON_BACKGROUND, DANGER, () ->
         {
             if (selectedRoutineIds.isEmpty())
             {
@@ -605,7 +613,7 @@ public class RoutinePanel extends PluginPanel
             }
         });
         controls.add(deleteSelectedButton);
-        controls.add(styledButton("Cancel", SidebarIcon.Symbol.STOP, BUTTON_BACKGROUND, TEXT, () ->
+        controls.add(styledButton("Cancel", SidebarIcon.Symbol.DELETE, BUTTON_BACKGROUND, TEXT, () ->
         {
             isSelectingRoutines = false;
             selectedRoutineIds.clear();
@@ -628,6 +636,11 @@ public class RoutinePanel extends PluginPanel
 
     private void updateRoutineSelectionCount()
     {
+        if (selectAllButton != null)
+        {
+            selectAllButton.setText(selectableRoutineCount > 0 && selectedRoutineIds.size() == selectableRoutineCount
+                ? "Deselect all" : "Select all");
+        }
         if (deleteSelectedButton != null)
         {
             deleteSelectedButton.setText("Delete (" + selectedRoutineIds.size() + ")");
