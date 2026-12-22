@@ -379,7 +379,8 @@ public class RoutinePanel extends PluginPanel
             actions.setOpaque(false);
             addIconButton(actions, SidebarIcon.Symbol.IMPORT, "Add to library", GOLD, () -> plugin.consumeImport(saved.id));
             addIconButton(actions, saved.isFavourite ? SidebarIcon.Symbol.STAR_FILLED : SidebarIcon.Symbol.STAR,
-                "Toggle favourite", GOLD, () -> plugin.updateImport(saved.id, !saved.isFavourite, false, false));
+                saved.isFavourite ? "Remove from favourites" : "Add to favourites", GOLD,
+                () -> plugin.updateImport(saved.id, !saved.isFavourite, false, false));
             addIconButton(actions, SidebarIcon.Symbol.DELETE, "Delete import", DANGER,
                 () ->
                 {
