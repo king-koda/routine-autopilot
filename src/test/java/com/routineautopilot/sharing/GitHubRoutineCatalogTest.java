@@ -40,6 +40,19 @@ public class GitHubRoutineCatalogTest
     }
 
     @Test
+    public void matchesPartialWordsAcrossTitlesAndDescriptions()
+    {
+        GitHubRoutineCatalog.Submission submission = new GitHubRoutineCatalog.Submission();
+        submission.title = "Hill Giant Routing Sample";
+        submission.body = "## Activity\nCombat\n## Sharing code\nRA3:YWJjZA==";
+
+        assertTrue(GitHubRoutineCatalog.matchesSearch(submission, "hil"));
+        assertTrue(GitHubRoutineCatalog.matchesSearch(submission, "HILL comb"));
+        assertFalse(GitHubRoutineCatalog.matchesSearch(submission, "hill farming"));
+        assertFalse(GitHubRoutineCatalog.matchesSearch(submission, "YWJjZA"));
+    }
+
+    @Test
     public void omitsIssuesWithoutCodesAndReadsVotes()
     {
         String response = "{\"items\":["

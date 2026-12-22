@@ -793,7 +793,8 @@ public class RoutinePanel extends PluginPanel
                     loadingMarketplacePreviews.clear();
                     expandedMarketplaceEntries.clear();
                     marketplaceStatus = error != null ? error
-                        : (isMarketplacePopular ? "Popular" : "Recent") + " · " + entries.size() + " collections found";
+                        : (isMarketplacePopular ? "Sorted by upvotes" : "Sorted by newest") + " · "
+                            + entries.size() + (entries.size() == 1 ? " collection found" : " collections found");
                     if (libraryPage == LibraryPage.MARKETPLACE && (lastGuide == null || lastGuide.getRoutine() == null))
                     {
                         renderMarketplaceResults();

@@ -432,7 +432,7 @@ public class RoutineAutopilotPlugin extends Plugin
         {
             int result = JOptionPane.showConfirmDialog(parent,
                 "The marketplace connects directly to GitHub to search public submissions. "
-                    + "GitHub receives your IP address and search terms as part of the connection. "
+                    + "GitHub receives your IP address as part of the connection. Searches run locally. "
                     + "Routine Autopilot does not collect or publish your IP address. Continue?",
                 "GitHub marketplace connection", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
             if (result != JOptionPane.YES_OPTION)

@@ -152,13 +152,13 @@ Use the search field beneath **Routines**, **Subroutines** or **Imports** to sea
 
 The marketplace brings player-created guides together in one place. Discover how other players approach an activity, borrow a route that suits your account, and personalise it after importing. Sharing your own routines helps the community learn from practical experience and refine approaches over time. The library uses GitHub Issues to host submissions and votes, so it needs no separate marketplace server.
 
-Open **Marketplace** below the plugin title. On first use, accept the GitHub connection prompt. The browser searches issues in [king-koda/routine-autopilot](https://github.com/king-koda/routine-autopilot). Browse popular or recent submissions and filter by activity or requirements. Expand a collection to browse its routines, subroutines and steps in the same layout as Imports. Use **Save to Imports** to name and save the collection locally.
+Open **Marketplace** below the plugin title. On first use, accept the GitHub connection prompt. The browser downloads submissions from [king-koda/routine-autopilot](https://github.com/king-koda/routine-autopilot). Browse by upvotes or newest and search the downloaded titles and descriptions. Expand a collection to browse its routines, subroutines and steps in the same layout as Imports. Use **Save to Imports** to name and save the collection locally.
 
-Use **View on GitHub** to read the discussion or vote. GitHub receives your connection IP address and search terms when the browser connects. Routine Autopilot does not collect or publish IP addresses or require GitHub credentials.
+Use **View on GitHub** to read the discussion or vote. GitHub receives your connection IP address when the browser connects. Searches run locally. Routine Autopilot does not collect or publish IP addresses or require GitHub credentials.
 
 To contribute, export a routine, selected routines or a category from the plugin. Open the community repository on GitHub and choose **Share a routine** when creating an issue. Describe the activity, requirements and useful notes, then paste the exported code into the template. Submissions labelled `routine-share` appear in the browser. Players can react with 👍 to help useful guides rise in the popular list. You can also use the issue discussion to suggest improvements or explain variations.
 
-The Marketplace search checks GitHub issue text, including activity and requirements. Results update shortly after you stop typing. Hover over the action icons for their names, and switch between popular and recent results with the sort button.
+The Marketplace search checks downloaded issue titles and descriptions, including partial words, activities and requirements. Results update shortly after you stop typing. Hover over the action icons for their names, and switch between upvotes and newest submissions with the sort button.
 
 ## Guidance and limitations
 

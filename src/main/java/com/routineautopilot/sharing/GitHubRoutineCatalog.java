@@ -85,6 +85,7 @@ class GitHubRoutineCatalog
     public static final String REPOSITORY = "king-koda/routine-autopilot";
     private static final long CACHE_DURATION_MS = 5 * 60 * 1000;
     private static final int MAX_RESPONSE_BYTES = 8_000_000;
+    private static final int MAX_SEARCH_PAGES = 10;
     private static final Pattern SHARE_CODE = Pattern.compile(
         "(?m)^[\\t ]*(RA[123]:[A-Za-z0-9+/]+={0,2})[\\t ]*(?:`{3,})?[\\t ]*\\r?$");
 
@@ -98,6 +99,7 @@ class GitHubRoutineCatalog
             return size() > 12;
         }
     };
+    private final Map<String, List<ResultsListener>> pendingSearches = new java.util.HashMap<>();
 
     @Inject
     GitHubRoutineCatalog(OkHttpClient http, Gson gson)
@@ -120,6 +122,7 @@ class GitHubRoutineCatalog
         String updated_at;
         Reactions reactions;
         transient String code;
+        transient String searchableText;
     }
 
     static class Reactions
@@ -176,20 +179,34 @@ class GitHubRoutineCatalog
             submission.code = extractShareCode(submission.body);
             if (submission.code != null)
             {
+                String body = SHARE_CODE.matcher(submission.body).replaceAll("");
+                submission.searchableText = (submission.title + " " + body).toLowerCase(java.util.Locale.ROOT);
                 submissions.add(submission);
             }
         }
         return submissions;
     }
 
-    private static String searchWords(String text)
+    static boolean matchesSearch(Submission submission, String searchText)
     {
-        if (text == null)
+        if (searchText == null || searchText.trim().isEmpty())
         {
-            return "";
+            return true;
         }
-        String words = text.replaceAll("[^A-Za-z0-9 ]", " ").trim();
-        return words.substring(0, Math.min(words.length(), 100));
+        String searchable = submission.searchableText;
+        if (searchable == null)
+        {
+            String body = submission.body == null ? "" : SHARE_CODE.matcher(submission.body).replaceAll("");
+            searchable = (submission.title + " " + body).toLowerCase(java.util.Locale.ROOT);
+        }
+        for (String word : searchText.trim().toLowerCase(java.util.Locale.ROOT).split("\\s+"))
+        {
+            if (!searchable.contains(word))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     static boolean matchesSection(String body, String heading, String searchText)
@@ -209,36 +226,57 @@ class GitHubRoutineCatalog
             .contains(searchText.trim().toLowerCase(java.util.Locale.ROOT));
     }
 
+
     void search(String searchText, String activity, String requirements,
         boolean isPopular, boolean forceRefresh, ResultsListener listener)
     {
-        String query = "repo:" + REPOSITORY + " is:issue label:routine-share";
-        for (String term : new String[]{searchText, activity, requirements})
-        {
-            String words = searchWords(term);
-            if (!words.isEmpty())
-            {
-                query += " " + words;
-            }
-        }
         HttpUrl url = new HttpUrl.Builder().scheme("https").host("api.github.com")
             .addPathSegments("search/issues")
-            .addQueryParameter("q", query)
+            .addQueryParameter("q", "repo:" + REPOSITORY + " is:issue label:routine-share")
             .addQueryParameter("sort", isPopular ? "reactions-+1" : "created")
             .addQueryParameter("order", "desc")
-            .addQueryParameter("per_page", "30")
+            .addQueryParameter("per_page", "100")
             .build();
-        String cacheKey = url + "|" + activity + "|" + requirements;
+        String cacheKey = url.toString();
+        ResultsListener filteredListener = (submissions, error) ->
+        {
+            List<Submission> matches = new ArrayList<>();
+            for (Submission submission : submissions)
+            {
+                if (matchesSearch(submission, searchText)
+                    && matchesSection(submission.body, "Activity", activity)
+                    && matchesSection(submission.body, "Requirements", requirements))
+                {
+                    matches.add(submission);
+                }
+            }
+            listener.onResults(matches, error);
+        };
         synchronized (cache)
         {
             CachedResults cached = cache.get(cacheKey);
             if (!forceRefresh && cached != null && System.currentTimeMillis() - cached.createdAt < CACHE_DURATION_MS)
             {
-                listener.onResults(cached.submissions, null);
+                filteredListener.onResults(cached.submissions, null);
                 return;
             }
+            List<ResultsListener> pending = pendingSearches.get(cacheKey);
+            if (pending != null)
+            {
+                pending.add(filteredListener);
+                return;
+            }
+            pending = new ArrayList<>();
+            pending.add(filteredListener);
+            pendingSearches.put(cacheKey, pending);
         }
-        Request request = new Request.Builder().url(url)
+        fetchPage(url, cacheKey, 1, new ArrayList<>());
+    }
+
+    private void fetchPage(HttpUrl url, String cacheKey, int page, List<Submission> submissions)
+    {
+        HttpUrl pageUrl = url.newBuilder().addQueryParameter("page", Integer.toString(page)).build();
+        Request request = new Request.Builder().url(pageUrl)
             .header("Accept", "application/vnd.github+json")
             .header("User-Agent", "RoutineAutopilot")
             .build();
@@ -247,22 +285,23 @@ class GitHubRoutineCatalog
             @Override
             public void onFailure(Call call, IOException exception)
             {
-                listener.onResults(new ArrayList<>(), "Could not connect to GitHub. Check your connection and try again.");
+                finishSearch(cacheKey, submissions, "Could not connect to GitHub. Check your connection and try again.");
             }
 
             @Override
             public void onResponse(Call call, Response response)
             {
+                boolean hasNextPage = false;
                 try (Response closedResponse = response)
                 {
                     if (response.code() == 403 || response.code() == 429)
                     {
-                        listener.onResults(new ArrayList<>(), "GitHub denied or rate-limited the request. Try again later.");
+                        finishSearch(cacheKey, submissions, "GitHub denied or rate-limited the request. Try again later.");
                         return;
                     }
                     if (!response.isSuccessful() || response.body() == null)
                     {
-                        listener.onResults(new ArrayList<>(), "GitHub returned HTTP " + response.code() + ".");
+                        finishSearch(cacheKey, submissions, "GitHub returned HTTP " + response.code() + ".");
                         return;
                     }
                     try (InputStream body = response.body().byteStream())
@@ -270,24 +309,46 @@ class GitHubRoutineCatalog
                         byte[] bytes = body.readNBytes(MAX_RESPONSE_BYTES + 1);
                         if (bytes.length > MAX_RESPONSE_BYTES)
                         {
-                            listener.onResults(new ArrayList<>(), "GitHub returned too much data. Narrow your search.");
+                            finishSearch(cacheKey, submissions, "GitHub returned too much data.");
                             return;
                         }
-                        List<Submission> submissions = parseSubmissions(new String(bytes, StandardCharsets.UTF_8), gson);
-                        submissions.removeIf(submission -> !matchesSection(submission.body, "Activity", activity)
-                            || !matchesSection(submission.body, "Requirements", requirements));
-                        synchronized (cache)
-                        {
-                            cache.put(cacheKey, new CachedResults(submissions));
-                        }
-                        listener.onResults(submissions, null);
+                        submissions.addAll(parseSubmissions(new String(bytes, StandardCharsets.UTF_8), gson));
                     }
+                    String links = response.header("Link");
+                    hasNextPage = links != null && links.contains("rel=\"next\"") && page < MAX_SEARCH_PAGES;
                 }
                 catch (IOException | JsonParseException exception)
                 {
-                    listener.onResults(new ArrayList<>(), "Could not read the GitHub response.");
+                    finishSearch(cacheKey, submissions, "Could not read the GitHub response.");
+                    return;
                 }
+                if (hasNextPage)
+                {
+                    fetchPage(url, cacheKey, page + 1, submissions);
+                    return;
+                }
+                finishSearch(cacheKey, submissions, null);
             }
         });
+    }
+
+    private void finishSearch(String cacheKey, List<Submission> submissions, String error)
+    {
+        List<ResultsListener> listeners;
+        synchronized (cache)
+        {
+            if (error == null)
+            {
+                cache.put(cacheKey, new CachedResults(submissions));
+            }
+            listeners = pendingSearches.remove(cacheKey);
+        }
+        if (listeners != null)
+        {
+            for (ResultsListener listener : listeners)
+            {
+                listener.onResults(submissions, error);
+            }
+        }
     }
 }
