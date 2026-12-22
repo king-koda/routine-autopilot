@@ -7,9 +7,11 @@ import java.awt.Toolkit;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JList;
+import javax.swing.JLabel;
 import javax.swing.ListSelectionModel;
 import java.awt.datatransfer.StringSelection;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
@@ -18,7 +20,12 @@ public class RoutineShareDialog
     public static String promptImport(Component parent)
     {
         JTextArea text = createTextArea("");
-        int result = JOptionPane.showConfirmDialog(parent, new JScrollPane(text), "Import routine or collection code",
+        JPanel content = new JPanel(new java.awt.BorderLayout(0, 8));
+        JLabel warning = new JLabel("<html><b>Warning</b><br>Large collections may temporarily slow the client during import.</html>");
+        warning.setForeground(new java.awt.Color(240, 190, 80));
+        content.add(warning, java.awt.BorderLayout.NORTH);
+        content.add(new JScrollPane(text), java.awt.BorderLayout.CENTER);
+        int result = JOptionPane.showConfirmDialog(parent, content, "Import routine or collection code",
             JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         return result == JOptionPane.OK_OPTION ? text.getText().trim() : null;
     }
