@@ -237,6 +237,10 @@ public class RoutineShareCodec
             {
                 throw new IllegalArgumentException("Invalid loop settings.");
             }
+            if (step.type == StepType.WORLD_HOP && (step.targetWorld < 0 || step.targetWorld > 9999))
+            {
+                throw new IllegalArgumentException("Invalid target world.");
+            }
             if ((step.condition != null && !step.condition.isValid(0))
                 || ((step.type == StepType.WAIT_CONDITION || step.type == StepType.BRANCH_CONDITION || step.type == StepType.IF_CONDITION) && step.condition == null)
                 || (step.type == StepType.BRANCH_CONDITION && (step.skipWhenFalse < 1 || step.skipWhenFalse > MAX_STEPS))

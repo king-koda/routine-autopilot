@@ -124,6 +124,13 @@ class RoutineEditor
             fields.add(new javax.swing.JLabel("Wait seconds:"));
             fields.add(waitSeconds);
         }
+        javax.swing.JSpinner targetWorld = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(
+            Math.max(0, Math.min(9999, step.targetWorld)), 0, 9999, 1));
+        if (step.type == StepType.WORLD_HOP)
+        {
+            fields.add(new javax.swing.JLabel("Target world (0 = any other):"));
+            fields.add(targetWorld);
+        }
         javax.swing.JSpinner skipCount = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(
             Math.max(1, Math.min(5000, step.skipWhenFalse)), 1, 5000, 1));
         if (step.type == StepType.BRANCH_CONDITION)
@@ -160,6 +167,10 @@ class RoutineEditor
         if (step.type == StepType.WAIT_SECONDS)
         {
             step.waitSeconds = (Integer) waitSeconds.getValue();
+        }
+        if (step.type == StepType.WORLD_HOP)
+        {
+            step.targetWorld = (Integer) targetWorld.getValue();
         }
         if (step.type == StepType.BRANCH_CONDITION)
         {

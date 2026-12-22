@@ -91,6 +91,8 @@ public class RoutineStepIcons
                 return SidebarIcon.Symbol.FOLDER;
             case LOAD_SETUP:
                 return SidebarIcon.Symbol.INVENTORY;
+            case WORLD_HOP:
+                return SidebarIcon.Symbol.TELEPORT;
             case WALK:
                 return SidebarIcon.Symbol.FOOTSTEPS;
             case NPC:

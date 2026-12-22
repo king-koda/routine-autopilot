@@ -57,6 +57,8 @@ Select a step and use **Add IF block after** or **Add step(s) after → IF block
 
 Use **Add step(s) after → Wait for** to insert a separate wait step. Choose **Duration** for a fixed number of seconds or **Condition** to wait until a condition matches. Duration changes save immediately. A valid condition saves when you select **Save**, move to another step, or press Next. Cancel an unfinished condition or switch to Duration to leave it. Select a wait and use the pencil to reopen its settings.
 
+Recording a world change adds a **World hop** step with the destination world. You can also add one from **Add step(s) after → World hop** and edit its target with the pencil. Set the target to zero for any different world. Playback advances once the client is logged into a different world matching the target. The player performs the hop. Use **Current world** in an IF or conditional wait to check a specific world without requiring a hop.
+
 Groups combine checks with **All** or **Any**. Use **Not** on an individual check to negate it. Available checks include inventory, equipment and bank quantities, location, nearby NPCs and objects, and open interfaces. Select a tile, NPC or object in game, or search the named interface list. Location and nearby checks support a radius in tiles. Existing skill and Slayer checks remain supported. Bank checks require an open bank. When a value is unavailable, guidance waits for it instead of guessing. Use Next to move on manually when necessary.
 
 On an IF step, each location check shows its selected tile and the edge of its radius in a distinct colour. The tile label includes the check number and radius.

@@ -36,7 +36,7 @@ class InlineConditionEditor extends SidebarColumn
         RoutineCondition.Kind.INVENTORY_ITEM, RoutineCondition.Kind.EQUIPMENT_ITEM,
         RoutineCondition.Kind.BANK_ITEM, RoutineCondition.Kind.LOCATION, RoutineCondition.Kind.NPC_NEAR,
         RoutineCondition.Kind.OBJECT_NEAR, RoutineCondition.Kind.INTERFACE_OPEN,
-        RoutineCondition.Kind.GAME_MESSAGE, RoutineCondition.Kind.SOUND_PLAYED
+        RoutineCondition.Kind.GAME_MESSAGE, RoutineCondition.Kind.SOUND_PLAYED, RoutineCondition.Kind.WORLD
     );
     private final JLabel status = new JLabel();
     private final java.util.Map<RoutineCondition, String> selectedTargetNames = new java.util.IdentityHashMap<>();
@@ -183,6 +183,11 @@ class InlineConditionEditor extends SidebarColumn
                     {
                         RoutineCondition child = new RoutineCondition();
                         child.kind = kind;
+                        if (kind == RoutineCondition.Kind.WORLD)
+                        {
+                            child.comparison = RoutineCondition.Comparison.EQUAL;
+                            child.value = 0;
+                        }
                         initialiseLocationSelection(child);
                         current.children.add(child);
                         render();
@@ -231,6 +236,11 @@ class InlineConditionEditor extends SidebarColumn
                 {
                     current.comparison = RoutineCondition.Comparison.AT_LEAST;
                     current.value = 1;
+                }
+                if (selected == RoutineCondition.Kind.WORLD)
+                {
+                    current.comparison = RoutineCondition.Comparison.EQUAL;
+                    current.value = 0;
                 }
                 selectedTargetNames.remove(current);
                 initialiseLocationSelection(current);
@@ -318,6 +328,11 @@ class InlineConditionEditor extends SidebarColumn
     private void addConditionFields(JPanel panel, RoutineCondition current)
     {
         RoutineCondition.Kind kind = current.kind;
+        if (kind == RoutineCondition.Kind.WORLD)
+        {
+            addNumberField(panel, "World number", current.value, value -> current.value = value);
+            return;
+        }
         if (kind == RoutineCondition.Kind.GAME_MESSAGE || kind == RoutineCondition.Kind.SOUND_PLAYED)
         {
             if (kind == RoutineCondition.Kind.GAME_MESSAGE)

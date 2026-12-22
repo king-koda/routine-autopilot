@@ -1149,6 +1149,7 @@ public class RoutinePanel extends PluginPanel
         {
             addButton(content, "Record first step", () -> plugin.recordInsertedStepsInPlayback(draft, 0));
             addButton(content, "Wait for", () -> addWaitAfter(draft, null));
+            addButton(content, "World hop", () -> addWorldHopAfter(draft, null));
             addButton(content, "Add condition / IF block", () ->
             {
                 RoutineStep condition = new RoutineStep();
@@ -1238,6 +1239,7 @@ public class RoutinePanel extends PluginPanel
         {
             addButton(header, "Record first step", () -> plugin.recordInsertedStepsInPlayback(routine, 0));
             addButton(header, "Wait for", () -> addWaitAfter(routine, null));
+            addButton(header, "World hop", () -> addWorldHopAfter(routine, null));
             addButton(header, "Add condition / IF block", () ->
             {
                 RoutineStep condition = new RoutineStep();
@@ -2251,6 +2253,10 @@ public class RoutinePanel extends PluginPanel
                 openSubroutinePicker(routine, selectedStep);
             });
             menu.add(wait);
+            javax.swing.JMenuItem worldHop = new javax.swing.JMenuItem("World hop",
+                new SidebarIcon(SidebarIcon.Symbol.TELEPORT, GOLD));
+            worldHop.addActionListener(action -> addWorldHopAfter(routine, selectedStep));
+            menu.add(worldHop);
             menu.add(subroutine);
             menu.show(add, 0, add.getHeight());
         });
@@ -2409,6 +2415,20 @@ public class RoutinePanel extends PluginPanel
         pickerRoutine = null;
         pickerAnchor = null;
         subroutinePicker = null;
+    }
+
+    private void addWorldHopAfter(Routine routine, RoutineStep anchor)
+    {
+        int index = anchor == null ? -1 : routine.steps.indexOf(anchor);
+        if (anchor != null && index < 0)
+        {
+            return;
+        }
+        RoutineStep hop = new RoutineStep();
+        hop.type = StepType.WORLD_HOP;
+        selectedPlaybackIndex = index + 1;
+        shouldPreserveScrollOnJump = true;
+        plugin.insertStepAfter(routine, index, hop);
     }
 
     private void addWaitAfter(Routine routine, RoutineStep anchor)

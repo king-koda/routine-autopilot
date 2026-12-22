@@ -1,6 +1,7 @@
 package com.routineautopilot.recording;
 
 import com.routineautopilot.interaction.SceneTransitionObservation;
+import com.routineautopilot.interaction.WorldHopObservation;
 
 import com.routineautopilot.interaction.SceneSelection;
 import com.routineautopilot.interaction.DialogueKeyboard;
@@ -41,6 +42,7 @@ public class RoutineRecorder
     private final List<PendingNpcRecording> pendingNpcs = new ArrayList<>();
     private final Map<RoutineStep, Long> stepOrder = new HashMap<>();
     private long nextSequence;
+    private int lastObservedWorld;
     private RoutineStep pendingWalk;
     private RoutineStep pendingDialogue;
     private String dialogueBeforeClick;
@@ -173,6 +175,7 @@ public class RoutineRecorder
 
     public void start(Client client, boolean isSubroutine)
     {
+        lastObservedWorld = client.getGameState() == net.runelite.api.GameState.LOGGED_IN ? client.getWorld() : 0;
         observedInterfaces.clear();
         pendingNpcs.clear();
         clearPendingDialogue();
@@ -221,6 +224,10 @@ public class RoutineRecorder
             clearPendingDialogue();
         }
         if (!isCapturing() || !StepClassifier.shouldRecord(event.getMenuAction()))
+        {
+            return;
+        }
+        if (WorldHopObservation.isWorldSwitcherWidget(event.getParam1()))
         {
             return;
         }
@@ -467,6 +474,30 @@ public class RoutineRecorder
         RoutineStep step = new RoutineStep();
         step.type = StepType.LOAD_SETUP;
         step.inventorySetupName = setupName;
+        addRecordedStep(step);
+    }
+
+    public void observeWorld(Client client)
+    {
+        if (!isRecording() || client.getGameState() != net.runelite.api.GameState.LOGGED_IN)
+        {
+            return;
+        }
+        int currentWorld = client.getWorld();
+        if (currentWorld <= 0)
+        {
+            return;
+        }
+        boolean isNewWorld = lastObservedWorld > 0 && currentWorld != lastObservedWorld;
+        lastObservedWorld = currentWorld;
+        if (!isNewWorld || isPaused)
+        {
+            return;
+        }
+        clearPendingCapture();
+        RoutineStep step = new RoutineStep();
+        step.type = StepType.WORLD_HOP;
+        step.targetWorld = currentWorld;
         addRecordedStep(step);
     }
 

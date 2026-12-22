@@ -11,6 +11,7 @@ public class RoutineStep
     public String customName;
     public RoutineCondition condition;
     public int waitSeconds = 1;
+    public int targetWorld;
     public int skipWhenFalse = 1;
     public int loopBackSteps = 1;
     public int loopIterations;
@@ -62,6 +63,10 @@ public class RoutineStep
         if (type == StepType.WAIT_SECONDS)
         {
             return "Wait for " + waitSeconds + " seconds";
+        }
+        if (type == StepType.WORLD_HOP)
+        {
+            return targetWorld > 0 ? "Hop to world " + targetWorld : "Hop to another world";
         }
         if (type == StepType.IF_CONDITION)
         {

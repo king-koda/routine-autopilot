@@ -9,7 +9,7 @@ public class RoutineCondition
     {
         ALL, ANY, NOT, INVENTORY_ITEM, EQUIPMENT_ITEM, BANK_ITEM, LOCATION,
         NPC_NEAR, OBJECT_NEAR, INTERFACE_OPEN, SLAYER_REMAINING, SKILL_LEVEL, VARBIT, VARP,
-        INVENTORY_CLUE_SCROLL, INVENTORY_HERB_SEED, GAME_MESSAGE, SOUND_PLAYED;
+        INVENTORY_CLUE_SCROLL, INVENTORY_HERB_SEED, GAME_MESSAGE, SOUND_PLAYED, WORLD;
 
         @Override
         public String toString()
@@ -34,6 +34,7 @@ public class RoutineCondition
                 case VARP: return "Game varp";
                 case GAME_MESSAGE: return "Game message";
                 case SOUND_PLAYED: return "Sound played";
+                case WORLD: return "Current world";
                 default: return name();
             }
         }
@@ -98,6 +99,10 @@ public class RoutineCondition
         {
             return "Sound " + id + " within " + withinSeconds + "s";
         }
+        if (kind == Kind.WORLD)
+        {
+            return "World " + value;
+        }
         if (kind == Kind.LOCATION && comparison != null)
         {
             boolean matchesInside = comparison.matches(1, value);
@@ -140,6 +145,10 @@ public class RoutineCondition
         if (kind == Kind.SOUND_PLAYED)
         {
             return id >= 0 && withinSeconds >= 1 && withinSeconds <= 300;
+        }
+        if (kind == Kind.WORLD)
+        {
+            return comparison == Comparison.EQUAL && value > 0 && value <= 9999;
         }
         if (kind == Kind.SKILL_LEVEL)
         {

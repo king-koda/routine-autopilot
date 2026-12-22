@@ -1,5 +1,7 @@
 package com.routineautopilot.playback;
 
+import com.routineautopilot.interaction.WorldHopObservation;
+
 import com.routineautopilot.interaction.SceneSelection;
 import com.routineautopilot.conditions.ConditionEvaluator;
 import com.routineautopilot.conditions.ConditionEvents;
@@ -28,6 +30,7 @@ import net.runelite.client.util.Text;
 
 public class RoutineGuide
 {
+    private final WorldHopObservation worldHop = new WorldHopObservation();
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(RoutineGuide.class);
     private final java.util.function.IntSupplier walkingClickTolerance;
     private final ConditionEvents conditionEvents;
@@ -283,6 +286,17 @@ public class RoutineGuide
                 }
             }
             preparedStepIndex = stepIndex;
+            if (step.type == StepType.WORLD_HOP)
+            {
+                if (!step.requiresManualResolution && client != null
+                    && worldHop.observe(client.getGameState(), client.getWorld(), step.targetWorld))
+                {
+                    next();
+                    continue;
+                }
+                conditionStatus = step.targetWorld > 0 ? "Waiting for world " + step.targetWorld : "Waiting for a different world";
+                return true;
+            }
             if (step.type == StepType.SUBROUTINE_LINK)
             {
                 if (!enterLinkedSubroutine(step))
@@ -384,6 +398,7 @@ public class RoutineGuide
     {
         RoutineStep step = getCurrentStep();
         return !isConditionEditorOpen && !isHoldingNavigatedControlStep && step != null && step.type != StepType.WAIT_CONDITION && step.type != StepType.WAIT_SECONDS
+            && step.type != StepType.WORLD_HOP
             && step.type != StepType.BRANCH_CONDITION && step.type != StepType.LOOP
             && step.type != StepType.IF_CONDITION && step.type != StepType.END_IF
             && (step.condition == null || preparedStepIndex == stepIndex);
@@ -630,6 +645,7 @@ public class RoutineGuide
 
     private void clearConfirmation()
     {
+        worldHop.reset();
         slayerTaskWait.reset();
         npcKillCounter.reset();
         slayerRemaining = -1;

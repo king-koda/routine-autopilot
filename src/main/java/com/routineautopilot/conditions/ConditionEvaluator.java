@@ -95,6 +95,8 @@ public class ConditionEvaluator
     {
         switch (condition.kind)
         {
+            case WORLD:
+                return client.getWorld() > 0 ? client.getWorld() : null;
             case INVENTORY_ITEM:
                 return itemQuantity(client.getItemContainer(InventoryID.INV), condition.id);
             case INVENTORY_CLUE_SCROLL:

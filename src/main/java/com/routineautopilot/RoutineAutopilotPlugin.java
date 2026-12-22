@@ -1657,6 +1657,7 @@ public class RoutineAutopilotPlugin extends Plugin
             suggestedActionProgress.clear();
         }
         checkRoutineSuggestions();
+        recorder.observeWorld(client);
         recorder.resolveWalkDestination(client);
         recorder.observeDialogue(client);
         recorder.recordTransitionDestination(client);
