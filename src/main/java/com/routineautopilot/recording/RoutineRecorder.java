@@ -200,6 +200,7 @@ public class RoutineRecorder
         {
             pendingWalk.location = new RoutePoint(net.runelite.api.coords.WorldPoint.fromLocal(
                 client, client.getLocalDestinationLocation()));
+            pendingWalk.route.add(pendingWalk.location);
         }
         pendingWalk = null;
     }

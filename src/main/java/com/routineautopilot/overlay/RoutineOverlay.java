@@ -5,6 +5,7 @@ import com.routineautopilot.RoutineAutopilotConfig;
 import com.routineautopilot.interaction.KillTargetMatcher;
 import com.routineautopilot.interaction.SceneTargetMatcher;
 import com.routineautopilot.interaction.SceneTargets;
+import com.routineautopilot.interaction.SpellWidgets;
 import com.routineautopilot.model.RoutineStep;
 import com.routineautopilot.model.RoutineCondition;
 import com.routineautopilot.model.StepType;
@@ -149,18 +150,28 @@ public class RoutineOverlay extends Overlay
         for (int index = 0; index < steps.size(); index++)
         {
             RoutineStep step = steps.get(index);
-            if (!isRecordedSceneClick(step) || step.location == null)
+            if (SpellWidgets.isTeleportStep(step)
+                || step.type == StepType.WORLD_HOP || step.resultLocation != null)
+            {
+                previousLocation = null;
+                continue;
+            }
+            if (!isRecordedSceneClick(step))
+            {
+                continue;
+            }
+            if (step.location == null)
             {
                 previousLocation = null;
                 continue;
             }
             WorldPoint location = step.location.toWorldPoint();
-            if (location.getPlane() != player.getPlane() || location.distanceTo(player) > 15)
+            if (location.getPlane() != player.getPlane() || location.distanceTo(player) > 32)
             {
                 previousLocation = null;
                 continue;
             }
-            if (previousLocation != null && previousLocation.distanceTo(location) <= 15)
+            if (previousLocation != null && previousLocation.distanceTo(location) <= 32)
             {
                 drawSegment(graphics, previousLocation, location);
             }
