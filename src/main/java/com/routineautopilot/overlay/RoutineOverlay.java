@@ -34,6 +34,7 @@ import net.runelite.api.coords.WorldArea;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
+import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
 
 public class RoutineOverlay extends Overlay
 {
@@ -45,6 +46,7 @@ public class RoutineOverlay extends Overlay
     private final Client client;
     private final RoutineAutopilotPlugin plugin;
     private final RoutineAutopilotConfig config;
+    private final ModelOutlineRenderer modelOutlineRenderer;
     private final SceneRouteFinder routeFinder = new SceneRouteFinder();
     private WorldPoint cachedStart;
     private WorldArea cachedTarget;
@@ -55,11 +57,13 @@ public class RoutineOverlay extends Overlay
     private List<WorldPoint> cachedPath = new ArrayList<>();
 
     @Inject
-    RoutineOverlay(Client client, RoutineAutopilotPlugin plugin, RoutineAutopilotConfig config)
+    RoutineOverlay(Client client, RoutineAutopilotPlugin plugin, RoutineAutopilotConfig config,
+        ModelOutlineRenderer modelOutlineRenderer)
     {
         this.client = client;
         this.plugin = plugin;
         this.config = config;
+        this.modelOutlineRenderer = modelOutlineRenderer;
         setPosition(OverlayPosition.DYNAMIC);
         setLayer(OverlayLayer.ABOVE_SCENE);
     }
@@ -122,6 +126,7 @@ public class RoutineOverlay extends Overlay
         }
         if (currentStep != null && currentStep.type == StepType.GROUND_ITEM)
         {
+            plugin.drawGroundItemOutlines(currentStep.targetId, modelOutlineRenderer, ROUTE_COLOR);
             graphics.setColor(ROUTE_COLOR);
             graphics.setStroke(new BasicStroke(3));
             List<WorldPoint> locations = plugin.getGroundItemLocations(currentStep.targetId);

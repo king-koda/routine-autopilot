@@ -68,6 +68,12 @@ public class RoutineAutopilotPlugin extends Plugin
     {
         return groundItemHighlights.getLocations(itemId);
     }
+
+    public void drawGroundItemOutlines(int itemId, net.runelite.client.ui.overlay.outline.ModelOutlineRenderer renderer,
+        java.awt.Color color)
+    {
+        groundItemHighlights.drawOutlines(itemId, renderer, color);
+    }
     @Inject private Client client;
     @Inject private ClientThread clientThread;
     @Inject private net.runelite.client.input.KeyManager keyManager;
@@ -1657,7 +1663,10 @@ public class RoutineAutopilotPlugin extends Plugin
         }
         finally
         {
-            groundItemHighlights.update(client, recorder.isRecording() ? null : guide.getCurrentStep());
+            boolean isPickupAfterCombat = guide.getRoutine() != null
+                && com.routineautopilot.interaction.ItemInteractionOutcomes.isPickupAfterCombat(
+                    guide.getRoutine().steps, guide.getStepIndex());
+            groundItemHighlights.update(client, recorder.isRecording() ? null : guide.getCurrentStep(), isPickupAfterCombat);
             performanceDiagnostics.finish("Game tick", startTime, 10);
         }
     }

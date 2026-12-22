@@ -4,6 +4,7 @@ import com.routineautopilot.model.RoutineStep;
 import com.routineautopilot.model.StepType;
 
 import java.util.Locale;
+import java.util.List;
 import java.util.Map;
 import net.runelite.api.gameval.InterfaceID;
 
@@ -41,6 +42,28 @@ public class ItemInteractionOutcomes
     public static boolean isGroundPickup(RoutineStep step)
     {
         return step != null && step.type == StepType.GROUND_ITEM && "Take".equalsIgnoreCase(step.option);
+    }
+
+    public static boolean isPickupAfterCombat(List<RoutineStep> steps, int index)
+    {
+        if (steps == null || index < 0 || index >= steps.size() || !isGroundPickup(steps.get(index)))
+        {
+            return false;
+        }
+        for (int previous = index - 1; previous >= 0; previous--)
+        {
+            RoutineStep step = steps.get(previous);
+            if (step.type == StepType.KILL_NPCS
+                || (step.type == StepType.NPC && "Attack".equalsIgnoreCase(step.option)))
+            {
+                return true;
+            }
+            if (step.type != StepType.WALK && !isGroundPickup(step))
+            {
+                return false;
+            }
+        }
+        return false;
     }
 
     public static boolean matchesGroundPickup(RoutineStep step, int itemId, String option)

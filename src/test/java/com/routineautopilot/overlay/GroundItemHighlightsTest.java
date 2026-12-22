@@ -63,7 +63,7 @@ public class GroundItemHighlightsTest
         step.targetId = 123;
 
         GroundItemHighlights highlights = new GroundItemHighlights();
-        highlights.update(client, step);
+        highlights.update(client, step, false);
         assertEquals(List.of(location), highlights.getLocations(123));
         highlights.onSpawn(new ItemSpawned(tile, second));
         highlights.onSpawn(new ItemSpawned(tile, other));
@@ -110,11 +110,14 @@ public class GroundItemHighlightsTest
 
         GroundItemHighlights highlights = new GroundItemHighlights();
         highlights.onNpcDeath(deathLocation);
-        highlights.update(client, step);
+        highlights.update(client, step, true);
         assertEquals(List.of(deathLocation), highlights.getLocations(123));
+        highlights.update(client, step, false);
+        assertEquals(2, highlights.getLocations(123).size());
+        highlights.update(client, step, true);
         for (int tick = 0; tick < 31; tick++)
         {
-            highlights.update(client, step);
+            highlights.update(client, step, true);
         }
         assertEquals(2, highlights.getLocations(123).size());
     }

@@ -71,4 +71,22 @@ public class ItemInteractionOutcomesTest
         assertFalse(ItemInteractionOutcomes.matchesGroundPickup(step, 456, "Take"));
         assertFalse(ItemInteractionOutcomes.matchesGroundPickup(step, 123, "Use"));
     }
+
+    @Test
+    public void onlyPickupsFollowingCombatUseDropPrioritisation()
+    {
+        RoutineStep kill = new RoutineStep();
+        kill.type = StepType.KILL_NPCS;
+        RoutineStep walk = new RoutineStep();
+        walk.type = StepType.WALK;
+        RoutineStep pickup = new RoutineStep();
+        pickup.type = StepType.GROUND_ITEM;
+        pickup.option = "Take";
+        RoutineStep gathering = new RoutineStep();
+        gathering.type = StepType.OBJECT;
+
+        assertTrue(ItemInteractionOutcomes.isPickupAfterCombat(java.util.List.of(kill, walk, pickup), 2));
+        assertFalse(ItemInteractionOutcomes.isPickupAfterCombat(java.util.List.of(kill, gathering, pickup), 2));
+        assertFalse(ItemInteractionOutcomes.isPickupAfterCombat(java.util.List.of(pickup), 0));
+    }
 }
