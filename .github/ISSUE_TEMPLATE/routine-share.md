@@ -5,6 +5,8 @@ title: ""
 labels: routine-share
 ---
 
+React with 👍 if you find this routine useful!
+
 ## Purpose
 
 Describe what the routine does.
@@ -28,5 +30,3 @@ Paste the exported code inside the code block.
 ```text
 
 ```
-
-React with 👍 if you found this routine useful.
