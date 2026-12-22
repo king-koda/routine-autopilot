@@ -460,8 +460,7 @@ public class RoutinePanel extends PluginPanel
             String routineKey = saved.id + ":routine:" + routine.id;
             JPanel routineCard = createExpandableImportCard();
             JPanel routineContents = createVerticalPanel();
-            addImportBrowserToggle(routineContents, routineKey, routine.name, () -> {});
-            routineContents.add(subheading(routine.steps.size() + (routine.steps.size() == 1 ? " step" : " steps")));
+            routineContents.add(createImportedRoutineTitle(routine, routineKey));
             routineCard.add(routineContents, BorderLayout.NORTH);
             entries.add(routineCard);
             entries.add(Box.createVerticalStrut(5));
@@ -470,8 +469,8 @@ public class RoutinePanel extends PluginPanel
                 continue;
             }
             JPanel details = createVerticalPanel();
-            details.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
-            JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+            details.add(Box.createVerticalStrut(6));
+            JPanel actions = new JPanel(new GridLayout(1, 2, 2, 0));
             actions.setOpaque(false);
             addIconButton(actions, SidebarIcon.Symbol.PLAY, "Play imported routine", GOLD,
                 () -> plugin.startImportPreview(saved, routine));
@@ -484,6 +483,7 @@ public class RoutinePanel extends PluginPanel
                 }
             });
             details.add(actions);
+            details.add(Box.createVerticalStrut(6));
             for (int index = 0; index < routine.steps.size(); index++)
             {
                 details.add(createStepCard(routine.steps.get(index), index, false));
@@ -492,6 +492,38 @@ public class RoutinePanel extends PluginPanel
             routineContents.add(details);
         }
         parent.add(entries);
+    }
+
+    private JPanel createImportedRoutineTitle(Routine routine, String routineKey)
+    {
+        boolean isExpanded = expandedImportItems.contains(routineKey);
+        JPanel titleRow = new JPanel(new BorderLayout(5, 0));
+        titleRow.setOpaque(false);
+        SidebarButton toggle = new SidebarButton(routine.name,
+            isExpanded ? SidebarIcon.Symbol.COLLAPSE : SidebarIcon.Symbol.EXPAND, CARD_BACKGROUND, TEXT);
+        toggle.setHorizontalAlignment(JButton.CENTER);
+        toggle.setFont(toggle.getFont().deriveFont(java.awt.Font.BOLD, 20f));
+        toggle.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
+        toggle.setToolTipText((isExpanded ? "Collapse " : "Expand ") + routine.name);
+        toggle.addActionListener(event ->
+        {
+            if (isExpanded)
+            {
+                expandedImportItems.remove(routineKey);
+            }
+            else
+            {
+                expandedImportItems.add(routineKey);
+            }
+            refresh(false, lastGuide, lastRoutines);
+        });
+        titleRow.add(toggle, BorderLayout.CENTER);
+        JLabel count = subheading(routine.steps.size() + " steps");
+        count.setFont(count.getFont().deriveFont(java.awt.Font.BOLD, 16f));
+        count.setForeground(TEXT);
+        titleRow.add(count, BorderLayout.EAST);
+        titleRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, titleRow.getPreferredSize().height));
+        return titleRow;
     }
 
     private void showImportPlayback(RoutineGuide guide)
