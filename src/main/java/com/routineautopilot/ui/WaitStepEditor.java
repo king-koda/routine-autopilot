@@ -2,6 +2,7 @@ package com.routineautopilot.ui;
 
 import com.routineautopilot.RoutineAutopilotPlugin;
 import com.routineautopilot.model.RoutineStep;
+import com.routineautopilot.model.Routine;
 import com.routineautopilot.model.StepType;
 import java.awt.Color;
 import java.awt.GridLayout;
@@ -18,6 +19,7 @@ class WaitStepEditor extends SidebarColumn
     private static final Color BUTTON = new Color(66, 61, 51);
     private static final Color GOLD = new Color(240, 190, 80);
     private final RoutineAutopilotPlugin plugin;
+    private final Routine routine;
     private final RoutineStep existing;
     private final Consumer<RoutineStep> onChange;
     private final Runnable onClose;
@@ -28,13 +30,20 @@ class WaitStepEditor extends SidebarColumn
 
     WaitStepEditor(RoutineAutopilotPlugin plugin, RoutineStep existing, Consumer<RoutineStep> onChange, Runnable onClose)
     {
-        this(plugin, existing, onChange, onClose, () -> {});
+        this(plugin, null, existing, onChange, onClose, () -> {});
     }
 
     WaitStepEditor(RoutineAutopilotPlugin plugin, RoutineStep existing, Consumer<RoutineStep> onChange,
         Runnable onClose, Runnable onModeChanged)
     {
+        this(plugin, null, existing, onChange, onClose, onModeChanged);
+    }
+
+    WaitStepEditor(RoutineAutopilotPlugin plugin, Routine routine, RoutineStep existing, Consumer<RoutineStep> onChange,
+        Runnable onClose, Runnable onModeChanged)
+    {
         this.plugin = plugin;
+        this.routine = routine;
         this.existing = existing;
         this.onChange = onChange;
         this.onClose = onClose;
@@ -79,7 +88,7 @@ class WaitStepEditor extends SidebarColumn
         {
             if (conditionEditor == null)
             {
-                conditionEditor = new InlineConditionEditor(plugin, existing.condition, condition ->
+                conditionEditor = new InlineConditionEditor(plugin, routine, existing.condition, condition ->
                 {
                     RoutineStep step = new RoutineStep();
                     step.type = StepType.WAIT_CONDITION;

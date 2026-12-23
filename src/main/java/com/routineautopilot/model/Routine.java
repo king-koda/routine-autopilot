@@ -43,4 +43,5 @@ public class Routine
     public List<RecordedItem> startingInventory = new ArrayList<>();
     public List<RecordedItem> startingEquipment = new ArrayList<>();
     public List<RoutineStep> steps = new ArrayList<>();
+    public List<RoutineTimer> timers = new ArrayList<>();
 }

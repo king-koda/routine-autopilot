@@ -27,6 +27,12 @@ public class ConditionEvaluator
 
     public static Result evaluate(RoutineCondition condition, Client client, ConditionEvents events)
     {
+        return evaluate(condition, client, events, null);
+    }
+
+    public static Result evaluate(RoutineCondition condition, Client client, ConditionEvents events,
+        com.routineautopilot.playback.RoutineTimers timers)
+    {
         if (condition == null || !condition.isValid(0) || client == null
             || client.getGameState() != GameState.LOGGED_IN)
         {
@@ -34,7 +40,12 @@ public class ConditionEvaluator
         }
         if (condition.isGroup())
         {
-            return evaluateGroup(condition, client, events);
+            return evaluateGroup(condition, client, events, timers);
+        }
+        if (condition.kind == RoutineCondition.Kind.TIMER_FINISHED)
+        {
+            Integer remaining = timers == null ? null : timers.remainingSeconds(condition.timerId);
+            return remaining == null ? Result.UNKNOWN : remaining == 0 ? Result.TRUE : Result.FALSE;
         }
         if (condition.kind == RoutineCondition.Kind.GAME_MESSAGE || condition.kind == RoutineCondition.Kind.SOUND_PLAYED)
         {
@@ -55,7 +66,8 @@ public class ConditionEvaluator
         return condition.comparison.matches(actual, condition.value) ? Result.TRUE : Result.FALSE;
     }
 
-    private static Result evaluateGroup(RoutineCondition condition, Client client, ConditionEvents events)
+    private static Result evaluateGroup(RoutineCondition condition, Client client, ConditionEvents events,
+        com.routineautopilot.playback.RoutineTimers timers)
     {
         if (condition.children == null || condition.children.isEmpty())
         {
@@ -67,13 +79,13 @@ public class ConditionEvaluator
             {
                 return Result.UNKNOWN;
             }
-            Result result = evaluate(condition.children.get(0), client, events);
+            Result result = evaluate(condition.children.get(0), client, events, timers);
             return result == Result.UNKNOWN ? result : result == Result.TRUE ? Result.FALSE : Result.TRUE;
         }
         boolean hasUnknown = false;
         for (RoutineCondition child : condition.children)
         {
-            Result result = evaluate(child, client, events);
+            Result result = evaluate(child, client, events, timers);
             if (condition.kind == RoutineCondition.Kind.ALL && result == Result.FALSE)
             {
                 return Result.FALSE;

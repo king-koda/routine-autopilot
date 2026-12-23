@@ -11,6 +11,9 @@ public class RoutineStep
     public String customName;
     public RoutineCondition condition;
     public int waitSeconds = 1;
+    public String timerId;
+    public String timerName;
+    public RoutineTimer.Action timerAction;
     public int targetWorld;
     public int skipWhenFalse = 1;
     public int loopBackSteps = 1;
@@ -63,6 +66,11 @@ public class RoutineStep
         if (type == StepType.WAIT_SECONDS)
         {
             return "Wait for " + waitSeconds + " seconds";
+        }
+        if (type == StepType.TIMER_ACTION)
+        {
+            return (timerAction == null ? "Timer" : timerAction.toString()) + " timer: "
+                + (timerName == null ? "Missing timer" : timerName);
         }
         if (type == StepType.WORLD_HOP)
         {

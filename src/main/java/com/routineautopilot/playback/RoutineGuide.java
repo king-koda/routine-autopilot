@@ -31,6 +31,7 @@ import net.runelite.client.util.Text;
 public class RoutineGuide
 {
     private final WorldHopObservation worldHop = new WorldHopObservation();
+    private final RoutineTimers timers = new RoutineTimers();
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(RoutineGuide.class);
     private final java.util.function.IntSupplier walkingClickTolerance;
     private final ConditionEvents conditionEvents;
@@ -130,6 +131,16 @@ public class RoutineGuide
 
     public void start(Routine routine)
     {
+        start(routine, true);
+    }
+
+    private void start(Routine routine, boolean shouldResetTimers)
+    {
+        if (shouldResetTimers)
+        {
+            timers.clear();
+        }
+        timers.register(routine);
         subroutineFrames.clear();
         isHoldingNavigatedControlStep = false;
         lastBranchDecision = null;
@@ -151,6 +162,7 @@ public class RoutineGuide
 
     public void stop()
     {
+        timers.clear();
         subroutineFrames.clear();
         isConditionEditorOpen = false;
         isHoldingNavigatedControlStep = false;
@@ -161,6 +173,16 @@ public class RoutineGuide
         lastLocation = null;
         shouldCheckNearbyRoute = false;
         clearConfirmation();
+    }
+
+    public RoutineTimers getTimers()
+    {
+        return timers;
+    }
+
+    private ConditionEvaluator.Result evaluateCondition(com.routineautopilot.model.RoutineCondition condition, Client client)
+    {
+        return ConditionEvaluator.evaluate(condition, client, conditionEvents, timers);
     }
 
     public Routine getRoutine()
@@ -203,7 +225,7 @@ public class RoutineGuide
             RoutineStep selected = getCurrentStep();
             if (selected != null && selected.type == StepType.IF_CONDITION)
             {
-                ConditionEvaluator.Result result = ConditionEvaluator.evaluate(selected.condition, client, conditionEvents);
+                ConditionEvaluator.Result result = evaluateCondition(selected.condition, client);
                 int endIndex = com.routineautopilot.model.ConditionalBlocks.matchingEnd(routine.steps, stepIndex);
                 if (result == ConditionEvaluator.Result.TRUE && endIndex >= 0)
                 {
@@ -226,7 +248,8 @@ public class RoutineGuide
         if (routine != null && getCurrentStep() == null && routine.isLooping && !routine.steps.isEmpty())
         {
             int nextPass = routinePass + 1;
-            startFrom(routine, 0);
+            start(routine, false);
+            shouldCheckNearbyRoute = false;
             routinePass = nextPass;
         }
         int remainingTransitions = routine == null ? 0 : 10000;
@@ -246,7 +269,7 @@ public class RoutineGuide
                     conditionStatus = "Missing End IF";
                     return false;
                 }
-                ConditionEvaluator.Result result = ConditionEvaluator.evaluate(step.condition, client, conditionEvents);
+                ConditionEvaluator.Result result = evaluateCondition(step.condition, client);
                 if (result == ConditionEvaluator.Result.UNKNOWN)
                 {
                     conditionStatus = "Condition unavailable";
@@ -276,7 +299,7 @@ public class RoutineGuide
             }
             if (step.type == StepType.BRANCH_CONDITION)
             {
-                ConditionEvaluator.Result result = ConditionEvaluator.evaluate(step.condition, client, conditionEvents);
+                ConditionEvaluator.Result result = evaluateCondition(step.condition, client);
                 conditionStatus = result == ConditionEvaluator.Result.UNKNOWN ? "Condition unavailable" : "Checking condition";
                 if (result == ConditionEvaluator.Result.UNKNOWN || step.requiresManualResolution)
                 {
@@ -291,7 +314,7 @@ public class RoutineGuide
             }
             if (step.type == StepType.WAIT_CONDITION)
             {
-                ConditionEvaluator.Result result = ConditionEvaluator.evaluate(step.condition, client, conditionEvents);
+                ConditionEvaluator.Result result = evaluateCondition(step.condition, client);
                 conditionStatus = result == ConditionEvaluator.Result.UNKNOWN ? "Condition unavailable" : "Waiting for condition";
                 if (result != ConditionEvaluator.Result.TRUE || step.requiresManualResolution)
                 {
@@ -303,7 +326,7 @@ public class RoutineGuide
             }
             if (preparedStepIndex != stepIndex && step.condition != null)
             {
-                ConditionEvaluator.Result result = ConditionEvaluator.evaluate(step.condition, client, conditionEvents);
+                ConditionEvaluator.Result result = evaluateCondition(step.condition, client);
                 if (result == ConditionEvaluator.Result.UNKNOWN)
                 {
                     conditionStatus = "Condition unavailable";
@@ -317,6 +340,16 @@ public class RoutineGuide
                 }
             }
             preparedStepIndex = stepIndex;
+            if (step.type == StepType.TIMER_ACTION)
+            {
+                if (step.requiresManualResolution || !timers.apply(step.timerId, step.timerAction))
+                {
+                    conditionStatus = "Select a valid timer and action";
+                    return false;
+                }
+                next();
+                continue;
+            }
             if (step.type == StepType.WORLD_HOP)
             {
                 if (!step.requiresManualResolution && client != null
@@ -378,6 +411,7 @@ public class RoutineGuide
         }
         subroutineFrames.push(new SubroutineFrame(routine, stepIndex + 1));
         routine = linked;
+        timers.register(routine);
         stepIndex = 0;
         clearConfirmation();
         return true;
@@ -389,6 +423,7 @@ public class RoutineGuide
         {
             SubroutineFrame frame = subroutineFrames.pop();
             routine = frame.parent;
+            timers.register(routine);
             stepIndex = frame.returnIndex;
             clearConfirmation();
         }
@@ -786,7 +821,7 @@ public class RoutineGuide
         isHoldingNavigatedControlStep = step != null && (step.condition != null
             || step.type == StepType.IF_CONDITION
             || step.type == StepType.BRANCH_CONDITION || step.type == StepType.WAIT_CONDITION
-            || step.type == StepType.WAIT_SECONDS || step.type == StepType.LOOP);
+            || step.type == StepType.WAIT_SECONDS || step.type == StepType.TIMER_ACTION || step.type == StepType.LOOP);
     }
 
     public void jumpToStep(int index)

@@ -86,6 +86,7 @@ public class RoutineStepIcons
                 return SidebarIcon.Symbol.NPC;
             case WAIT_SECONDS:
             case WAIT_CONDITION:
+            case TIMER_ACTION:
                 return SidebarIcon.Symbol.CLOCK;
             case WAIT_SLAYER:
                 return SidebarIcon.Symbol.FOLDER;

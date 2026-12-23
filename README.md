@@ -74,6 +74,14 @@ Select a step and use **Add IF block after** or **Add step(s) after → IF block
 
 Use **Add step(s) after → Wait for** to insert a separate wait step. Choose **Duration** for a fixed number of seconds or **Condition** to wait until a condition matches. Duration changes save immediately. A valid condition saves when you select **Save**, move to another step, or press Next. Cancel an unfinished condition or switch to Duration to leave it. Select a wait and use the pencil to reopen its settings.
 
+### Timers
+
+Open **Timers** in a routine or subroutine to create a named countdown with a duration in seconds. Hover over the button or click it to see existing timers, their remaining time during playback, and their edit options. A timer cannot be deleted while steps or conditions reference it.
+
+Use **Add step(s) after → Timer action** to start, stop or reset a timer. Start resumes a stopped timer; stop preserves its remaining time; reset returns it to its full duration and stops it. Reset a finished timer before starting it again. Add **Timer finished** to an IF or conditional wait to check whether it has reached zero; use **Not** to check that it has not finished.
+
+Timers run in real time during a playback session, including across loops and linked subroutines. Stopping the routine or starting a new playback session clears their runtime state. Each routine owns its timer definitions; copying steps also copies their referenced timers.
+
 Recording a world change adds a **World hop** step with the destination world. You can also add one from **Add step(s) after → World hop** and edit its target with the pencil. Set the target to zero for any different world. Playback advances once the client is logged into a different world matching the target. The player performs the hop. Use **Current world** in an IF or conditional wait to check a specific world without requiring a hop.
 
 Groups combine checks with **All** or **Any**. Use **Not** on an individual check to negate it. Available checks include inventory, equipment and bank quantities, location, nearby NPCs and objects, and open interfaces. Select a tile, NPC or object in game, or search the named interface list. Location and nearby checks support a radius in tiles. Existing skill and Slayer checks remain supported. Bank checks require an open bank. When a value is unavailable, guidance waits for it instead of guessing. Use Next to move on manually when necessary.

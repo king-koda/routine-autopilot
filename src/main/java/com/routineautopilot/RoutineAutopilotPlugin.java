@@ -933,6 +933,8 @@ public class RoutineAutopilotPlugin extends Plugin
             List<RoutineStep> selectedSteps = source.steps.subList(startIndex, endIndex + 1);
             subroutine.steps = new java.util.ArrayList<>(java.util.Arrays.asList(
                 gson.fromJson(gson.toJson(selectedSteps), RoutineStep[].class)));
+            com.routineautopilot.model.RoutineTimerReferences.copyReferencedTimers(
+                java.util.Collections.singletonList(source), subroutine.steps, subroutine);
             List<Routine> routines = store.load();
             routines.add(subroutine);
             store.save(routines);
@@ -978,6 +980,8 @@ public class RoutineAutopilotPlugin extends Plugin
             else
             {
                 steps = RoutineDependencies.copyExpandedSteps(subroutine, library, gson);
+                com.routineautopilot.model.RoutineTimerReferences.copyReferencedTimers(
+                    dependencies, steps, routine);
             }
             LoopRangeEdits.insertSteps(routine.steps, insertionIndex, steps);
             if (guide.getRoutine() == routine && guide.getStepIndex() >= insertionIndex)
@@ -1137,6 +1141,10 @@ public class RoutineAutopilotPlugin extends Plugin
         clientThread.invokeLater(() ->
         {
             replaceSavedRoutine(routine);
+            if (guide.getRoutine() == routine)
+            {
+                guide.getTimers().register(routine);
+            }
             if (guide.getRoutine() != null && guide.getRoutine() != routine && guide.getRoutine().id.equals(routine.id))
             {
                 guide.stop();
@@ -1235,6 +1243,8 @@ public class RoutineAutopilotPlugin extends Plugin
             if (replacementRoutine != null)
             {
                 Routine original = replacementRoutine;
+                com.routineautopilot.model.RoutineTimerReferences.copyReferencedTimers(
+                    java.util.Collections.singletonList(routine), routine.steps, original);
                 if (isInsertingSteps)
                 {
                     LoopRangeEdits.insertSteps(original.steps, replacementIndex, routine.steps);

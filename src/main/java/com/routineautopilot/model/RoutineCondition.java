@@ -9,7 +9,7 @@ public class RoutineCondition
     {
         ALL, ANY, NOT, INVENTORY_ITEM, EQUIPMENT_ITEM, BANK_ITEM, LOCATION,
         NPC_NEAR, OBJECT_NEAR, INTERFACE_OPEN, SLAYER_REMAINING, SKILL_LEVEL, VARBIT, VARP,
-        INVENTORY_CLUE_SCROLL, INVENTORY_HERB_SEED, GAME_MESSAGE, SOUND_PLAYED, WORLD;
+        INVENTORY_CLUE_SCROLL, INVENTORY_HERB_SEED, GAME_MESSAGE, SOUND_PLAYED, WORLD, TIMER_FINISHED;
 
         @Override
         public String toString()
@@ -35,6 +35,7 @@ public class RoutineCondition
                 case GAME_MESSAGE: return "Game message";
                 case SOUND_PLAYED: return "Sound played";
                 case WORLD: return "Current world";
+                case TIMER_FINISHED: return "Timer finished";
                 default: return name();
             }
         }
@@ -82,6 +83,8 @@ public class RoutineCondition
     public boolean useBoostedLevel;
     public String message = "";
     public int withinSeconds = 10;
+    public String timerId;
+    public String timerName;
     public List<RoutineCondition> children = new ArrayList<>();
 
     @Override
@@ -102,6 +105,10 @@ public class RoutineCondition
         if (kind == Kind.WORLD)
         {
             return "World " + value;
+        }
+        if (kind == Kind.TIMER_FINISHED)
+        {
+            return "Timer " + (timerName == null ? "(not selected)" : timerName) + " has finished";
         }
         if (kind == Kind.LOCATION && comparison != null)
         {
@@ -150,6 +157,10 @@ public class RoutineCondition
         {
             return comparison == Comparison.EQUAL && value > 0 && value <= 9999;
         }
+        if (kind == Kind.TIMER_FINISHED)
+        {
+            return timerId != null && !timerId.isBlank();
+        }
         if (kind == Kind.SKILL_LEVEL)
         {
             try
@@ -184,6 +195,8 @@ public class RoutineCondition
         copy.useBoostedLevel = useBoostedLevel;
         copy.message = message;
         copy.withinSeconds = withinSeconds;
+        copy.timerId = timerId;
+        copy.timerName = timerName;
         if (children != null)
         {
             for (RoutineCondition child : children)

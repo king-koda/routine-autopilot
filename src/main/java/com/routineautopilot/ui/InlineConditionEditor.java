@@ -2,6 +2,8 @@ package com.routineautopilot.ui;
 
 import com.routineautopilot.RoutineAutopilotPlugin;
 import com.routineautopilot.model.RoutineCondition;
+import com.routineautopilot.model.Routine;
+import com.routineautopilot.model.RoutineTimer;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -24,6 +26,7 @@ import net.runelite.http.api.item.ItemPrice;
 class InlineConditionEditor extends SidebarColumn
 {
     private final RoutineAutopilotPlugin plugin;
+    private final Routine routine;
     private RoutineCondition condition;
     private final Consumer<RoutineCondition> onSave;
     private final Runnable onCancel;
@@ -36,7 +39,8 @@ class InlineConditionEditor extends SidebarColumn
         RoutineCondition.Kind.INVENTORY_ITEM, RoutineCondition.Kind.EQUIPMENT_ITEM,
         RoutineCondition.Kind.BANK_ITEM, RoutineCondition.Kind.LOCATION, RoutineCondition.Kind.NPC_NEAR,
         RoutineCondition.Kind.OBJECT_NEAR, RoutineCondition.Kind.INTERFACE_OPEN,
-        RoutineCondition.Kind.GAME_MESSAGE, RoutineCondition.Kind.SOUND_PLAYED, RoutineCondition.Kind.WORLD
+        RoutineCondition.Kind.GAME_MESSAGE, RoutineCondition.Kind.SOUND_PLAYED, RoutineCondition.Kind.WORLD,
+        RoutineCondition.Kind.TIMER_FINISHED
     );
     private final JLabel status = new JLabel();
     private final java.util.Map<RoutineCondition, String> selectedTargetNames = new java.util.IdentityHashMap<>();
@@ -44,7 +48,14 @@ class InlineConditionEditor extends SidebarColumn
     InlineConditionEditor(RoutineAutopilotPlugin plugin, RoutineCondition existing,
         Consumer<RoutineCondition> onSave, Runnable onCancel, Runnable onClear)
     {
+        this(plugin, null, existing, onSave, onCancel, onClear);
+    }
+
+    InlineConditionEditor(RoutineAutopilotPlugin plugin, Routine routine, RoutineCondition existing,
+        Consumer<RoutineCondition> onSave, Runnable onCancel, Runnable onClear)
+    {
         this.plugin = plugin;
+        this.routine = routine;
         this.condition = existing == null ? new RoutineCondition()
             : normalizeLocationChecks(convertNotEqualConditions(existing.copy()));
         this.onSave = onSave;
@@ -176,7 +187,7 @@ class InlineConditionEditor extends SidebarColumn
             addCondition.addActionListener(event ->
             {
                 javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
-                for (RoutineCondition.Kind kind : CONDITION_TYPES)
+                for (RoutineCondition.Kind kind : availableConditionTypes())
                 {
                     javax.swing.JMenuItem item = new javax.swing.JMenuItem(kind.toString());
                     item.addActionListener(action ->
@@ -216,7 +227,7 @@ class InlineConditionEditor extends SidebarColumn
         JPanel panel = conditionCard(1);
         JPanel heading = new JPanel(new BorderLayout(3, 0));
         heading.setOpaque(false);
-        List<RoutineCondition.Kind> types = new java.util.ArrayList<>(CONDITION_TYPES);
+        List<RoutineCondition.Kind> types = new java.util.ArrayList<>(availableConditionTypes());
         // Keep older saved conditions editable without offering technical or retired types for new rules.
         if (!types.contains(current.kind))
         {
@@ -325,9 +336,51 @@ class InlineConditionEditor extends SidebarColumn
         return button;
     }
 
+    private List<RoutineCondition.Kind> availableConditionTypes()
+    {
+        if (routine != null)
+        {
+            return CONDITION_TYPES;
+        }
+        java.util.List<RoutineCondition.Kind> types = new java.util.ArrayList<>(CONDITION_TYPES);
+        types.remove(RoutineCondition.Kind.TIMER_FINISHED);
+        return types;
+    }
+
     private void addConditionFields(JPanel panel, RoutineCondition current)
     {
         RoutineCondition.Kind kind = current.kind;
+        if (kind == RoutineCondition.Kind.TIMER_FINISHED)
+        {
+            panel.add(label("Timer", TEXT));
+            List<RoutineTimer> timers = routine == null || routine.timers == null ? List.of() : routine.timers;
+            JComboBox<RoutineTimer> timer = new JComboBox<>();
+            styleCombo(timer);
+            timer.addItem(null);
+            for (RoutineTimer definition : timers)
+            {
+                timer.addItem(definition);
+                if (java.util.Objects.equals(definition.id, current.timerId))
+                {
+                    timer.setSelectedItem(definition);
+                }
+            }
+            timer.setRenderer((items, definition, index, selected, focused) ->
+                new DefaultListCellRenderer().getListCellRendererComponent(items,
+                    definition == null ? "Select a timer" : definition.name, index, selected, focused));
+            timer.addActionListener(event ->
+            {
+                RoutineTimer selected = (RoutineTimer) timer.getSelectedItem();
+                current.timerId = selected == null ? null : selected.id;
+                current.timerName = selected == null ? null : selected.name;
+            });
+            panel.add(timer);
+            if (timers.isEmpty())
+            {
+                panel.add(label("Create a timer from the Timers menu first.", TEXT));
+            }
+            return;
+        }
         if (kind == RoutineCondition.Kind.WORLD)
         {
             addNumberField(panel, "World number", current.value, value -> current.value = value);

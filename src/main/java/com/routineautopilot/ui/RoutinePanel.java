@@ -1932,6 +1932,10 @@ public class RoutinePanel extends PluginPanel
             }
         });
         addButton(content, "Discard recording", plugin::discardRecording);
+        if (isPaused)
+        {
+            addTimerMenuButton(content, draft);
+        }
         if (isPaused && loopRangeRoutine == draft)
         {
             content.add(createLoopRangeControls(draft));
@@ -2015,6 +2019,7 @@ public class RoutinePanel extends PluginPanel
         addIconButton(routineOptions, SidebarIcon.Symbol.EXTRACT, "Extract steps as a subroutine", TEXT,
             () -> extractSubroutineFromPlayback(routine, currentIndex));
         header.add(routineOptions);
+        addTimerMenuButton(header, routine);
         if (routine.isLooping)
         {
             JLabel routineLoopStatus = subheading("Routine loop · pass " + guide.getRoutinePass());
@@ -2045,6 +2050,7 @@ public class RoutinePanel extends PluginPanel
         {
             addButton(header, "Record first step", () -> plugin.recordInsertedStepsInPlayback(routine, 0));
             addButton(header, "Wait for", () -> addWaitAfter(routine, null));
+            addTimerActionButton(header, routine, step -> plugin.insertStepAfter(routine, -1, step));
             addButton(header, "World hop", () -> addWorldHopAfter(routine, null));
             addButton(header, "Add condition / IF block", () ->
             {
@@ -2972,6 +2978,17 @@ public class RoutinePanel extends PluginPanel
                 openInventorySetupPicker(routine, selectedStep, true);
                 return;
             }
+            if (selectedStep.type == StepType.TIMER_ACTION)
+            {
+                showTimerActionPicker(actions, routine, updated ->
+                {
+                    selectedStep.timerId = updated.timerId;
+                    selectedStep.timerName = updated.timerName;
+                    selectedStep.timerAction = updated.timerAction;
+                    plugin.saveEditedRoutine(routine);
+                });
+                return;
+            }
             if (selectedStep.type == StepType.WAIT_SECONDS || selectedStep.type == StepType.WAIT_CONDITION)
             {
                 openWaitEditor(routine, selectedStep);
@@ -3059,6 +3076,7 @@ public class RoutinePanel extends PluginPanel
                 openSubroutinePicker(routine, selectedStep);
             });
             menu.add(wait);
+            menu.add(RoutineTimerMenu.actionMenu(routine, step -> plugin.insertStepAfter(routine, index, step)));
             javax.swing.JMenuItem worldHop = new javax.swing.JMenuItem("World hop",
                 new SidebarIcon(SidebarIcon.Symbol.TELEPORT, GOLD));
             worldHop.addActionListener(action -> addWorldHopAfter(routine, selectedStep));
@@ -3237,6 +3255,34 @@ public class RoutinePanel extends PluginPanel
         plugin.insertStepAfter(routine, index, hop);
     }
 
+    private void addTimerMenuButton(JPanel panel, Routine routine)
+    {
+        SidebarButton button = new SidebarButton("Timers", SidebarIcon.Symbol.CLOCK, BUTTON_BACKGROUND, TEXT);
+        button.setAlignmentX(LEFT_ALIGNMENT);
+        button.setMaximumSize(new Dimension(Integer.MAX_VALUE, button.getPreferredSize().height));
+        RoutineGuide guide = plugin.getGuide();
+        RoutineTimerMenu.install(button, routine, guide != null && guide.getRoutine() == routine ? guide.getTimers() : null,
+            () -> plugin.saveEditedRoutine(routine));
+        panel.add(button);
+    }
+
+    private void addTimerActionButton(JPanel panel, Routine routine, java.util.function.Consumer<RoutineStep> onSelect)
+    {
+        SidebarButton button = new SidebarButton("Timer action", SidebarIcon.Symbol.CLOCK, BUTTON_BACKGROUND, TEXT);
+        button.setAlignmentX(LEFT_ALIGNMENT);
+        button.setMaximumSize(new Dimension(Integer.MAX_VALUE, button.getPreferredSize().height));
+        button.addActionListener(event -> showTimerActionPicker(button, routine, onSelect));
+        panel.add(button);
+    }
+
+    private void showTimerActionPicker(java.awt.Component anchor, Routine routine,
+        java.util.function.Consumer<RoutineStep> onSelect)
+    {
+        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+        menu.add(RoutineTimerMenu.actionMenu(routine, onSelect));
+        menu.show(anchor, 0, anchor.getHeight());
+    }
+
     private void addWaitAfter(Routine routine, RoutineStep anchor)
     {
         int index = anchor == null ? -1 : routine.steps.indexOf(anchor);
@@ -3257,7 +3303,7 @@ public class RoutinePanel extends PluginPanel
         waitEditorRoutine = routine;
         waitEditorAnchor = step;
         selectedPlaybackIndex = routine.steps.indexOf(step);
-        waitEditor = new WaitStepEditor(plugin, step, updated ->
+        waitEditor = new WaitStepEditor(plugin, routine, step, updated ->
         {
             step.type = updated.type;
             step.waitSeconds = updated.waitSeconds;
@@ -3297,7 +3343,8 @@ public class RoutinePanel extends PluginPanel
         isNewConditionStep = isNew;
         boolean canClear = step.type != StepType.IF_CONDITION && step.type != StepType.BRANCH_CONDITION
             && step.type != StepType.WAIT_CONDITION;
-        conditionEditor = new InlineConditionEditor(plugin, step.condition, condition ->
+        Routine timerContext = Objects.equals(suggestionEditorRoutineId, routine.id) ? null : routine;
+        conditionEditor = new InlineConditionEditor(plugin, timerContext, step.condition, condition ->
         {
             if (Objects.equals(suggestionEditorRoutineId, routine.id) && routine.steps.get(0) == step)
             {
